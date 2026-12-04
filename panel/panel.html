@@ -1401,7 +1401,7 @@ $('snapload').onclick=()=>{
   fetch('/api/session/load',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({name:name})}).then(r=>r.json()).then(d=>{
       if(!d.ok)throw new Error(d.error||'载入失败');
-      msg($('snapmsg'),`已从 ${d.source} 恢复：${d.n_spectra} 谱（新增 ${d.new_spectra}）、${d.n_results} 结果（新增 ${d.new_results}）`);
+      msg($('snapmsg'),`已从 ${d.source} 恢复：${d.n_spectra} 谱（新增 ${d.new_spectra}）、${d.n_results} 结果（新增 ${d.new_results}）`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
       refresh();
     }).catch(e=>msg($('snapmsg'),'载入失败：'+e.message,true));
 };
@@ -1413,7 +1413,7 @@ $('snapfile').onchange=e=>{
     fetch('/api/session/load',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({content:rd.result})}).then(r=>r.json()).then(d=>{
         if(!d.ok)throw new Error(d.error||'载入失败');
-        msg($('snapmsg'),`已从文件恢复：${d.n_spectra} 谱、${d.n_results} 结果`);
+        msg($('snapmsg'),`已从文件恢复：${d.n_spectra} 谱、${d.n_results} 结果`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
         refresh();snapList();
       }).catch(e=>msg($('snapmsg'),'载入失败：'+e.message,true));
   };
@@ -1556,9 +1556,9 @@ function poll(id){
     setTimeout(()=>poll(id),450);
   });
 }
-$('clear').onclick=()=>fetch('/api/clear',{method:'POST'}).then(()=>{
+$('clear').onclick=()=>fetch('/api/clear',{method:'POST'}).then(r=>r.json()).then(d=>{
   lastDeleted='__all__'; $('undodel').classList.remove('hide');
-  msg($('imsg'),'已清空；点「撤销删除」可一次放回全部谱和结果');
+  msg($('imsg'),'已清空；点「撤销删除」可一次放回全部谱和结果'+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
   checkedIds.clear();seenIds.clear();refresh();
   stopFitFake();setFitBar(0);$('progtxt').textContent='就绪';
   $('plot').classList.add('hide');$('imgbox').classList.add('hide');
@@ -1745,7 +1745,7 @@ if($('ckcsv'))$('ckcsv').onclick=()=>{
   exOpen([id],['kk']);
 };
 $('dedup').onclick=()=>fetch('/api/dedup',{method:'POST'}).then(r=>r.json()).then(d=>{
-  msg($('imsg'),`已去除重复谱 ${d.removed} 条`); refresh();
+  msg($('imsg'),`已去除重复谱 ${d.removed} 条`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error); refresh();
 });
 $('slist').addEventListener('click',e=>{
   // 坏点不再在谱表里改（02 拟合与 KK 页统一处理），这里只剩删除
@@ -1755,7 +1755,7 @@ $('slist').addEventListener('click',e=>{
     body:JSON.stringify({id:id})}).then(r=>r.json()).then(d=>{
       if(!d.ok)return msg($('imsg'),d.error||'删除失败',true);
       lastDeleted=id; $('undodel').classList.remove('hide');
-      msg($('imsg'),`已删除 ${id}；点「撤销删除」可放回（谱和结果一起）`);
+      msg($('imsg'),`已删除 ${id}；点「撤销删除」可放回（谱和结果一起）`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
       checkedIds.delete(id); seenIds.delete(id); refresh();
     });
 });
@@ -1765,7 +1765,7 @@ $('undodel').onclick=()=>{
   fetch('/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(all?{all:true}:{id:lastDeleted})}).then(r=>r.json()).then(d=>{
       if(!d.ok)throw new Error(d.error||'恢复失败');
-      msg($('imsg'),`已撤销删除：${all?'全部谱':d.id} 的谱和结果都回来了`);
+      msg($('imsg'),`已撤销删除：${all?'全部谱':d.id} 的谱和结果都回来了`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
       lastDeleted=null; $('undodel').classList.add('hide');
       refresh();
     }).catch(e=>msg($('imsg'),'撤销失败：'+e.message,true));
@@ -2179,7 +2179,7 @@ $('ckderive').onclick=()=>{
   fetch('/api/derive',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({id:id,mask:arr})}).then(r=>r.json()).then(d=>{
       if(!d.ok)return ckMsg(d.error||'另存失败',true);
-      ckMsg(`已生成 ${d.name}（剔除 ${d.removed} 点，剩 ${d.n} 点），按当前电路设置拟合中…`);
+      ckMsg(`已生成 ${d.name}（剔除 ${d.removed} 点，剩 ${d.n} 点），按当前电路设置拟合中…`+(d.persist_error?`；但状态保存失败：${d.persist_error}`:''),!!d.persist_error);
       lastSpecSig='';refresh();
       setTimeout(()=>submitFit([d.id]),80);
     }).catch(e=>ckMsg('请求失败：'+e,true));
@@ -2201,7 +2201,7 @@ function setMask(id,arr,okmsg){
   fetch('/api/mask',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({id:id,mask:arr})}).then(r=>r.json()).then(d=>{
       if(!d.ok)return ckMsg(d.error||'写入失败',true);
-      ckMsg(okmsg); lastSpecSig=''; refresh();
+      ckMsg(okmsg+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error); lastSpecSig=''; refresh();
       // 写入/清除坏点后必须重画 KK 图，否则图上灰叉还是旧状态，
       // 用户会以为"清除了但取消不掉"。KK 用全量数据，只有重画才能看到变化。
       if(kkCap!==false && id===$('ckid').value)ckPlot(ckLastKind);

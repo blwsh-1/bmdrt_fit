@@ -96,6 +96,8 @@ _STATE_FILE = WS / 'state.json'
 
 
 def _save_state():
+    """落盘会话状态；T08：返回 (ok, err)，调用方必须把失败透出给前端，
+    不能内存改了就当成功。原子替换保证失败时旧档完整。"""
     try:
         data = {'spectra': STATE['spectra'], 'results': STATE['results'],
                 'trash': STATE.get('trash') or {}}
@@ -103,8 +105,17 @@ def _save_state():
         tmp.write_text(json.dumps(_finite(data), ensure_ascii=False),
                        encoding='utf-8')
         tmp.replace(_STATE_FILE)          # 原子替换，写一半不会损坏旧档
+        return True, None
     except Exception as e:                # pragma: no cover
         print(f'[state] 保存失败：{type(e).__name__}: {e}', flush=True)
+        return False, f'{type(e).__name__}: {e}'
+
+
+def _save_warn():
+    """调用 _save_state 并把失败转成响应字段（T08）：内存改了但没落盘，
+    必须让前端知道——否则用户以为重启后还在，实际会丢。"""
+    ok, err = _save_state()
+    return None if ok else err
 
 
 def _load_state():
@@ -336,8 +347,9 @@ def _parse_upload(payload: dict) -> dict:
                    zmin=float(abs(z).min()), zmax=float(abs(z).max()))
         with LOCK:
             STATE['spectra'][key] = rec
-        _save_state()
-        return {'ok': True, 'id': key, 'n': rec['n'], 'notes': notes}
+        sw = _save_warn()
+        return {'ok': True, 'id': key, 'n': rec['n'], 'notes': notes,
+                **({'persist_error': sw} if sw else {})}
     except Exception as e:
         return {'ok': False, 'error': f'{type(e).__name__}: {e}'}
     finally:
@@ -542,7 +554,11 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
         with LOCK:
             STATE['jobs'][job_id].update(state='done', done=len(ids),
                                          finished=time.time(), results=done)
-        _save_state()
+        sw = _save_warn()
+        if sw:
+            with LOCK:
+                STATE['jobs'][job_id]['errors'].append(
+                    f'状态持久化失败（重启后会丢）：{sw}')
     except Exception as e:
         with LOCK:
             STATE['jobs'][job_id].update(state='error',
@@ -2633,9 +2649,10 @@ class Handler(BaseHTTPRequestHandler):
                     json.dumps([new['f'], new['zre'], new['zim']]).encode()
                 ).hexdigest()[:16]
                 STATE['spectra'][new['id']] = new
-            _save_state()
+            sw = _save_warn()
             return self._json({'ok': True, 'id': new['id'], 'name': new['name'],
-                               'n': new['n'], 'removed': len(mask)})
+                               'n': new['n'], 'removed': len(mask),
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/mask':
             # 坏点屏蔽：手动给下标列表，或 mode='auto' 按采纳模型的残差建议。
             # 下标一律是**导入序**（与 rec['f']/谱表顺序一致），0 基。
@@ -2700,9 +2717,10 @@ class Handler(BaseHTTPRequestHandler):
                 rec['mask'] = mask
                 if sid in STATE['results']:
                     STATE['results'][sid]['nmask'] = len(mask)
-            _save_state()
+            sw = _save_warn()
             return self._json({'ok': True, 'mask': mask,
-                               'note': '重新拟合后生效'})
+                               'note': '重新拟合后生效',
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/set_condition':
             try:
                 body = json.loads(raw.decode('utf-8'))
@@ -2719,8 +2737,9 @@ class Handler(BaseHTTPRequestHandler):
                 STATE['spectra'][sid]['condition'] = cond_use
                 if sid in STATE['results']:
                     STATE['results'][sid]['condition'] = cond_use
-            _save_state()
-            return self._json({'ok': True, 'condition': cond_use})
+            sw = _save_warn()
+            return self._json({'ok': True, 'condition': cond_use,
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/dedup':
             with LOCK:
                 seen, drop = set(), []
@@ -2733,9 +2752,9 @@ class Handler(BaseHTTPRequestHandler):
                 for sid in drop:
                     STATE['spectra'].pop(sid, None)
                     STATE['results'].pop(sid, None)
-            if drop:
-                _save_state()
-            return self._json({'ok': True, 'removed': len(drop), 'ids': drop})
+            sw = _save_warn() if drop else None
+            return self._json({'ok': True, 'removed': len(drop), 'ids': drop,
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/remove':
             try:
                 body = json.loads(raw.decode('utf-8'))
@@ -2748,10 +2767,10 @@ class Handler(BaseHTTPRequestHandler):
                 existed = spec is not None
                 if existed:
                     _trash_put(sid, spec, res)
-            if existed:
-                _save_state()
+            sw = _save_warn() if existed else None
             return self._json({'ok': True, 'removed': 1 if existed else 0,
-                               'id': sid})
+                               'id': sid,
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/restore':
             try:
                 body = json.loads(raw.decode('utf-8'))
@@ -2782,17 +2801,19 @@ class Handler(BaseHTTPRequestHandler):
                     if item.get('result') is not None:
                         STATE['results'][sid] = item['result']
                     return_id = sid
-            _save_state()
+            sw = _save_warn()
             return self._json({'ok': True, 'id': return_id,
-                               'n_spectra': len(STATE['spectra'])})
+                               'n_spectra': len(STATE['spectra']),
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/clear':
             with LOCK:
                 for sid in list(STATE['spectra']):
                     _trash_put(sid, STATE['spectra'][sid],
                                STATE['results'].get(sid))
                 STATE['spectra'].clear(); STATE['results'].clear()
-            _save_state()
-            return self._json({'ok': True})
+            sw = _save_warn()
+            return self._json({'ok': True,
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/session/save':
             try:
                 body = json.loads(raw.decode('utf-8')) if raw else {}
@@ -2862,12 +2883,13 @@ class Handler(BaseHTTPRequestHandler):
                 for k, v in rs.items():
                     if isinstance(v, dict):
                         STATE['results'][k] = v
-            _save_state()
+            sw = _save_warn()
             return self._json({'ok': True, 'source': src, 'mode': mode,
                                'loaded_spectra': len(sp), 'loaded_results': len(rs),
                                'new_spectra': added_s, 'new_results': added_r,
                                'n_spectra': len(STATE['spectra']),
-                               'n_results': len(STATE['results'])})
+                               'n_results': len(STATE['results']),
+                               **({'persist_error': sw} if sw else {})})
         return self._json({'error': '未知端点'}, 404)
 
 
