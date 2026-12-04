@@ -1576,9 +1576,36 @@ def _bayes_na_one(f, z, model, cfg, f_plot=None, diff_panel=None,
     if kind == 'adr':
         params['G'] = 1.0/params['Rct'] + 1.0/params['R_ad']
         params['L_ad'] = params['R_ad']*params['tau_ad']
+    # T03：内核原生采样诊断透传（此前只留 elpd，rhat/ESS/发散次数在引擎层
+    # 就被丢掉，界面/快照/导出全链路看不到，诊断缺失被当成诊断通过）。
+    diag = dict(rhat_max=res.get('rhat_max'), ess_min=res.get('ess_min'),
+                divergences=res.get('divergences'),
+                bayes_notes=[str(x) for x in (res.get('notes') or [])][:6])
     return dict(model=model, params=params, p=None, rmse=_rmse(zpost, z),
                 bic=None, zmodel=zpost, zmodel_plot=zpost_plot,
-                elpd=float(res.get('elpd', np.nan)))
+                elpd=float(res.get('elpd', np.nan)), **diag)
+
+
+def _nutz_diag(s_ch, mc):
+    """T03：从链级样本算 R̂/ESS/发散次数（与 bm_top 内核同口径：
+    numpyro.diagnostics.summary(group_by_chain=True)）。算不出返回 None，
+    不阻断拟合。"""
+    try:
+        from numpyro.diagnostics import summary
+        st = summary(s_ch, prob=0.9, group_by_chain=True)
+        rhat = [float(np.nanmax(np.asarray(v["r_hat"]))) for v in st.values()]
+        ess = [float(np.nanmin(np.asarray(v["n_eff"]))) for v in st.values()]
+        div = None
+        try:
+            d = mc.get_extra_fields().get("diverging")
+            div = int(np.sum(d)) if d is not None else None
+        except Exception:
+            pass
+        return dict(rhat_max=(max(rhat) if rhat else None),
+                    ess_min=(min(ess) if ess else None),
+                    divergences=div)
+    except Exception:
+        return {}
 
 
 def _bayes_voigt(f, z, cfg, f_plot=None):
@@ -1596,12 +1623,20 @@ def _bayes_voigt(f, z, cfg, f_plot=None):
     # 其它值沿用 bm_core 默认的自由 s_re/s_im。口径必须随结果落盘。
     sig_mode = ('modulus' if str(cfg.get('sigma', 'free')).lower() == 'modulus'
                 else 'free')
-    s, _ = bm_core.fit(f, z, K=K, include_L=include_L, diffusion=diffusion,
-                       sigma=('modulus' if sig_mode == 'modulus' else None),
-                       n_warmup=int(cfg.get('n_warmup', 100)),
-                       n_samples=int(cfg.get('n_samples', 160)),
-                       num_chains=max(1, int(cfg.get('num_chains', 2))),
-                       seed=int(cfg.get('seed', 0)), progress=False)
+    s, mc = bm_core.fit(f, z, K=K, include_L=include_L, diffusion=diffusion,
+                        sigma=('modulus' if sig_mode == 'modulus' else None),
+                        n_warmup=int(cfg.get('n_warmup', 100)),
+                        n_samples=int(cfg.get('n_samples', 160)),
+                        num_chains=max(1, int(cfg.get('num_chains', 2))),
+                        seed=int(cfg.get('seed', 0)), progress=False,
+                        extra_fields=("diverging",))
+    # T03：Voigt 链此前完全没算诊断，这里按内核同口径补算。
+    try:
+        _sc = {k: np.asarray(v)
+               for k, v in mc.get_samples(group_by_chain=True).items()}
+        _dg = _nutz_diag(_sc, mc)
+    except Exception:
+        _dg = {}
     n = len(s['pi'])
     idx = np.linspace(0, n-1, min(n, 400)).astype(int)
     f_plot = _dense_freq(f) if f_plot is None else f_plot
@@ -1646,7 +1681,7 @@ def _bayes_voigt(f, z, cfg, f_plot=None):
         pass
     return dict(model=f'BAYES_V_K{K}', params=params, p=None,
                 rmse=_rmse(zpost, z), bic=None, zmodel=zpost,
-                zmodel_plot=zpost_plot)
+                zmodel_plot=zpost_plot, **_dg)
 
 
 def _bayes_topo(f, z, spec, cfg, f_plot=None):
@@ -1778,6 +1813,27 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
     order = sorted(rank_pool, key=lambda m: rank_pool[m]['rmse'])[:3]
     keep = list(dict.fromkeys([chosen] + order))[:4]
     best_rmse = float(rank_pool[order[0]]['rmse'])
+    def _samp_verdict(m):
+        """T03：采样可信度与曲线误差排名分开写。诊断缺失≠诊断通过——
+        算不出时明说「未获得」，不能留空让用户以为没问题。"""
+        r = fits[m]
+        rh, ess, dv, bn = (r.get('rhat_max'), r.get('ess_min'),
+                           r.get('divergences'), r.get('bayes_notes') or [])
+        if rh is None and ess is None and dv is None and not bn:
+            return '采样诊断未获得'
+        bad = []
+        if rh is not None and rh > 1.05:
+            bad.append(f'R̂max={rh:.3f}>1.05')
+        if ess is not None and ess < 100:
+            bad.append(f'ESSmin={ess:.0f}<100')
+        if dv:
+            bad.append(f'{dv} 个发散')
+        if not bad and bn:
+            bad = [str(x)[:60] for x in bn[:2]]
+        if bad:
+            return '采样未收敛：' + '；'.join(bad)
+        return '采样可用'
+
     ranking = [dict(model=m, metric='RMSE',
                     value=round(float(fits[m]['rmse']), 5),
                     delta=round(float(fits[m]['rmse'])-best_rmse, 5),
@@ -1788,8 +1844,17 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
                     acf=(round(float(fits[m]['acf']), 3)
                          if np.isfinite(fits[m].get('acf', np.nan)) else None),
                     alarm=_acf_note(fits[m].get('acf')),
+                    rhat_max=fits[m].get('rhat_max'),
+                    ess_min=fits[m].get('ess_min'),
+                    divergences=fits[m].get('divergences'),
+                    sample_verdict=_samp_verdict(m),
                     verdict=('采纳' if m == chosen else '候选')) for m in keep]
     note = '贝叶斯后验中位数（NUTS）；按后验中位曲线 RMSE 取优，无 BIC 门'
+    # T03：采纳候选的采样可信度直接写进结论行——RMSE 排名与链质量是两回事，
+    # 低预算任务不能只凭「RMSE 最低」看起来像可信采纳。
+    _sv = _samp_verdict(chosen) if chosen in fits else '采样诊断未获得'
+    if _sv != '采样可用':
+        note = f'【{_sv}】' + note
     if na_models and v_has:
         note += ('；跨族混池：V 族（voigt K 分量）与 n/a 族（adr/nested）同池比'
                  ' RMSE，两族参数口径不同，胜出不等于机制证据')

@@ -445,7 +445,26 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                                # decide 里已判剔除，这里把 status/nfev/消息一并
                                # 落盘，界面、快照、导出都能看到终止原因。
                                opt=(r['opt'] if isinstance(r.get('opt'), dict)
-                                    else None))
+                                    else None),
+                               # T03：贝叶斯候选的采样诊断随结果行落盘
+                               # （ranking 里已有 sample_verdict，这里保留
+                               # 原始数值供导出与追溯）。
+                               rhat_max=(float(r['rhat_max'])
+                                         if isinstance(r.get('rhat_max'),
+                                                       (int, float))
+                                         and np.isfinite(r['rhat_max'])
+                                         else None),
+                               ess_min=(float(r['ess_min'])
+                                        if isinstance(r.get('ess_min'),
+                                                      (int, float))
+                                        and np.isfinite(r['ess_min'])
+                                        else None),
+                               divergences=(int(r['divergences'])
+                                            if isinstance(r.get('divergences'),
+                                                          (int, float))
+                                            else None),
+                               bayes_notes=(list(r.get('bayes_notes') or [])
+                                            or None))
                     fit_rows.append(row)
                 cm = out['chosen']
                 zfit = (out['fits'][cm]['zmodel'] if cm else None)
@@ -801,6 +820,10 @@ def _cand_rows(rec):
             notes.append('%s↔%s ρ=%.4f' % (ct[0], ct[1], ct[2]))
         if acf is not None:
             notes.append('|r1|=%.2f' % float(acf))
+        # T03：贝叶斯候选的采样可信度进候选页诊断列（与误差判定分列）。
+        _sv = (rk.get(m) or {}).get('sample_verdict')
+        if _sv and _sv not in ('采样可用',):
+            notes.append(_sv)
         if vfull and not vfull.startswith('采纳'):
             notes.append(vfull)
         al = (rk.get(m) or {}).get('alarm')

@@ -165,16 +165,38 @@ def _fit_row(rec, model):
 
 
 def _opt_status(q):
-    """T02：候选行的优化器状态短标签 + 终止原因（LS 才有；贝叶斯行留空）。"""
+    """T02/T03：候选行的优化器/采样状态短标签 + 终止原因。
+
+    LS 候选读 opt 字段；贝叶斯候选读 rhat_max/ess_min/divergences/bayes_notes
+    （诊断缺失如实写「诊断未获得」，不能留空被读成「无问题」）。"""
     op = (q or {}).get('opt')
-    if not isinstance(op, dict):
-        p = (q or {}).get('params') or {}
-        return ('未收敛' if p.get('unconverged') else '', '')
-    if op.get('converged'):
-        return ('收敛', f"nfev={op.get('nfev')} 起点未收敛"
-                        f"{op.get('n_unconv')}/{op.get('n_starts')}")
-    return ('未收敛', f"status={op.get('status')} nfev={op.get('nfev')} "
-                      f"{op.get('message') or ''}")
+    if isinstance(op, dict):
+        if op.get('converged'):
+            return ('收敛', f"nfev={op.get('nfev')} 起点未收敛"
+                            f"{op.get('n_unconv')}/{op.get('n_starts')}")
+        return ('未收敛', f"status={op.get('status')} nfev={op.get('nfev')} "
+                          f"{op.get('message') or ''}")
+    if q and any(k in q for k in ('rhat_max', 'ess_min', 'divergences',
+                                  'bayes_notes', 'elpd')):
+        bits, bad = [], []
+        rh, ess, dv = q.get('rhat_max'), q.get('ess_min'), q.get('divergences')
+        if rh is not None:
+            bits.append(f"R̂max={rh:.3f}")
+            if rh > 1.05:
+                bad.append('R̂>1.05')
+        if ess is not None:
+            bits.append(f"ESSmin={ess:.0f}")
+            if ess < 100:
+                bad.append('ESS<100')
+        if dv:
+            bad.append(f'发散{dv}')
+        bn = [str(x) for x in (q.get('bayes_notes') or [])][:1]
+        if not bits and not bad and not bn:
+            return ('采样诊断未获得', '')
+        return ('采样未收敛' if (bad or bn) else '采样可用',
+                '；'.join(bits + bad + bn))
+    p = (q or {}).get('params') or {}
+    return ('未收敛' if p.get('unconverged') else '', '')
 
 
 def _model_at(rec, model, f, models):
