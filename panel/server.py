@@ -118,6 +118,57 @@ def _save_warn():
     return None if ok else err
 
 
+def _snap_check_spectra(sp):
+    """T09：快照谱图结构校验。逐条查：f/zre/zim 是等长数组、≥4 点、
+    全有限、f>0、mask 下标合法。返回 (clean, errors)，errors 非空时
+    调用方必须整体拒绝——replace 是破坏性操作，坏数据绝不能先清状态
+    再灌进来。面板自己导出的快照恒通过。"""
+    clean, errs = {}, []
+    for k, v in sp.items():
+        if not isinstance(k, str) or not k or len(k) > 80:
+            errs.append(f'谱 ID 非法：{str(k)[:30]!r}')
+            continue
+        if not isinstance(v, dict):
+            errs.append(f'{k}: 不是对象')
+            continue
+        f, zre, zim = v.get('f'), v.get('zre'), v.get('zim')
+        if not all(isinstance(a, list) for a in (f, zre, zim)):
+            errs.append(f'{k}: f/zre/zim 必须都是数组')
+            continue
+        if not (len(f) == len(zre) == len(zim)):
+            errs.append(f'{k}: 数组长度不一致（f={len(f)} zre={len(zre)} '
+                        f'zim={len(zim)}）')
+            continue
+        if len(f) < 4:
+            errs.append(f'{k}: 频点不足 4 个')
+            continue
+        bad = False
+        for x in f:
+            if not isinstance(x, (int, float)) or isinstance(x, bool) \
+                    or not math.isfinite(x) or x <= 0:
+                bad = True
+                break
+        if bad:
+            errs.append(f'{k}: 频率含非数值/非有限/≤0')
+            continue
+        for arr in (zre, zim):
+            if any(not isinstance(x, (int, float)) or isinstance(x, bool)
+                   or not math.isfinite(x) for x in arr):
+                errs.append(f'{k}: 阻抗含非数值或非有限值')
+                bad = True
+                break
+        if bad:
+            continue
+        m = v.get('mask')
+        if m is not None and (not isinstance(m, list)
+                              or any(not isinstance(i, int) or isinstance(i, bool)
+                                     or i < 0 or i >= len(f) for i in m)):
+            errs.append(f'{k}: mask 下标非法')
+            continue
+        clean[k] = v
+    return clean, errs
+
+
 def _load_state():
     """启动时恢复上次会话。坏文件直接忽略，面板照常空启动。"""
     if not _STATE_FILE.exists():
@@ -2869,27 +2920,67 @@ class Handler(BaseHTTPRequestHandler):
             sp, rs = payload.get('spectra') or {}, payload.get('results') or {}
             if not isinstance(sp, dict) or not isinstance(rs, dict):
                 return self._json({'ok': False, 'error': '快照结构不正确'}, 400)
+            # T09：改动任何现有状态之前先整体校验。校验不过直接拒绝，
+            # replace 不再出现「先清空、后灌入损坏数据」。
+            sp_ok, errs = _snap_check_spectra(sp)
+            rs_ok = {}
+            for k, v in rs.items():
+                if not isinstance(v, dict) or not isinstance(k, str) \
+                        or not k or len(k) > 80:
+                    errs.append(f'结果 {str(k)[:30]!r}：对象非法')
+                    continue
+                if not isinstance(v.get('chosen'), str) or not v.get('chosen'):
+                    errs.append(f'结果 {k}：缺 chosen 字段')
+                    continue
+                rs_ok[k] = v
+            if errs:
+                return self._json({
+                    'ok': False, 'error': '快照校验失败，未做任何改动',
+                    'details': errs[:12], 'n_errors': len(errs)}, 400)
             mode = str(body.get('mode') or 'merge').lower()
             with LOCK:
+                pre_s = set(STATE['spectra'])
                 if mode == 'replace':
                     STATE['spectra'].clear(); STATE['results'].clear()
-                added_s = sum(1 for k, v in sp.items()
-                              if isinstance(v, dict) and k not in STATE['spectra'])
-                added_r = sum(1 for k, v in rs.items()
-                              if isinstance(v, dict) and k not in STATE['results'])
-                for k, v in sp.items():
-                    if isinstance(v, dict):
-                        STATE['spectra'][k] = v
-                for k, v in rs.items():
-                    if isinstance(v, dict):
-                        STATE['results'][k] = v
-            sw = _save_warn()
-            return self._json({'ok': True, 'source': src, 'mode': mode,
-                               'loaded_spectra': len(sp), 'loaded_results': len(rs),
-                               'new_spectra': added_s, 'new_results': added_r,
-                               'n_spectra': len(STATE['spectra']),
-                               'n_results': len(STATE['results']),
-                               **({'persist_error': sw} if sw else {})})
+                # T10：merge 的同 ID 冲突不再静默覆盖——进来的谱改 ID 另存
+                # （与导入重名同规则），结果跟着新 ID；明确报冲突数。
+                conflicts = 0
+                remap = {}
+                for k, v in sorted(sp_ok.items()):
+                    tgt = k
+                    cur = STATE['spectra'].get(k)
+                    if cur is not None and (cur.get('data_hash')
+                                            != v.get('data_hash')):
+                        tgt = f'{k}_{uuid.uuid4().hex[:4]}'
+                        remap[k] = tgt
+                        conflicts += 1
+                    vv = dict(v)
+                    vv['id'] = tgt
+                    STATE['spectra'][tgt] = vv
+                added_r = dropped_r = 0
+                for k, v in sorted(rs_ok.items()):
+                    tgt = remap.get(k, k)
+                    if tgt not in STATE['spectra']:
+                        dropped_r += 1        # 悬空引用：谱没进来，结果不跟
+                        continue
+                    if tgt in STATE['results']:
+                        conflicts += 1
+                    else:
+                        added_r += 1
+                    vv = dict(v)
+                    vv['id'] = tgt
+                    STATE['results'][tgt] = vv
+                # new_spectra 语义不变：加载前不存在的 ID 数
+                added_s = sum(1 for k in sp_ok if k not in pre_s)
+                sw = _save_warn()
+            return self._json({
+                'ok': True, 'source': src, 'mode': mode,
+                'loaded_spectra': len(sp_ok), 'loaded_results': len(rs_ok),
+                'new_spectra': added_s, 'new_results': added_r,
+                'conflicts': conflicts, 'dropped_results': dropped_r,
+                'n_spectra': len(STATE['spectra']),
+                'n_results': len(STATE['results']),
+                **({'persist_error': sw} if sw else {})})
         return self._json({'error': '未知端点'}, 404)
 
 

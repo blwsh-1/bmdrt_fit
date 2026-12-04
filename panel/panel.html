@@ -1401,7 +1401,8 @@ $('snapload').onclick=()=>{
   fetch('/api/session/load',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({name:name})}).then(r=>r.json()).then(d=>{
       if(!d.ok)throw new Error(d.error||'载入失败');
-      msg($('snapmsg'),`已从 ${d.source} 恢复：${d.n_spectra} 谱（新增 ${d.new_spectra}）、${d.n_results} 结果（新增 ${d.new_results}）`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
+      const cf=d.conflicts?`；${d.conflicts} 项 ID 冲突已另存为新谱`+(d.dropped_results?`，${d.dropped_results} 条悬空结果未载入`:''):'';
+      msg($('snapmsg'),`已从 ${d.source} 恢复：${d.n_spectra} 谱（新增 ${d.new_spectra}）、${d.n_results} 结果（新增 ${d.new_results}）`+cf+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),(!!d.persist_error||!!d.conflicts));
       refresh();
     }).catch(e=>msg($('snapmsg'),'载入失败：'+e.message,true));
 };
@@ -1413,7 +1414,8 @@ $('snapfile').onchange=e=>{
     fetch('/api/session/load',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({content:rd.result})}).then(r=>r.json()).then(d=>{
         if(!d.ok)throw new Error(d.error||'载入失败');
-        msg($('snapmsg'),`已从文件恢复：${d.n_spectra} 谱、${d.n_results} 结果`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
+        const cf=d.conflicts?`；${d.conflicts} 项 ID 冲突已另存为新谱`+(d.dropped_results?`，${d.dropped_results} 条悬空结果未载入`:''):'';
+        msg($('snapmsg'),`已从文件恢复：${d.n_spectra} 谱、${d.n_results} 结果`+cf+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),(!!d.persist_error||!!d.conflicts));
         refresh();snapList();
       }).catch(e=>msg($('snapmsg'),'载入失败：'+e.message,true));
   };
