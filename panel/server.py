@@ -86,6 +86,9 @@ PLOT_LOCK = threading.Lock()
 # 自定义电路注册到全局 MODELS 的键名固定为 CUSTOM；用一把锁把「注册→拟合→
 # 清理」串起来，避免两个自定义 job 互相覆盖对方的电路串。
 CUSTOM_LOCK = threading.Lock()
+#: 请求体上限。导入是 base64 后的 xlsx，单个 12 MB 的文件 base64 后约 16 MB；
+#: 一次拖三个已到极限。64 MB 足够，超出在读之前就拒（T15）。
+MAX_BODY = 64 * 1024 * 1024
 SAFE = re.compile(r'^[A-Za-z0-9_\-\u4e00-\u9fff\.,\s\(\)\[\]]+$')
 
 # --------------------------------------------------------------------------
@@ -2193,9 +2196,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _json(self, obj, code=200):
+    def _json(self, obj, code=200, extra=None):
         self._send(json.dumps(_finite(obj), ensure_ascii=False,
-                              default=str).encode('utf-8'), code=code)
+                              default=str).encode('utf-8'), code=code,
+                   extra=extra)
 
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query)
@@ -2563,7 +2567,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
-        n = int(self.headers.get('Content-Length') or 0)
+        # T15：先看长度再决定读不读。以前无条件 read(n)，30 MB 非法体也整包进内存
+        # 才回 400；现在超限直接 413 并关连接，body 一个字节都不读。
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+        except (TypeError, ValueError):
+            self.close_connection = True
+            return self._json({'ok': False, 'error': 'Content-Length 不是整数'},
+                              400, extra={'Connection': 'close'})
+        if n < 0:
+            self.close_connection = True
+            return self._json({'ok': False, 'error': 'Content-Length 为负'},
+                              400, extra={'Connection': 'close'})
+        if n > MAX_BODY:
+            self.close_connection = True
+            return self._json(
+                {'ok': False,
+                 'error': f'请求体 {n / 1048576:.1f} MB 超过上限 '
+                          f'{MAX_BODY // 1048576} MB；请分批导入'},
+                413, extra={'Connection': 'close'})
         raw = self.rfile.read(n)
         if u.path == '/api/import':
             try:
