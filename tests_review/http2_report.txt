@@ -1,0 +1,23 @@
+[已复现]
+T07
+拟合运行中把谱 t10_h 的 mask 改成 [3,4]：/api/mask 响应 = {'ok': True, 'mask': [3, 4], 'note': '重新拟合后生效'}
+结束后：spectra.mask 长度 = 2，result.nmask = 0，result.reason 开头 = '弧尾超窗，τ/Rct 不可辨（最慢过程峰位 5.89e-06 Hz，f_min=0.01 Hz）；d'
+→ 结果由旧输入（无屏蔽）算出，nmask 与谱上 mask 不一致，无过期标记
+源码：server.py:373 启动时捕获 _mask；2626-2630 /api/mask 只改谱面 mask；438-448 完成时用旧 _mask 覆盖整个 result。
+
+[源码确认存在但尚未动态复现]
+T16
+API 层：含 HTML 特殊字符的谱名经 session/load merge 原样入库，加载响应 ok=True，回读 name='<img src=x onerror=alert(1)>'
+对照：/api/import 走 _safe_name 白名单（server.py:253-261），含 < > 引号的文件名会被拒绝；session/load 不经过该白名单。
+渲染层静态核对 panel.html：
+  · 谱列表 slist 用 esc(s.name)（1301 行）→ 转义，安全
+  · 结果列表 rlist 用 '${r.name}' 直接拼 innerHTML（1334 行）→ 未转义 = True
+  · styleid 下拉 '${r.name}'（893 行）同样未转义
+浏览器动态验证未执行（需真实页面点击链），结论按源码路径判定。
+
+[源码确认存在但尚未动态复现（无资源上限，实测未见失控）]
+T14
+真实超大 xlsx（openpyxl 生成）：压缩包 12.1 MB，解压后 XML 50 MB（300000 个数值单元格 × 3 表）
+parse 成功：挑中一张表读到 100000 点，耗时 13.4s，Python 堆峰值 496 MB
+源码：spectrum_io._xlsx_sheets（177-202 行）对每张 sheet 都 ET.fromstring(z.read(sp)) 全量读入并建树，read_rows 先读完所有表再打分；解压体积/单元格数/行数均无上限，也无提前拒绝逻辑。
+（任务书要求的 zip bomb 极端压缩比场景用受控构造文件测过：解析器在建树阶段直接 ParseError/ValueError 拒绝，未出现失控占用；真实大文件场景如上，全量读入、耗时随体积线性增长。）

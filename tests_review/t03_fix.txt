@@ -1,0 +1,6 @@
+候选键含诊断: rhat_max=1.6015388749430042 ess_min=4.239450771536964 divergences=29
+notes=['rhat_max=1.602>1.05：链未混匀，后验不可用', '29 个 divergent transition', 'pareto_k>0.7：elpd / pareto_k 不作判据']
+ranking: sample_verdict='采样未收敛：R̂max=1.602>1.05；ESSmin=4<100；29 个发散' rhat_max=1.6015388749430042
+reason前80='【采样未收敛：R̂max=1.602>1.05；ESSmin=4<100；29 个发散】贝叶斯后验中位数（NUTS）；按后验中位曲线 RMSE 取优，无 BIC'
+export _opt_status=('采样未收敛', 'R̂max=1.602；ESSmin=4；发散29；R̂>1.05；ESS<100；29个发散；rhat_max=1.602>1.05：链未混匀，后验不可用；29 个 divergent transition')
+LS候选: opt=True _opt_status=('收敛', 'nfev=10 起点未收敛0/8')

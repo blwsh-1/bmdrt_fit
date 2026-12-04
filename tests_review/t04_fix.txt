@@ -1,0 +1,8 @@
+时间线（1.68s，串行应>1.0s）:
+  {'thread': 'job0', 'seed_in': 11, 'out_in': 'D:\\bmdrt_fit_test\\panel\\workspace\\results\\bmdrt_auto'}
+  {'thread': 'job0', 'seed_at_exit': 11}
+  {'thread': 'job1', 'seed_in': 22, 'out_in': 'D:\\bmdrt_fit_test\\panel\\workspace\\results\\bmdrt_auto'}
+  {'thread': 'job1', 'seed_at_exit': 22}
+进入时读到别的任务 seed 的次数 = 0 []
+退出时全局状态 = [('job0', 11, 11), ('job1', 22, 22)]
+桩结束后最终全局: KW.seed=0 OUT=figures

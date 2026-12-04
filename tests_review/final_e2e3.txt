@@ -1,0 +1,6 @@
+出图 compare: 200 bytes=65326 是PNG=True
+出图 bode: 200 bytes=71780
+导出 xlsx: 200 bytes=8969
+  xl/worksheets/sheet1.xml: 首行含opt_status=False 含stale=False 列数=3
+  xl/worksheets/sheet2.xml: 首行含opt_status=False 含stale=False 列数=22
+  xl/worksheets/sheet3.xml: 首行含opt_status=False 含stale=False 列数=23

@@ -1,0 +1,1 @@
+{'finite_f': True, 'n>=4': True, 'f>0 all': False, 'n_f<=0': 2, 'n_f==0': 2, 'f head': [0.0, 1.0, 2.0, 3.0], 'f tail': [54.0, 55.0], 'finite_zr': True, 'finite_zi': True}

@@ -1,0 +1,11 @@
+row16: A:SPEED | B:SELECTOR | C:1 | D:&Optimize fo | E: | F: | G: | H: | I: | J:
+row17: A:THD | B:SELECTOR | C:0 | D:T&HD | E: | F: | G: | H: | I: | J:
+row18: A:DRIFTCOR | B:SELECTOR | C:0 | D:&Drift Corre | E: | F: | G: | H: | I: | J:
+row19: A:ZGUESS | B:QUANT | C:0.3 | D:E&stimated Z | E: | F: | G: | H: | I: | J:
+row20: A:OCVCURVE | B:TABLE | C:40 | D: | E: | F: | G: | H: | I: | J:
+row21: A: | B:Pt | C:T | D:Vf | E:Vm | F:Ach | G:Over | H:Temp | I: | J:
+row22: A: | B:# | C:s | D:V vs. Ref. | E:V | F:V | G:bits | H:deg C | I: | J:
+row23: A: | B:0 | C:0.25 | D:-1.52369 | E:-1.52369 | F:-1.47423E-3 | G:........... | H:1355.49 | I: | J:
+row24: A: | B:1 | C:0.5 | D:-1.523679999 | E:-1.523579999 | F:-1.480900000 | G:........... | H:1353.28 | I: | J:
+row25: A: | B:2 | C:0.75 | D:-1.523670000 | E:-1.523439999 | F:-1.47956E-3 | G:........... | H:1353.28 | I: | J:
+row26: A: | B:3 | C:1 | D:-1.52363 | E:-1.523339999 | F:-1.458029999 | G:........... | H:1353.28 | I: | J:

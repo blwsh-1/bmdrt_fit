@@ -1,0 +1,6 @@
+[全未收敛] chosen='V-K1-ZARC' reason='用户指定'
+  候选 opt.converged=False n_unconv=8/8
+  候选 params.unconverged=True
+  verdict=[]
+[正常] chosen=V-K1-ZARC rmse=0.00000 bic=-8270.16 opt.converged=True status=3 nfev=10 unconverged标记=False
+  params={'Rs': np.float64(10.0), 'R1': np.float64(50.0), 'Q1': np.float64(0.00010000000000000013), 'n1': np.float64(0.8999999999999998)}

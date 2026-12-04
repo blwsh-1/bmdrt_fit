@@ -1,0 +1,67 @@
+[已复现]
+T05
+job=3cdb5f2a；谱 t05_a 在拟合中被删除
+任务结束后：results 含 t05_a = True，spectra 含 t05_a = False
+→ 已删谱产生孤立结果（旧任务把结果写回，无过期/丢弃标记）
+server.py:438-473 完成时无条件 STATE['results'][sid]=...，不校验 sid 是否仍在 STATE['spectra']。
+
+[已复现]
+T06
+任务运行中执行清空；清空后 results 含 t05_b = True；重启服务后 results 含 t05_b = True，spectra 数 = 0
+→ 清空被旧任务写回污染并持久化到重启后
+同上 server.py:438-484：完成时写 results 并 _save_state()。
+
+[无法测试]
+T07
+Traceback (most recent call last):
+  File "D:\bmdrt_fit_test\tests_review\test_http.py", line 198, in <module>
+    wait_job(job, lambda j: j.get("state") == "running" and j.get("current") == e)
+  File "D:\bmdrt_fit_test\tests_review\test_http.py", line 97, in wait_job
+    raise TimeoutError(f"job {job_id} 超时未达到条件")
+TimeoutError: job 96168df7 超时未达到条件
+
+
+[已复现]
+T09
+构造损坏快照（f 长度 3 vs zre 长度 2、含 NaN、results 引用不存在的 ghost）以 replace 加载
+加载响应 = {'ok': True, 'source': '上传文件', 'mode': 'replace', 'loaded_spectra': 1, 'loaded_results': 1, 'new_spectra': 1, 'new_results': 1, 'n_spectra': 1, 'n_results': 1}
+加载前 spectra 数 = 1，加载后 = 1，原有谱 t07_e 被清掉 = True
+对坏谱出图 /api/plot 状态 = 404，响应前 200 字 = 'b\'{"error": "\\xe6\\x97\\xa0\\xe5\\x8f\\xaf\\xe7\\xbb\\x98\\xe5\\x9b\\xbe\\xe6\\x95\\xb0\\xe6\\x8d\\xae"}\''
+→ 校验缺失：长度不一致/NaN/悬空引用照单全收，且 replace 先清空原状态再灌入损坏数据
+server.py:2771-2791 只校验 payload 是 dict、spectra/results 是 dict，不校验数组长度/有限性/引用完整性；2780-2781 replace 先 clear 后写入。
+
+[已复现]
+T10
+保存快照后把同 ID 谱内容清零、改名，再 merge 加载
+merge 响应 = {'ok': True, 'source': '上传文件', 'mode': 'merge', 'loaded_spectra': 2, 'loaded_results': 1, 'new_spectra': 0, 'new_results': 0, 'n_spectra': 2, 'n_results': 1}
+加载后该 ID 的 name = 't10_h_TAMPERED.csv'（原 t10_h）
+→ merge 同 ID 静默覆盖已有谱，无任何冲突提示或覆盖确认
+server.py:2786-2791 merge 分支直接 STATE['spectra'][k]=v，无冲突检测。
+
+[无法测试]
+T16
+Traceback (most recent call last):
+  File "D:\bmdrt_fit_test\tests_review\test_http.py", line 298, in <module>
+    f"结果列表 rlist 用 `<td>${r.name}</td>` 原样插入 innerHTML（1334 行，未转义），"
+NameError: name 'r' is not defined
+
+
+[已复现]
+T12
+两个并发请求导入同名不同内容文件（重复 1 轮）
+最终 name=race.csv 的谱 = ['race']
+→ 后到者把先到者的 key（同名 stem）覆盖，两份数据只剩一份，无冲突提示
+server.py:310-311：key 计算（stem 冲突才加随机后缀）在 LOCK 之外，323-324 才在 LOCK 内写入——两线程可同时算出同一 key，后写覆盖先写；data_hash 去重（304-309）只拦内容相同的重复。
+
+[源码确认并已动态验证]
+T15
+发送 30 MB 非法请求体：状态 400，耗时 0.07s，响应前 120 字 = 'b\'{"ok": false, "error": "Expecting value: line 1 column 1 (char 0)"}\''
+随后健康检查 /api/spectra = 200（服务仍正常）
+server.py:2426-2427：n=Content-Length，raw=self.rfile.read(n)——无任何上限，超限请求体被完整读进内存后才报 JSON 解析错误；未出现 413/提前拒绝。正常批量导入不受影响（各用例均通过）。
+
+[未复现]
+T18
+界面 chosen=V-K1-ZARC，参数摘要 hash=54ba498ddf
+快照 chosen=V-K1-ZARC，参数 hash=54ba498ddf
+导出 CSV 状态=200，含 chosen 模型名=True，含谱标识=True
+三载体均取自 STATE['results']（export_data.py:115/131/153 读 rec['chosen']），同一结果版本时一致；风险在 T05–T07 场景：旧任务写回后导出指向的就是旧结果，但导出本身不校验版本。

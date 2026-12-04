@@ -1,0 +1,5 @@
+T09: 拒绝状态=400 error='快照校验失败，未做任何改动' details="['bad1: 数组长度不一致（f=3 zre=2 zim=3）']"
+     原谱保留=True bad1入库=False
+正常快照 merge: 200 ok=True conflicts=0
+T10: 响应 ok=True conflicts=1 新谱=['keep_9dda']
+     原谱未被覆盖=True；篡改版另存=True

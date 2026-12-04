@@ -1,0 +1,16 @@
+file: 2EMC1-1 EIS data.xlsx
+zip parts: 18, worksheet parts: 9
+uncompressed total: 0.45 MB
+  big part: xl/worksheets/sheet4.xml 0.05 MB
+  big part: xl/worksheets/sheet5.xml 0.05 MB
+  big part: xl/worksheets/sheet6.xml 0.05 MB
+  big part: xl/worksheets/sheet7.xml 0.05 MB
+  big part: xl/worksheets/sheet8.xml 0.05 MB
+  big part: xl/worksheets/sheet9.xml 0.05 MB
+declared sheets: 9 -> ['5 mA cm-2', '50 mA cm-2', '100 mA cm-2', '150 mA cm-2', '200 mA cm-2', '350 mA cm-2', '500 mA cm-2', '670 mA cm-2']
+first sheet xml len: 47540
+first sheet head: <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="x14ac xr xr2 xr3" xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac" xmlns:xr="h
+parse OK in 0.1s kind=Zre/Zim n=96
+  names=[] notes=["xlsx sheet='5 mA cm-2'（共 9 张）", '无表头，从第 1 个数据行起按前三列读取；分隔符=xlsx 单元格直读', '忽略 58 行无关文字/空行/非数字单元格']
+_parse_upload in 0.1s -> {'ok': False, 'error': '频率/阻抗含非有限值或频点不足 4 个'}

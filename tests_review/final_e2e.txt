@@ -1,0 +1,9 @@
+导入: ok=True id=2EMC1-1 EIS data_c65b n=None
+拟合 job: done errors=[]
+chosen=V-K1-ZARC rmse=0.19853 rwp=19.853 opt=True stale=None
+params={'Rs': 0.019902, 'R1': 1.58161, 'Q1': 2.04739, 'n1': 0.607381}
+reason='⚠ 不可采纳：V-K1-ZARC 的加权 Rwp 29.14% 是全池最优 8.68% 的 3.4 倍（门槛 1.5× 且 ≥+0.8 个百分点）；它只是唯一过了数值门的候选，欠拟合来自结构缺失，Rct/τ 不要引用。所'
+候选: 200 rows=4 首行 verdict='不可用'
+导出 CSV: 200 含chosen=False 含opt列=False 含stale列=False
+快照: save=session_20261204_152429_2sp_1res_e2e_final.json load=True conflicts=0 回读谱=2 回读结果=1
+出图 nyquist: 404

@@ -1,0 +1,11 @@
+[已复现]
+T03
+低预算采样配置：n_warmup=40 n_samples=40 num_chains=1
+1) bm_top.fit_adr 原生返回键 = ['branch', 'divergences', 'elpd', 'elpd_note', 'elpd_se', 'elpd_valid_for_predictive_comparison', 'ess_by_param', 'ess_min', 'f_ref', 'idata', 'layers', 'notes', 'pareto_k', 'pointwise_elpd', 'prior_scale_data_dependent', 'provenance', 'rhat_by_param', 'rhat_max', 's', 'sigma_im', 'sigma_im_perpoint', 'sigma_mode', 'sigma_re', 'sigma_re_perpoint', 'sigma_rel', 'zmax', 'zmax_override']
+   其中诊断字段 = {'divergences': 29, 'elpd_note': None, 'ess_by_param': {'Q': 6.2248912602642115, 'R_ad': 4.952727416445572, 'Rct': 6.96040793027535, 'Rs': 4.689674408482917, 'n': 4.239450771536964, 's_im': 5.613019155350133, 's_re': 9.37497305755464, 'tau_ad': 6.166008746422388}, 'ess_min': 4.239450771536964, 'notes': ['rhat_max=1.602>1.05：链未混匀，后验不可用', '29 个 divergent transition', 'pareto_k>0.7：elpd / pareto_k 不作判据'], 'rhat_by_param': {'Q': 1.0701582732534636, 'R_ad': 1.2798813844831625, 'Rct': 1.1305547858170406, 'Rs': 1.4837857614686876, 'n': 1.6015388749430042, 's_im': 1.1651108923682059, 's_re': 1.4172733997723819, 'tau_ad': 1.2152547015415096}, 'rhat_max': 1.6015388749430042}
+2) fit_engine.fit_spectrum(bayes) 每个候选的键 = {'T15_bmdrt_adr': ['acf', 'bic', 'elpd', 'model', 'p', 'params', 'rmse', 'rwp', 'rwp_w', 'zmodel', 'zmodel_plot']}
+   候选内诊断字段 = {'T15_bmdrt_adr': {}}
+   dec 键 = ['chosen', 'dbic', 'diffusion_resolution', 'keep', 'ranking', 'reason', 'winner']
+   chosen = T15_bmdrt_adr；ranking（模型,rmse）= [('T15_bmdrt_adr', None)]
+3) server._run_fit_inner 组装结果行只取 ('model', 'rmse', 'k', 'bic', 'rwp', 'rwp_w', 'acf', 'params', 'rel_se', 'corr_top')，其中不含任何采样诊断字段 = True
+结论口径：内核有诊断 → 引擎层 _bayes_na_one(fit_engine.py:1555-1557)只透传 elpd，rhat/ESS/divergences 被丢弃 → 服务层/快照/导出均无从显示；低预算任务仅按 RMSE 排名参与采纳。

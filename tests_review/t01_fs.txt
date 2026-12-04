@@ -1,0 +1,3 @@
+fs_deg.csv: Zre偏差=5.007e-07 Zim偏差=3.315e-07
+fs_rad.csv: Zre偏差=4.913e-07 Zim偏差=2.863e-07
+fs_bare_rad.csv: 拒绝 -> 相位列 'phase' 单位判不出来（表头无 deg/rad，max|phase| ≤ π，度/弧度皆可能）：请把表头改

@@ -1,0 +1,3 @@
+采纳（未收敛）
+剔除：优化未收敛（status=0 nfev=800：Maximum numbe
+剔除：优化未收敛（status=0 nfev=800：Maximum numbe

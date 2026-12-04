@@ -1,0 +1,6 @@
+T05: 删除的谱 a=c5_a 在 results 中 = False
+     job errors 含丢弃说明 = ['c5_a: 结果已丢弃（谱在拟合期间被删除）']
+     spectra 含 a = False
+T07: b 的结果 stale = '坏点在拟合期间已改为 2 个（本结果按 0 个坏点计算）'
+     nmask=0 stale_mask=[3, 4]
+T06/重启: a 仍在 results = False；b 的 stale 保留 = '坏点在拟合期间已改为 2 个（本结果按 0 个坏点计算）'

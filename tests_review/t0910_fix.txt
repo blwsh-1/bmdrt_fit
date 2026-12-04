@@ -1,0 +1,7 @@
+T09: 校验 errors=['bad1: 数组长度不一致（f=3 zre=2 zim=3）', 'bad2: 阻抗含非数值或非有限值'] 通过谱=[]
+     原有谱保持: True（校验失败应拒绝且不改动）
+     面板自身快照校验通过 = True（1 谱）
+T10: 篡改同ID merge → conflicts=1 remap={'keep': 'keep_4176'}
+     原谱数据未被覆盖: True
+     新谱已另存: True
+     mask 越界校验: ['m1: mask 下标非法']

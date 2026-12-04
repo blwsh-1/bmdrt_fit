@@ -1,0 +1,20 @@
+--- xl/worksheets/sheet1.xml: 154 rows ---
+A:EXPLAIN | B: | C: | D: | E: | F: | G:
+A:TAG | B:GALVEIS | C: | D: | E: | F: | G:
+A:TITLE | B:LABEL | C:Galvanostatic  | D:Test &Identifi | E: | F: | G:
+A:DATE | B:LABEL | C:45355 | D:Date | E: | F: | G:
+A:TIME | B:LABEL | C:0.665196759259 | D:Time | E: | F: | G:
+A:NOTES | B:NOTES | C:1 | D:&Notes... | E: | F: | G:
+A:PSTAT | B:PSTAT | C:IFC5000-11578 | D:Potentiostat | E: | F: | G:
+A:IDCREQ | B:QUANT | C:0 | D:DC &Current (A | E: | F: | G:
+A:FREQINIT | B:QUANT | C:100000 | D:Initial Fre&q. | E: | F: | G:
+A:FREQFINAL | B:QUANT | C:1 | D:Final Fre&q. ( | E: | F: | G:
+A:PTSPERDEC | B:QUANT | C:11 | D:Points/&decade | E: | F: | G:
+A:IACREQ | B:QUANT | C:2.500000000000 | D:AC &Current (A | E: | F: | G:
+A:AREA | B:QUANT | C:1 | D:&Area (cm^2) | E: | F: | G:
+A:CONDIT | B:TWOPARAM | C:F | D:15 | E:0 | F:Conditionin&g | G:Time(s)
+...
+A: | B:52 | C:112 | D:1.890120999999 | E:8.546860000000 | F:-8.81723999999 | G:1
+A: | B:53 | C:116 | D:1.521916 | E:9.689670000000 | F:-0.100052 | G:1
+A: | B:54 | C:121 | D:1.233552999999 | E:0.110101599999 | F:-0.1135454 | G:1
+A: | B:55 | C:126 | D:1.001603 | E:7.916819999999 | F:-0.1244772 | G:1

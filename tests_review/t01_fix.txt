@@ -1,0 +1,7 @@
+deg_marked: ok=True notes=['|Z|/phase → Zre/Zim（相位按度）（按列名/值域判定）'] Zre偏差=4.875e-07
+rad_marked: ok=True notes=['|Z|/phase → Zre/Zim（相位按弧度）（按列名/值域判定）'] Zre偏差=4.964e-07
+bare_phase_small: ok=False error=相位单位判不出来（列名 'phase' 无 deg/rad，数值又都 ≤π，度/弧度皆可能）。请重导并在界面选择相位单位（度/弧度），或把表
+bare_phase_deg: ok=True notes=['|Z|/phase → Zre/Zim（相位按度）（按列名/值域判定）'] Zre偏差=4.875e-07
+near_pure_R_unmarked: ok=False error=相位单位判不出来（列名 'phase' 无 deg/rad，数值又都 ≤π，度/弧度皆可能）。请重导并在界面选择相位单位（度/弧度），或把表
+forced_rad(无标记列名): ok=True notes=['|Z|/phase → Zre/Zim（相位按弧度）（手动指定）']
+  Zre偏差=4.962e-05

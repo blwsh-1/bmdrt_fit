@@ -1,0 +1,3 @@
+[auto全未收敛] chosen='V-K1-ZARC' winner='V-K1-ZARC'
+reason='所有候选未过可用门：V-K1-ZARC: 优化未收敛（status=0 nfev=800：Maximum number of function evaluations has been exceeded.）｜起点未收敛 8/8；V-K1-ZARC-W: 优化未收敛（status=0 nfev=800：Maximum n'
+ranking verdicts=['采纳', '剔除：优化未收敛（status=0 nfev=800：Maximum number of function evaluations has ', '剔除：优化未收敛（status=0 nfev=800：Maximum number of function evaluations has ']

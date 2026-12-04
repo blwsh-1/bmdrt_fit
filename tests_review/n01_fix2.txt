@@ -1,0 +1,6 @@
+sheet='50 mA cm-2': kind=Zre/Zim n=56 f 1.002~1.002e+05Hz
+sheet='500 mA cm-2': kind=Zre/Zim n=56 f 1.002~1.002e+05Hz
+sheet='不存在表': 拒绝 ValueError: xlsx 里没有名为 '不存在表' 的工作表，可选：['5 mA cm-2', '50 mA cm-2', '100 mA cm-2', '150 mA cm-
+auto: n=56 notes0=xlsx sheet='5 mA cm-2'（共 9 张；可换：['50 mA cm-2', '100 mA cm-2', '150 mA cm-2', '200 mA cm-2', '350 mA cm-2', '500 mA cm-2', '670 mA cm-2', '750 mA cm-2']）
+普通CSV回归: kind=Zre/Zim n=60 f偏差=4.99e-05
+导入+sheet: ok=True n=56

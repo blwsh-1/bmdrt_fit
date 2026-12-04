@@ -1,0 +1,62 @@
+[已复现]
+T01
+输入基准：同一物理谱的 degree 版与 radian 版（|Z| 相同，phase 数值不同）
+deg 导入 notes: ["表头在第 1 行，分隔符=','", '|Z|/phase → Zre/Zim（相位按度）', '手动指定虚部符号（取反）']
+rad 导入 notes: ["表头在第 1 行，分隔符=','", '|Z|/phase → Zre/Zim（相位按度）', '手动指定虚部符号（取反）']
+deg 版 Zre 与基准最大偏差 = 4.875e-07
+rad 版 Zre 与基准最大偏差 = 6.620e+00
+rad 版 |Z| 回算 = 59.9968，期望 59.9968
+server.py:273 判据 deg = nanmax(|ph|) <= 360；弧度谱 max|ph| = 0.6888 <= 360 → 被判成度制并再次 deg2rad。
+
+[已复现]
+T02
+mock least_squares 恒返回 success=False / status=1 / message=max_nfev 超限（调用 2 次）
+fit_one 返回：model=V-K1-ZARC rmse=0.40626 bic=-2682.65
+返回字典的键 = ['bic', 'corr_top', 'frac_best', 'max_corr', 'model', 'p', 'params', 'q_bound', 'rel_se', 'rmse', 'rs_at_lo', 'zmodel']
+是否含 success/status/message/nfev/optimality 任一字段 = False
+fit_engine.py:449-463 只按 sol.cost 选 best，全程未读 sol.success/status/message/nfev。
+
+[已复现]
+T04
+两个 bmdrt_auto 任务并发启动（cfg.seed 分别 11 / 22），bm_real.run 用桩函数记录全局值，耗时 0.91s
+进入时观察到的全局：
+  job0: seed=11 OUT=D:\bmdrt_fit_test\panel\workspace\results\bmdrt_auto KW={n_warmup:3000, n_samples:1000}
+  job1: seed=22 OUT=D:\bmdrt_fit_test\panel\workspace\results\bmdrt_auto KW={n_warmup:3000, n_samples:1000}
+退出时观察到的全局：
+  job0: seed=22
+  job1: seed=0
+读到别的任务 seed 的线程数 = 2  [('job0', 11, 22), ('job1', 22, 0)]
+fit_engine.py:1961-1992 用模块级 bm_real.KW / bm_real.OUT 传配置，并用 contextlib.redirect_stdout 改写进程级 sys.stdout；两者都不是线程局部状态。
+桩函数结束后的全局：KW.seed=11 OUT=D:\bmdrt_fit_test\panel\workspace\results\bmdrt_auto
+
+[已复现]
+T08
+故障注入：把 _STATE_FILE 指向不存在的目录，使 tmp.write_text/replace 必然抛异常
+API 返回 = {'ok': True, 'id': 't08_ok', 'n': 60, 'notes': ["表头在第 1 行，分隔符=','", '手动指定虚部符号（取反）']}
+state 文件是否落盘 = False
+旧 state 文件在保存失败前后字节是否一致 = True (len 11013 → 11013)
+server.py:98-107 _save_state 用 try/except 只 print 日志，不返回成功与否；调用方（如 _parse_upload 第 325 行、/api/mask 第 2630 行）随后照常返回 ok=True。
+
+[已复现]
+T11
+连续删除 60 条谱后进回收站
+回收站实际保留 = 50 条（_trash_put 上限 50，server.py:164-169）
+被永久丢弃的 ID 数 = 10，前 5 个 = ['sp000', 'sp001', 'sp002', 'sp003', 'sp004']
+前端文案（panel.html:1555）："已清空；点「撤销删除」可一次放回全部谱和结果"；panel.html:1762："已撤销删除：全部谱 的谱和结果都回来了"
+restore all 走 server.py:2690-2700，只遍历当前 trash，因此超过 50 条无法恢复。
+
+[已复现]
+T13
+原始点数 = 25，含 5 个重复频率点
+导入后点数 = 25，重复点数 = 5
+导入 notes = ["表头在第 1 行，分隔符=','", '手动指定虚部符号（取反）']
+spectrum_io.parse 不检测重复频率；server._parse_upload 原样存 f/zre/zim；fit_engine.fit_spectrum 第 1202 行只做 argsort，不做 unique/去重（对比 bm_real.py:213-219 与 fit_store.py:123-128 都会取平均并打印提示）
+带重复点直接拟合结果 = V-K1-ZARC，rmse = 0.006411446174126208（未报错、未提示）
+
+########## 汇总 ##########
+T01: 已复现
+T02: 已复现
+T04: 已复现
+T08: 已复现
+T11: 已复现
+T13: 已复现
