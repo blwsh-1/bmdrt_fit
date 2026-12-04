@@ -380,26 +380,32 @@ def _parse_upload(payload: dict) -> dict:
             np.ascontiguousarray(p.f, float).tobytes()
             + np.ascontiguousarray(z.real, float).tobytes()
             + np.ascontiguousarray(z.imag, float).tobytes()).hexdigest()[:16]
+        # T12：去重判定、stem 冲突判定、写入必须在同一把锁里完成。
+        # 旧写法是「锁内查重 → 出锁算 key → 再进锁写入」，两个同名不同内容的
+        # 请求会各自看到 stem 不存在、算出同一个 key，后写的静默覆盖先写的。
+        cond0, pot0 = _infer_cond_pot(name)
+        cur0 = _infer_current(name)
+        stem = Path(name).stem
+        rec_common = dict(name=name, f=p.f.tolist(), zre=z.real.tolist(),
+                          zim=z.imag.tolist(), kind=p.kind, sign=sign,
+                          notes=notes, data_hash=data_hash,
+                          condition=cond0,
+                          current_mA=(float(cur0) if np.isfinite(cur0) else None),
+                          potential_V=(float(pot0) if np.isfinite(pot0) else None),
+                          im_pos_frac=round(pos_frac, 4),
+                          n=len(p.f), fmin=float(p.f.min()),
+                          fmax=float(p.f.max()),
+                          zmin=float(abs(z).min()), zmax=float(abs(z).max()))
         with LOCK:
             dup = next((sid for sid, s in STATE['spectra'].items()
                         if s.get('data_hash') == data_hash), None)
             if dup:
                 return {'ok': True, 'id': dup, 'duplicate': True,
                         'notes': notes + ['内容重复，已跳过（沿用首次导入）']}
-        stem = Path(name).stem
-        key = stem if stem not in STATE['spectra'] else f'{stem}_{uuid.uuid4().hex[:4]}'
-        cond0, pot0 = _infer_cond_pot(name)
-        cur0 = _infer_current(name)
-        rec = dict(id=key, name=name, f=p.f.tolist(), zre=z.real.tolist(),
-                   zim=z.imag.tolist(), kind=p.kind, sign=sign, notes=notes,
-                   data_hash=data_hash,
-                   condition=cond0,
-                   current_mA=(float(cur0) if np.isfinite(cur0) else None),
-                   potential_V=(float(pot0) if np.isfinite(pot0) else None),
-                   im_pos_frac=round(pos_frac, 4),
-                   n=len(p.f), fmin=float(p.f.min()), fmax=float(p.f.max()),
-                   zmin=float(abs(z).min()), zmax=float(abs(z).max()))
-        with LOCK:
+            key = stem
+            while key in STATE['spectra']:
+                key = f'{stem}_{uuid.uuid4().hex[:4]}'
+            rec = dict(rec_common, id=key)
             STATE['spectra'][key] = rec
         sw = _save_warn()
         return {'ok': True, 'id': key, 'n': rec['n'], 'notes': notes,

@@ -1,0 +1,36 @@
+修复前：单进程竞态（撑开锁窗口，必现）
+============================================================
+[state] 已恢复 1 条谱、0 条结果、0 条回收站
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_4giz03r\\state.tmp'
+目标=D:/Temp/p2old
+返回 id: ['race', 'race']
+返回 ok: [True, True]
+STATE 保留 1 条, hash=['4a8318fbb440a9e2']
+耗时 0.33s
+结论：失败（后写覆盖先写）
+
+
+修复后：单进程竞态
+============================================================
+[state] 已恢复 0 条谱、0 条结果、17 条回收站
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp2akgly_4\\state.tmp'
+目标=D:/Temp/p2srv
+返回 id: ['race', 'race_f558']
+返回 ok: [True, True]
+STATE 保留 2 条, hash=['42fa7c67a62fb53b', '4a8318fbb440a9e2']
+耗时 0.34s
+结论：通过
+
+
+修复后：HTTP 并发 16 次同名不同内容
+============================================================
+T12 并发同名导入  port=8802
+========================================================
+提交 16 次（8 对同名不同内容）
+失败=0  判重跳过=0  新增 id=16  去重后=16
+ids: ['same_name', 'same_name_053e', 'same_name_1377', 'same_name_1c9c', 'same_name_3ebe', 'same_name_48d9', 'same_name_54c1', 'same_name_6fb6', 'same_name_8bbd', 'same_name_a44d', 'same_name_a6a8', 'same_name_aa2d', 'same_name_ba59', 'same_name_c101', 'same_name_ec7f', 'same_name_f8cc']
+服务端 same_name.csv 条数=16  不同 data_hash=16
+========================================================
+结论：通过
+
+
