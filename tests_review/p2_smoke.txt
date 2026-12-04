@@ -1,0 +1,6 @@
+真实 xlsx 导入: ok=True id=2EMC1-1 EIS data n=56 err=None
+拟合提交: 67906ab5
+任务终态: done errors=[]
+结果行: chosen=V-K1-ZARC n=1
+导出: status=200 bytes=8622 前80=b'PK\x03\x04\x14\x00\x00\x00\x08\x00n~\x84]F\xc7MH\x95\x00\x00\x00\xcd\x00\x00\x00\x10\x00\x00\x00docProps/app.xmlM\xcfM\x0b\xc20\x0c\x06\xe0\xbfRv\xb7\x99\x8a\x1e\xa4\x0eD=\x8a\x9e\xbc\xcf.u\x85\xb6)m\x84\xfa\xef\xed'
+会话保存: ok=True name=session_20261204_155129_1sp_1res_smoke_p2.json

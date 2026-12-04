@@ -1,6 +1,6 @@
 # bmdrt_fit 代码审核测试排查报告
 
-> 面向代码维护人员｜测试记录 + P0/P1 整改已完成｜T14–T17（P2）见文末遗留清单
+> 面向代码维护人员｜测试记录 + P0/P1/P2 整改已完成（2026-12-04）｜遗留仅 T01 前端单位下拉
 
 ## 一、测试环境与基线
 
@@ -29,6 +29,14 @@
 | 7649d5c | T08 保存失败 | _save_state 返回成败，persist_error 透出全部 10 个调用点+前端告警 | 注入不可写目录后明确报失败 |
 | a739144 | T09-T10 | 快照先整体校验后改动；merge 冲突另存新 ID 并报数 | 损坏快照 400 零污染；篡改不覆盖原谱 |
 | 28b645b | N01 新发现 | 表头窗口 40→400 行（Gamry 表头在 97 行）+ 实现 xlsx_sheet 选表 | **13/13 真实文件导入成功** |
+| 5e2f3bd | T11 回收站上限 | 上限提为常量 + trash_dropped 计数；文案按实际条数分两种说法 | 60 条清空→撤销 restored=50，最早 10 条明确告知已丢弃 |
+| de8eebd | T12 同名导入竞态 | 查重/命名/写入合并成一次原子操作 | 撑开锁窗口：修复前 1 条、修复后 2 条；HTTP 16 并发 16 个不同 id |
+| 1935a9e | T13 重复频率 | 导入/快照/恢复三处按 bm_real 同口径取平均并写 notes；fit_engine 兜底报错 | 8 点 2 组重复 → n=5 且 notes 可见；LS 拟合正常 |
+| 4e5ee36 | T14 xlsx 资源预算 | 解析前只读 zip 目录查预算，超限直接拒 | 声明 300 MB 炸弹 0.010 s 拒绝、内存 +0.0 MB |
+| 74c8ef9 | T15 请求体上限 | 超 64 MB 在读 body 前 413 | 65/200 MB 只发头 → 413（0.022/0.015 s） |
+| 4249314 | T16 前端转义 | 结果行/样式下拉用户字段全部 esc；合并重复的 esc 定义 | 模板实测输出 `&lt;img`，无可执行标签 |
+| f9c536f | T17 任务历史 | 新建任务时清理已结束任务，保留 200 条，运行中不动 | 260+2 → 202 条，live/queued 保留 |
+| 2bbd8cc | N02 新发现 | 状态保存的临时文件按 uuid 唯一命名 + 重试 | 20 线程并发保存：修复前 3/20 成功 → 20/20 |
 
 ---
 
@@ -46,13 +54,13 @@
 | T08 | 状态保存失败 | P1 | 已复现 | unit_report.txt（T08）；server.py:98-107 |
 | T09 | 损坏快照 replace | P1 | 已复现 | http_report.txt（T09）；server.py:2771-2791 |
 | T10 | merge 快照 ID 冲突 | P1 | 已复现 | http_report.txt（T10）；server.py:2786-2791 |
-| T11 | 回收站容量/撤销 | P2 | 已复现 | unit_report.txt（T11）；server.py:164-169，panel.html:1555/1762 |
-| T12 | 并发同名导入 | P2 | 已复现 | http_report.txt（T12）；server.py:310-311 |
-| T13 | 重复频率输入 | P2 | 已复现 | unit_report.txt（T13）；spectrum_io 无检测，fit_engine.py:1202 |
-| T14 | 异常 XLSX 资源保护 | P2 | 源码确认但未复现 | http2_report.txt（T14）；spectrum_io.py:177-202/216-236 |
-| T15 | HTTP 请求体超限 | P2 | 源码确认并已验证 | http_report.txt（T15）；server.py:2426-2427 |
-| T16 | 动态 HTML 特殊字符 | P2 | 源码确认但未复现 | http2_report.txt（T16）；panel.html:1334/893 vs 1301/2070 |
-| T17 | 任务历史记录管理 | P2 | 源码确认（无清理） | res_report.txt（T17）；server.py 全文无 jobs 清理 |
+| T11 | 回收站容量/撤销 | P2 | 已修复并回归通过（5e2f3bd）| unit_report.txt（T11）；server.py:164-169，panel.html:1555/1762 |
+| T12 | 并发同名导入 | P2 | 已修复并回归通过（de8eebd）| http_report.txt（T12）；server.py:310-311 |
+| T13 | 重复频率输入 | P2 | 已修复并回归通过（1935a9e）| unit_report.txt（T13）；spectrum_io 无检测，fit_engine.py:1202 |
+| T14 | 异常 XLSX 资源保护 | P2 | 已修复并回归通过（4e5ee36）| http2_report.txt（T14）；spectrum_io.py:177-202/216-236 |
+| T15 | HTTP 请求体超限 | P2 | 已修复并回归通过（74c8ef9）| http_report.txt（T15）；server.py:2426-2427 |
+| T16 | 动态 HTML 特殊字符 | P2 | 已修复并回归通过（4249314）| http2_report.txt（T16）；panel.html:1334/893 vs 1301/2070 |
+| T17 | 任务历史记录管理 | P2 | 已修复并回归通过（f9c536f）| res_report.txt（T17）；server.py 全文无 jobs 清理 |
 | T18 | 界面/快照/导出一致性 | P1 | 未复现（同版本一致） | http_report.txt（T18）；export_data.py:115/131/153 |
 | **N01** | **真实数据导入全部失败（新发现）** | **P0** | **已复现** | tests_review\survey.txt / diag2.txt / zcurve2.txt |
 
@@ -146,7 +154,7 @@ mock `least_squares` 恒返回 `success=False/status=1/message=max_nfev 超限`�
 
 ## 六、整改清单执行状态
 
-第一轮（P0+P1，已完成 8 个 commit）：见「整改结果速览」。每项均按任务书约束：先测试记录、单独 commit、注明测试编号、保留修复前后真实数据拟合结果用于回归。
+第一轮（P0+P1，8 个 commit）与第二轮（P2，7 个 commit + 1 个新发现 N02）：见「整改结果速览」。每项均按任务书约束：先测试记录、单独 commit、注明测试编号、保留修复前后真实数据拟合结果用于回归。
 
 约束遵守情况：
 - 未调整 HN/DRT 数学模型、先验、K 选择阈值、BIC/LOO 规则
@@ -154,23 +162,33 @@ mock `least_squares` 恒返回 `success=False/status=1/message=max_nfev 超限`�
 - 未更换框架/数据库
 - 真实科研数据的自动处理（去重、mask、单位换算）全部可追溯（notes/stale 标注）
 
-## 七、未修复项（P2 遗留）与剩余风险
+## 七、P2 整改结果与剩余风险
 
-| 项 | 状态 | 说明 |
-| --- | --- | --- |
-| T11 回收站 50 上限 | 未修（P2，用户选择第一轮只做 P0+P1） | 建议：文案改为「保留最近 50 条」或提高上限 |
-| T12 同名导入竞态 | 未修 | key 计算仍在 LOCK 外；建议把 stem 冲突判断并入锁内 |
-| T13 重复频率 | 未修 | LS 链仍不去重；建议与 bm_real 同口径取平均并写 notes |
-| T14 xlsx 资源预算 | 未修 | 建议加解压体积/单元格数上限（实测 50 MB 解压需 496 MB 堆/13 s，尚可承受，非紧急） |
-| T15 请求体上限 | 未修 | 建议 `Content-Length > 64 MB` 直接 413；30 MB 实测 0.07 s 拒绝，风险可控 |
-| T16 前端 r.name 未转义 | 未修（panel.html:893/1334） | 一行改动（`${r.name}`→`${esc(r.name)}`），下轮随 P2 处理 |
-| T17 jobs 无清理 | 未修 | 无正确性风险，仅内存单调增长 |
-| T01 遗留 | 「判不出单位」的无标记弧度/近纯阻谱现在会明确拒绝并要求选择单位——若希望面板导入时给下拉选择（而不是 CSV 表头改名），需要前端加一步交互 |
+| 项 | 状态 | 做法 | 证据 |
+| --- | --- | --- | --- |
+| T11 回收站 50 上限 | 已修（5e2f3bd） | 上限提为 `TRASH_MAX` 常量；每挤掉一条累加 `trash_dropped`（随 state.json 持久化）；`/api/clear`、`/api/restore` 返回真实条数。前端未超限时说「可一次放回全部 N 条」，超限时明说「只能放回最近 50 条，更早的 N 条已丢弃」 | t11_report.txt：60 条 → removed=60/trash_n=50/trash_dropped=10 → restored=50 |
+| T12 同名导入竞态 | 已修（de8eebd） | 去重判定、stem 冲突命名（`while` 追加后缀）、写入合并进同一把 LOCK；纯计算移到锁外 | t12_report.txt：撑开锁窗口后修复前 1 条/两个同 id，修复后 2 条/两个 id；HTTP 16 并发 → 16 个不同 id、16 个 hash |
+| T13 重复频率 | 已修（1935a9e） | 新增 `spectrum_io.merge_duplicate_freq`（保持首次出现顺序、组内 mean，返回 index_map）；导入、快照载入（含 mask 重映射）、启动恢复三处调用并写 notes；`fit_engine._apply_mask` 兜底，若仍有重复点直接报错 | t13_report.txt + t13_before_after.txt：8 点 2 组 → 修复前 n=8 无提示，修复后 n=5 且 notes 可见；LS 拟合 done |
+| T14 xlsx 资源预算 | 已修（4e5ee36） | 新增 `xlsx_budget()`：只读 zip 中央目录、不解压，检查压缩体积 ≤64 MB、解压合计 ≤256 MB、sheet XML ≤96 MB、表数 ≤64，超限抛可读错误 | t14_report.txt：300 MB 炸弹 0.010 s 拒绝、内存 +0.0 MB；70 表被拒；正常表照常解析 |
+| T15 请求体上限 | 已修（74c8ef9） | `do_POST` 先校验 `Content-Length`，>64 MB 直接 413 + `Connection: close`，body 不读；非法/负数 400 | t15_report.txt：65/200 MB 只发头 → 413（0.022/0.015 s），之后 health 200 |
+| T16 前端未转义 | 已修（4249314） | 结果行的 id/name/reason/chosen/数值、样式下拉 option、谱表删除按钮 data-id、候选表 worst_se 全部走 `esc()`；删除重复且更弱的 esc 定义（原有两份，靠函数提升覆盖） | t16_report.txt：node 跑文件里真实模板，修复前输出可执行 `<img src=x onerror=...>`，修复后 `&lt;img`；`node --check` 通过 |
+| T17 jobs 无清理 | 已修（f9c536f） | 新建任务时 `_prune_jobs()`：只保留最近 200 条已结束任务，`queued/running` 一律不动 | t17_report.txt：260+2 → 202 条，old000–old059 丢弃、live/queued 保留 |
+| **N02**（P2 过程中发现） | 已修（2bbd8cc） | `_save_state` 临时文件固定叫 `state.tmp`，并发保存互相抢 → PermissionError/WinError 32，经 T08 的透出变成「状态保存失败」假告警。改为 uuid 唯一命名 + `os.replace` 失败重试 5 次 | n02_report.txt：20 线程并发，修复前 3/20 成功 → 修复后 20/20，无残留 tmp |
+| T01 遗留（前端单位下拉） | 未做（需交互设计） | 「判不出单位」时已明确拒绝并要求指定单位（可改表头或传 `phase_unit`）。若要在导入面板加「度/弧度」下拉，需要新增一步交互，未纳入本轮 | — |
 
-回归对比说明：任务书要求「保留修改前后真实数据拟合结果」——但测试时真实数据受 N01 阻断根本导不进来，`regression_ls.py` 尝试用真实 xlsx 建基线时直接崩（见 survey.txt），因此**修复前无法取到真实数据基线**。修复后真实数据已能走完整链路：首个 2E 文件导入 56 点 → LS 拟合 chosen=V-K1-ZARC、rmse=0.199、Rwp=19.9%，并带「不可引用」采纳门槛告警（单弧拟合多时间常数谱欠拟合属预期判定，非回归异常，见 final_e2e.txt）；合成谱的真值回归显示修复后 LS 结果与解析真值逐位命中（Rs=10/R1=50/Q1=1e-4/n1=0.9，见 t02_fix.txt），相位回归 Zre 偏差从 6.62 Ω 降到 5e-7（t01_fix.txt）。
+**回归**：P2 全部改动后跑真实数据冒烟（`tests_review/p2_smoke.txt`）——
+`2EMC1-1 EIS data.xlsx` 导入 56 点 → LS 拟合 done、chosen=V-K1-ZARC →
+导出 xlsx 8.6 KB → 会话快照保存成功。T13 的合并只影响"含重复频率的文件"，
+本组真实数据无重复点，结果与修复前一致。
+
+**剩余风险**：
+1. 快照载入仍不做 `_safe_name` 白名单校验（T16 只在渲染侧转义）。若要把非法文件名挡在入库前，应在 `_snap_check_spectra` 里加 ID 字符集校验，属于行为变更，需确认。
+2. 回收站上限 50 是内存与可撤销范围的折中；如需更大范围，改 `TRASH_MAX` 即可，但 state.json 会同步变大。
+3. `_code_mtime()`/`_is_stale()` 依赖扫 `.py` 文件，打包成 exe 后会失效（见 docs/PACKAGING_PLAN.md §2），不影响源码运行。
 
 ## 八、测试完成后的交付物清单
 
 1. 本报告（含环境与 commit、T01–T18+N01 结果表、复现脚本位置、每修复的 commit 与原因、回归结果、遗留项）
 2. 复现与验证脚本：D:\bmdrt_fit_test\tests_review\（test_unit / test_bayes / test_http / test_http2 / test_res / survey_real / _t01fix / _t02fix / _t03fix / _t04fix / _t08fix / _t0910 / _n01fix / _finale2c 等，均可重复运行）
-3. 整改 commit 链：`ff1a557 → 823afc7 → 541fe96 → 5036503 → ae69f54 → 7649d5c → a739144 → 28b645b`（main 分支，基于 1d0a8d3）
+3. 整改 commit 链：`ff1a557 → 823afc7 → 541fe96 → 5036503 → ae69f54 → 7649d5c → a739144 → 28b645b`（第一轮 P0/P1），
+   `74c8ef9 → de8eebd → f9c536f → 5e2f3bd → 2bbd8cc → 1935a9e → 4e5ee36 → 4249314`（第二轮 P2 + N02），main 分支
