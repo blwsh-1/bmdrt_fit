@@ -1560,7 +1560,11 @@ function poll(id){
 }
 $('clear').onclick=()=>fetch('/api/clear',{method:'POST'}).then(r=>r.json()).then(d=>{
   lastDeleted='__all__'; $('undodel').classList.remove('hide');
-  msg($('imsg'),'已清空；点「撤销删除」可一次放回全部谱和结果'+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
+  const _n=d.removed??0, _keep=d.trash_n??_n, _cap=d.trash_cap??50;
+  // T11：回收站有上限，"可全部放回"只在没超限时成立；超了要当场说清能放回几条。
+  const _scope=(_n<=_keep)?`可一次放回全部 ${_n} 条`
+    :`只能放回最近 ${_keep} 条（回收站上限 ${_cap} 条，更早的 ${_n-_keep} 条已丢弃）`;
+  msg($('imsg'),`已清空 ${_n} 条；点「撤销删除」${_scope}`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
   checkedIds.clear();seenIds.clear();refresh();
   stopFitFake();setFitBar(0);$('progtxt').textContent='就绪';
   $('plot').classList.add('hide');$('imgbox').classList.add('hide');
@@ -1767,7 +1771,9 @@ $('undodel').onclick=()=>{
   fetch('/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(all?{all:true}:{id:lastDeleted})}).then(r=>r.json()).then(d=>{
       if(!d.ok)throw new Error(d.error||'恢复失败');
-      msg($('imsg'),`已撤销删除：${all?'全部谱':d.id} 的谱和结果都回来了`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
+      const _got=(d.restored??'');
+      const _lost=(d.trash_dropped>0)?`；回收站上限 ${d.trash_cap??50} 条，更早的 ${d.trash_dropped} 条已丢弃，无法恢复`:'';
+      msg($('imsg'),`已撤销删除：${_got} 条谱和结果已放回${_lost}`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error||!!_lost);
       lastDeleted=null; $('undodel').classList.add('hide');
       refresh();
     }).catch(e=>msg($('imsg'),'撤销失败：'+e.message,true));

@@ -77,7 +77,9 @@ from fit_engine import (fit_spectrum, MODEL_NAMES, MODEL_DESC, MODELS,
 # 等于把一套样式钉死成全局常量，想换只能改代码。现在换成主题表，运行时可选。
 FS.set_theme('screen')
 
-STATE = {'spectra': {}, 'jobs': {}, 'results': {}, 'plots': {}, 'trash': {}}
+STATE = {'spectra': {}, 'jobs': {}, 'results': {}, 'plots': {}, 'trash': {},
+         # 被上限挤掉的历史条数：累计值，用来在界面上说清「不是全都能放回」
+         'trash_dropped': 0}
 LOCK = threading.Lock()
 # matplotlib 的 rc_context 是"改全局再改回来"，不是线程安全的。面板是
 # ThreadingHTTPServer，两个请求同时出图会互相串样式（A 图的刻度方向跑到 B 图上）。
@@ -92,6 +94,8 @@ MAX_BODY = 64 * 1024 * 1024
 #: 任务历史保留上限（只算已结束的）。运行中/排队的一条都不删（T17）。
 MAX_JOBS = 200
 _JOB_LIVE = ('queued', 'running')
+#: 回收站上限。界面文案必须与它一致：超过就先丢最老的（T11）。
+TRASH_MAX = 50
 SAFE = re.compile(r'^[A-Za-z0-9_\-\u4e00-\u9fff\.,\s\(\)\[\]]+$')
 
 # --------------------------------------------------------------------------
@@ -106,7 +110,8 @@ def _save_state():
     不能内存改了就当成功。原子替换保证失败时旧档完整。"""
     try:
         data = {'spectra': STATE['spectra'], 'results': STATE['results'],
-                'trash': STATE.get('trash') or {}}
+                'trash': STATE.get('trash') or {},
+                'trash_dropped': int(STATE.get('trash_dropped') or 0)}
         tmp = _STATE_FILE.with_suffix('.tmp')
         tmp.write_text(json.dumps(_finite(data), ensure_ascii=False),
                        encoding='utf-8')
@@ -185,6 +190,7 @@ def _load_state():
             STATE['spectra'].update(data.get('spectra') or {})
             STATE['results'].update(data.get('results') or {})
             STATE['trash'].update(data.get('trash') or {})
+            STATE['trash_dropped'] = int(data.get('trash_dropped') or 0)
         print(f'[state] 已恢复 {len(STATE["spectra"])} 条谱、'
               f'{len(STATE["results"])} 条结果、'
               f'{len(STATE["trash"])} 条回收站', flush=True)
@@ -249,11 +255,16 @@ def _prune_jobs():
 
 
 def _trash_put(sid, spec, result):
-    """谱删除先入回收站（最多 50 条），让「撤销」 survive 面板重启。"""
+    """谱删除先入回收站（最多 TRASH_MAX 条），让「撤销」 survive 面板重启。
+
+    T11：超限时丢最老的一条，并把计数累加到 trash_dropped。界面上不能再说
+    「可一次放回全部」——放回的永远只是最近 TRASH_MAX 条，这个数字要能报出来。
+    """
     STATE['trash'][sid] = {'spectrum': spec, 'result': result,
                            'at': time.strftime('%Y-%m-%d %H:%M:%S')}
-    while len(STATE['trash']) > 50:
+    while len(STATE['trash']) > TRASH_MAX:
         STATE['trash'].pop(next(iter(STATE['trash'])))
+        STATE['trash_dropped'] = int(STATE.get('trash_dropped') or 0) + 1
 
 
 _BOOT_TS = time.time()
@@ -2885,13 +2896,16 @@ class Handler(BaseHTTPRequestHandler):
                     ids = list(STATE['trash'])
                     if not ids:
                         return self._json({'ok': False, 'error': '回收站是空的'}, 404)
+                    restored = 0
                     for k in ids:
                         item = STATE['trash'].pop(k, None)
                         if item and item.get('spectrum') is not None:
                             STATE['spectra'][k] = item['spectrum']
                             if item.get('result') is not None:
                                 STATE['results'][k] = item['result']
-                    return_id = f'{len(ids)} 条'
+                            restored += 1
+                    return_id = f'{restored} 条'
+                    n_restored = restored
                 else:
                     sid = body.get('id') or next(reversed(list(STATE['trash'])), None)
                     item = STATE['trash'].get(sid)
@@ -2903,18 +2917,27 @@ class Handler(BaseHTTPRequestHandler):
                     if item.get('result') is not None:
                         STATE['results'][sid] = item['result']
                     return_id = sid
+                    n_restored = 1
             sw = _save_warn()
             return self._json({'ok': True, 'id': return_id,
+                               'restored': n_restored,
+                               'trash_cap': TRASH_MAX,
+                               'trash_dropped': int(STATE.get('trash_dropped') or 0),
                                'n_spectra': len(STATE['spectra']),
                                **({'persist_error': sw} if sw else {})})
         if u.path == '/api/clear':
             with LOCK:
+                removed = len(STATE['spectra'])
                 for sid in list(STATE['spectra']):
                     _trash_put(sid, STATE['spectra'][sid],
                                STATE['results'].get(sid))
                 STATE['spectra'].clear(); STATE['results'].clear()
+                trash_n = len(STATE['trash'])
+                dropped = int(STATE.get('trash_dropped') or 0)
             sw = _save_warn()
-            return self._json({'ok': True,
+            return self._json({'ok': True, 'removed': removed,
+                               'trash_n': trash_n, 'trash_cap': TRASH_MAX,
+                               'trash_dropped': dropped,
                                **({'persist_error': sw} if sw else {})})
         if u.path == '/api/session/save':
             try:
