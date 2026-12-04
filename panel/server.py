@@ -328,7 +328,7 @@ def _parse_upload(payload: dict) -> dict:
     tmp = WS / ('upload_' + uuid.uuid4().hex[:8] + Path(name).suffix)
     tmp.write_bytes(raw)
     try:
-        p = spectrum_io.parse(tmp)
+        p = spectrum_io.parse(tmp, sheet=payload.get('xlsx_sheet') or None)
         notes = list(p.notes)
         if p.kind == '|Z|/phase':
             mag, ph = p.v1, p.v2

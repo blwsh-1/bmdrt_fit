@@ -234,8 +234,13 @@ def _xlsx_fallback(path: Path) -> list[tuple[str, list[list[Any]]]]:
     return out
 
 
-def read_rows(path: str | Path) -> tuple[list[list[Any]], bool, list[str]]:
-    """返回 (rows, pre_split, notes)。文本行未切列；xlsx 行已切好。"""
+def read_rows(path: str | Path, sheet: str | None = None
+             ) -> tuple[list[list[Any]], bool, list[str]]:
+    """返回 (rows, pre_split, notes)。文本行未切列；xlsx 行已切好。
+
+    sheet：指定工作表名（N01）。多 sheet 仪器文件（如 Gamry 每档电流
+    一张表）不指定时按数字行密度自动挑一张，并在 notes 里列出全部
+    表名，让用户知道还能换哪张。"""
     p = Path(path)
     ext = p.suffix.lower()
     if ext not in SUPPORTED_EXT:
@@ -248,12 +253,25 @@ def read_rows(path: str | Path) -> tuple[list[list[Any]], bool, list[str]]:
             sheets = _xlsx_fallback(p)
         if not sheets:
             raise ValueError("xlsx 里没有可读取的 sheet")
+        if sheet:
+            want = str(sheet).strip().lower()
+            hit = next((it for it in sheets
+                        if it[0].strip().lower() == want), None)
+            if hit is None:
+                hit = next((it for it in sheets if want in it[0].lower()), None)
+            if hit is None:
+                raise ValueError(f"xlsx 里没有名为 {sheet!r} 的工作表，"
+                                 f"可选：{[s for s, _ in sheets]}")
+            notes.append(f"xlsx sheet={hit[0]!r}（用户指定，共 {len(sheets)} 张）")
+            return hit[1], True, notes
         # 多 sheet 时不猜第一个，按"含 ≥3 个数字的行数"挑最像谱表的那张。
         def score(item):
             return sum(sum(cell_number(c) is not None for c in row) >= 3
                        for row in item[1][:500])
         name, rows = max(sheets, key=score)
-        notes.append(f"xlsx sheet={name!r}（共 {len(sheets)} 张）")
+        notes.append(f"xlsx sheet={name!r}（共 {len(sheets)} 张"
+                     + (f"；可换：{[s for s, _ in sheets if s != name]}"
+                        if len(sheets) > 1 else "") + "）")
         return rows, True, notes
     return [[ln] for ln in _read_text(p).splitlines()], False, notes
 
@@ -287,13 +305,19 @@ def _detect_delimiter(rows: list[list[Any]], pre_split: bool):
     return best
 
 
-def _find_header(cells: list[list[str]]):
-    """在前 40 行里找列名行；要求同时认出频率列和一个阻抗列。
+def _find_header(cells: list[list[str]], max_rows: int = 400):
+    """在前 max_rows 行里找列名行；要求同时认出频率列和一个阻抗列。
+
+    N01：窗口原来只有 40 行，而 Gamry 导出的 ZCURVE 数据段表头在第
+    90+ 行（前面整段是 RUN/OCV 元数据），40 行窗口够不着 → 退到
+    「前三数值列」启发式抓到 OCV 段的 Pt 序号列当频率（0..55 含 0），
+    13 个真实文件全部导入失败。放宽到 400 行，且搜索自上而下取
+    第一个同时含频率列+阻抗列的行，普通文件行为不变。
 
     返回 (行号, 全名, core 名)：全名留单位（fscale / 相位单位），
     core 名只用于认列角色。
     """
-    for i, row in enumerate(cells[:40]):
+    for i, row in enumerate(cells[:max_rows]):
         nm = [_norm(c) for c in row]
         core = [_core(c) for c in row]
         if _pick(core, _F_CANDS, _F_CONTAINS) is None:
@@ -304,9 +328,9 @@ def _find_header(cells: list[list[str]]):
     return None, None, None
 
 
-def parse(path: str | Path) -> Parsed:
+def parse(path: str | Path, sheet: str | None = None) -> Parsed:
     """读一份 EIS 谱，忽略无关文字，返回原始 f/v1/v2。"""
-    rows, pre_split, notes = read_rows(path)
+    rows, pre_split, notes = read_rows(path, sheet=sheet)
     delim = _detect_delimiter(rows, pre_split)
     cells = _split(rows, pre_split, delim)
     hi, names, core = _find_header(cells)
