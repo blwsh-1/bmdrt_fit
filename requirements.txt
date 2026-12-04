@@ -1,0 +1,11 @@
+# bmdrt_fit 运行环境（已验证：Python 3.10.7 / Windows）
+# 版本按 D:/dmdrt/env 实测钉死，避免 numpy 2.x 与 jax 版本组合漂移。
+numpy==2.2.6
+scipy==1.15.3
+jax==0.6.2
+jaxlib==0.6.2
+numpyro==0.19.0
+arviz==0.23.4
+pandas==2.3.3
+matplotlib==3.10.9
+openpyxl==3.1.5

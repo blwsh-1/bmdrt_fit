@@ -1,0 +1,46 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# --- 运行产物：目录保留，内容不入库 ---
+results/*
+!results/.gitkeep
+figures/*
+!figures/.gitkeep
+panel/workspace/results/*
+!panel/workspace/results/.gitkeep
+panel/workspace/*.png
+panel/workspace/*.log
+panel/workspace/_preview/
+*.log
+
+# --- 编辑器中转 ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- 本地面板备份 ---
+panel/_backup/
+
+# --- 运行期状态与生成物（state.json、快照、面板出图）---
+panel/workspace/state.json
+panel/workspace/state.json.tmp
+panel/workspace/*.bak
+panel/figures/
+figures/*.png
+
+# --- 一次性重构草稿（含 bm_top.py 副本，见 F-07）---
+workspace/topo_refactor/
+
+# --- 原始实验数据（隐私 + 体积；样例数据请自行导入）---
+EISmeasurements/*.xlsx
+EISmeasurements/**/*.xlsx
+
+# --- 快照/临时文件（_panel_check.js 是 panel.html 的 95 KB 快照）---
+panel/_panel_check.js
+.workbuddy-ai/

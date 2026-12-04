@@ -1,0 +1,349 @@
+"""EIS 谱表读取：文本表格 + xlsx，自动忽略无关文字。
+
+## 为什么单独一个模块
+
+`bm_real.load_spectrum` 原来是"按第一行猜表头 + 整行 float() 失败就丢"的
+紧凑实现。真实仪器导出常见三类东西它会读错：
+
+1. 表头前有实验元数据行（`Sample: xxx`, `Date: ...`）——第一行不是表头，
+   列名全猜错，或分隔符探测因首 20 行列数不齐直接失败；
+2. 单元格里带单位（`1.0 Hz`, `0.05 Ohm`）、Fortran D 指数（`1.2D-3`）；
+3. xlsx（Gamry / 三维）导出——根本没有文本读取入口。
+
+本模块只做**读表与列识别**，不做滤波、排序、去重、单位换算：那些仍由
+`bm_real.load_spectrum` 负责，避免两处各写一套导致口径分叉。
+
+## 边界
+
+- 不猜物理：能识别 `f + (Zre,Zim)` 或 `f + (|Z|,phase)` 两类列组合，
+  其余组合直接拒绝，不拿"看起来最像数字的三列"硬凑。
+- 无关文字一律**跳过并计数**，不静默吞掉；计数会随 `notes` 返回并打印，
+  让用户能核对"文件 300 行、读了 250 点"是不是合理。
+- xlsx 用标准库 `zipfile`+`ElementTree` 读（沿用 `convert_3e.py` 的零依赖
+  读法），不新增运行依赖；openpyxl 可用时作为读取失败后的兜底。
+"""
+from __future__ import annotations
+
+import re
+import zipfile
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+EXT_TEXT = (".csv", ".tsv", ".txt", ".dat", ".log", ".exp", ".z",
+            ".imp", ".tab")
+EXT_XLSX = (".xlsx", ".xlsm")
+SUPPORTED_EXT = EXT_TEXT + EXT_XLSX
+
+# xlsx（OOXML）命名空间
+_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_RNS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+# 允许：可选括号 + 数字（小数 / 科学计数 / Fortran D 指数）+ 可选单位后缀。
+# 单位后缀只收字母与常见符号，**不含普通数字**，所以 "Sample 1" 不会
+# 被误读成数字 1（它根本不以数字开头）。
+_NUM_BODY = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eEdD][+-]?\d+)?"
+_CELL_RE = re.compile(
+    rf"^\s*[\[\(]?\s*({_NUM_BODY})\s*[\]\)]?\s*"
+    r"(?:[A-Za-z°µμΩΩ%²³¹·/^_\-\s]*)\s*$")
+_NULLS = {"", "-", "--", "na", "n/a", "nan", "null", "none"}
+
+
+@dataclass
+class Parsed:
+    """读表结果：只含原始数值与列信息，不含任何拟合语义。"""
+    f: np.ndarray
+    v1: np.ndarray                      # Zre 或 |Z|
+    v2: np.ndarray                      # Zim 或 phase（原单位，未换算）
+    kind: str                           # "Zre/Zim" | "|Z|/phase"
+    names: list[str] = field(default_factory=list)
+    phase_name: str = ""
+    notes: list[str] = field(default_factory=list)
+
+
+def _norm(s: Any) -> str:
+    """列名归一（原 `bm_real._norm` 迁入）：去单位符号与空白，留字母数字和 | '。"""
+    s = str(s).strip().lower()
+    s = s.replace("Ω", "").replace("ω", "").replace("ohm", "")
+    return re.sub(r"[^a-z0-9|']", "", s)
+
+
+def _core(s: Any) -> str:
+    """列名去掉括号里的单位后再归一。
+
+    仪器导出常写 `Z'(Ohm.cm²)`、`Freq(Hz)`：直接 `_norm` 会得到
+    `z'cm`、`freqhz`，前者认不出是 Zre（只能退到 |Z|/Phase，白丢一列），
+    后者反而靠 `hz` 侥幸命中。先剥括号再归一，角色识别就干净了。
+    单位本身另有用途（`Freq(kHz)` 定倍率、`Phase(deg)` 定度/弧度），
+    所以**全名照旧保留**，只在认列角色时用 core。
+    """
+    return _norm(re.sub(r"\([^)]*\)", "", str(s)))
+
+
+def _pick(names: list[str], cands: tuple[str, ...],
+          contains: tuple[str, ...] = ()) -> int | None:
+    for c in cands:
+        if c in names:
+            return names.index(c)
+    for c in contains:
+        for i, nm in enumerate(names):
+            if c in nm:
+                return i
+    return None
+
+
+_F_CANDS = ("f", "freq", "frequency", "hz", "fhz")
+_F_CONTAINS = ("freq",)
+_RE_CANDS = ("zre", "zreal", "re", "real", "z'", "zr", "z1")
+_RE_CONTAINS = ("real", "zre")
+_IM_CANDS = ("zim", "zimag", "im", "imag", "z''", "zi", "z2")
+_IM_CONTAINS = ("imag", "zim")
+_MAG_CANDS = ("|z|", "zmag", "zabs", "absz", "mag", "amplitude")
+_MAG_CONTAINS = ("|z|", "mag")
+_PH_CANDS = ("phase", "theta", "angle", "ang", "phz")
+_PH_CONTAINS = ("phase",)
+
+
+def cell_number(value: Any) -> float | None:
+    """从单元格抽数字；不是纯数字（可带单位）就返回 None。"""
+    if value is None:
+        return None
+    t = str(value).strip()
+    if t.lower() in _NULLS:
+        return None
+    m = _CELL_RE.match(t)
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace("D", "e").replace("d", "e"))
+    except ValueError:
+        return None
+
+
+def _read_text(path: Path) -> str:
+    data = path.read_bytes()
+    # 中文仪器导出常见 GBK；先严格解 utf-8-sig，失败再试 gbk，
+    # 最后才 latin-1（永不失败）。避免 errors="ignore" 把元数据吞成乱码后
+    # 误判成数据行。
+    for enc in ("utf-8-sig", "gbk", "latin-1"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", errors="ignore")
+
+
+def _col_index(ref: str) -> int:
+    m = re.match(r"([A-Z]+)", ref or "")
+    if not m:
+        return 0
+    n = 0
+    for ch in m.group(1):
+        n = n * 26 + ord(ch) - 64
+    return n - 1
+
+
+def _sheet_paths(z: zipfile.ZipFile):
+    names = set(z.namelist())
+    rels = {}
+    if "xl/_rels/workbook.xml.rels" in names:
+        for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels")):
+            rels[r.get("Id")] = r.get("Target")
+    wb = ET.fromstring(z.read("xl/workbook.xml"))
+    out = []
+    for sh in wb.find(_NS + "sheets"):
+        tgt = (rels.get(sh.get(_RNS + "id")) or "worksheets/sheet1.xml").lstrip("/")
+        p = tgt if tgt.startswith("xl/") else "xl/" + tgt
+        if p not in names:
+            cand = [n for n in names if n.endswith(tgt.split("/")[-1])]
+            if not cand:
+                continue
+            p = cand[0]
+        out.append((sh.get("name") or "sheet", p))
+    return out
+
+
+def _shared_strings(z: zipfile.ZipFile) -> list[str]:
+    p = "xl/sharedStrings.xml"
+    if p not in z.namelist():
+        return []
+    return ["".join(t.text or "" for t in si.iter(_NS + "t"))
+            for si in ET.fromstring(z.read(p)).findall(_NS + "si")]
+
+
+def _xlsx_sheets(path: Path) -> list[tuple[str, list[list[Any]]]]:
+    """标准库读 xlsx：返回 [(sheet_name, rows)]，只取值、不读样式。"""
+    with zipfile.ZipFile(path) as z:
+        ss = _shared_strings(z)
+        out = []
+        for name, sp in _sheet_paths(z):
+            root = ET.fromstring(z.read(sp))
+            rows = []
+            for row in root.find(_NS + "sheetData"):
+                cells = {}
+                for c in row.findall(_NS + "c"):
+                    v = c.find(_NS + "v")
+                    t = c.get("t")
+                    if t == "s" and v is not None:
+                        val = ss[int(v.text)]
+                    elif t == "inlineStr":
+                        val = "".join(x.text or "" for x in c.iter(_NS + "t"))
+                    elif v is not None:
+                        val = v.text
+                    else:
+                        val = None
+                    cells[_col_index(c.get("r"))] = val
+                if cells:
+                    rows.append([cells.get(k) for k in range(max(cells) + 1)])
+            out.append((name, rows))
+        return out
+
+
+def _xlsx_fallback(path: Path) -> list[tuple[str, list[list[Any]]]]:
+    """标准库读不动时（极少见：非标准 zip / 加密）用 openpyxl 兜底。"""
+    from openpyxl import load_workbook
+    wb = load_workbook(path, read_only=True, data_only=True)
+    out = []
+    for ws in wb.worksheets:
+        out.append((ws.title, [list(r) for r in ws.iter_rows(values_only=True)]))
+    wb.close()
+    return out
+
+
+def read_rows(path: str | Path) -> tuple[list[list[Any]], bool, list[str]]:
+    """返回 (rows, pre_split, notes)。文本行未切列；xlsx 行已切好。"""
+    p = Path(path)
+    ext = p.suffix.lower()
+    if ext not in SUPPORTED_EXT:
+        raise ValueError(f"不支持的扩展名 {ext!r}；接受 {', '.join(SUPPORTED_EXT)}")
+    notes: list[str] = []
+    if ext in EXT_XLSX:
+        try:
+            sheets = _xlsx_sheets(p)
+        except Exception:
+            sheets = _xlsx_fallback(p)
+        if not sheets:
+            raise ValueError("xlsx 里没有可读取的 sheet")
+        # 多 sheet 时不猜第一个，按"含 ≥3 个数字的行数"挑最像谱表的那张。
+        def score(item):
+            return sum(sum(cell_number(c) is not None for c in row) >= 3
+                       for row in item[1][:500])
+        name, rows = max(sheets, key=score)
+        notes.append(f"xlsx sheet={name!r}（共 {len(sheets)} 张）")
+        return rows, True, notes
+    return [[ln] for ln in _read_text(p).splitlines()], False, notes
+
+
+def _split(rows: list[list[Any]], pre_split: bool, delim: str | None):
+    if pre_split:
+        return [[str(c) if c is not None else "" for c in r] for r in rows]
+    return [[c.strip() for c in r[0].split(delim)] if delim
+            else r[0].split() for r in rows]
+
+
+def _detect_delimiter(rows: list[list[Any]], pre_split: bool):
+    if pre_split:
+        return None
+    best, best_key = ",", (-1, -1)
+    for d in (",", "\t", ";", None):
+        cells = _split(rows, False, d)
+        score = sum(sum(cell_number(c) is not None for c in r) >= 3
+                    for r in cells[:500])
+        # 平手时优先"能给出更多数字"的那个，避免把 TSV 误判成空白分隔后
+        # 把含空格的单位列切开。比较必须用同形状的 (score,total) 二元组——
+        # 早先拿 score*100000+total 当 best_score 再和 score 比，量纲混了，
+        # 后验的更好分隔符可能永远赢不了先到的那个。
+        total = sum(sum(cell_number(c) is not None for c in r)
+                    for r in cells[:500])
+        if (score, total) > best_key:
+            best, best_key = d, (score, total)
+    if best_key[0] < 5:
+        raise ValueError("找不到含 ≥3 个数字的数据行（前 500 行）："
+                         "分隔符不被支持，或文件里没有谱数据")
+    return best
+
+
+def _find_header(cells: list[list[str]]):
+    """在前 40 行里找列名行；要求同时认出频率列和一个阻抗列。
+
+    返回 (行号, 全名, core 名)：全名留单位（fscale / 相位单位），
+    core 名只用于认列角色。
+    """
+    for i, row in enumerate(cells[:40]):
+        nm = [_norm(c) for c in row]
+        core = [_core(c) for c in row]
+        if _pick(core, _F_CANDS, _F_CONTAINS) is None:
+            continue
+        if (_pick(core, _RE_CANDS, _RE_CONTAINS) is not None
+                or _pick(core, _MAG_CANDS, _MAG_CONTAINS) is not None):
+            return i, nm, core
+    return None, None, None
+
+
+def parse(path: str | Path) -> Parsed:
+    """读一份 EIS 谱，忽略无关文字，返回原始 f/v1/v2。"""
+    rows, pre_split, notes = read_rows(path)
+    delim = _detect_delimiter(rows, pre_split)
+    cells = _split(rows, pre_split, delim)
+    hi, names, core = _find_header(cells)
+
+    cols: tuple[int, int, int] | None = None
+    kind = "Zre/Zim"
+    phase_name = ""
+    if core:
+        i_f = _pick(core, _F_CANDS, _F_CONTAINS)
+        i_re = _pick(core, _RE_CANDS, _RE_CONTAINS)
+        i_im = _pick(core, _IM_CANDS, _IM_CONTAINS)
+        i_mag = _pick(core, _MAG_CANDS, _MAG_CONTAINS)
+        i_ph = _pick(core, _PH_CANDS, _PH_CONTAINS)
+        if i_f is not None and i_re is not None and i_im is not None:
+            cols = (i_f, i_re, i_im)
+        elif i_f is not None and i_mag is not None and i_ph is not None:
+            cols = (i_f, i_mag, i_ph)
+            kind = "|Z|/phase"
+            phase_name = str(cells[hi][i_ph]).strip()
+        else:
+            notes.append("表头列名不全，退回按数值列位置读取（前三列）")
+    if cols is None:
+        for r in cells:
+            nums = [j for j, c in enumerate(r) if cell_number(c) is not None]
+            if len(nums) >= 3:
+                cols = (nums[0], nums[1], nums[2])
+                break
+    if cols is None:
+        raise ValueError("找不到可读的三列数据")
+
+    start = (hi + 1) if hi is not None else 0
+    f, v1, v2 = [], [], []
+    skipped = 0
+    for r in cells[start:]:
+        if max(cols) >= len(r):
+            skipped += 1
+            continue
+        vals = [cell_number(r[j]) for j in cols]
+        if any(v is None for v in vals):
+            skipped += 1
+            continue
+        f.append(vals[0]); v1.append(vals[1]); v2.append(vals[2])
+    if not f:
+        raise ValueError("按识别出的列取不到任何数字行")
+
+    sep = ("xlsx 单元格直读" if pre_split
+           else ("空白" if delim is None else repr(delim)))
+    if hi is not None:
+        notes.append(f"表头在第 {hi + 1} 行，分隔符={sep}"
+                     + (f"；表头前 {hi} 行元数据/说明已忽略" if hi else ""))
+        # 面积归一化单位必须说出来：工具只读数值，不做电极面积换算。
+        # 静默按 Ohm 处理会让 Ohm·cm² 的谱和 Ohm 的谱被当成同一口径比较。
+        if any(re.search(r"cm\s*[²2]", str(c), re.I) for c in cells[hi]):
+            notes.append("列名含 cm²（面积归一化）：数值按文件原样使用，"
+                         "本工具不做电极面积换算；与 Ohm 口径的谱不可直接比")
+    else:
+        notes.append(f"无表头，从第 1 个数据行起按前三列读取；分隔符={sep}")
+    if skipped:
+        notes.append(f"忽略 {skipped} 行无关文字/空行/非数字单元格")
+    return Parsed(np.asarray(f, float), np.asarray(v1, float),
+                  np.asarray(v2, float), kind, names or [], phase_name, notes)

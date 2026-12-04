@@ -1,0 +1,14 @@
+ M bm_core.py
+ M panel/README.md
+ M panel/circuit_draw.py
+ M panel/fit_engine.py
+ M panel/panel.html
+ M panel/server.py
+?? .workbuddy-ai/
+?? docs/
+?? panel/_panel_check.js
+?? panel/export_data.py
+?? panel/figures/
+?? panel/workspace/state.json
+?? reports/
+?? workspace/

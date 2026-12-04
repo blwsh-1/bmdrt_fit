@@ -1,0 +1,2972 @@
+diff --git a/bm_core.py b/bm_core.py
+index b8f51fc..2330299 100644
+--- a/bm_core.py
++++ b/bm_core.py
+@@ -253,7 +253,8 @@ def phi_from_u(u, phi_lo: float = 0.5, n: int = 4097):
+ # numpyro 模型
+ # --------------------------------------------------------------------------
+ 
+-def make_model(K: int = 10, alpha: float | None = 1.0, sigma: tuple | None = None,
++def make_model(K: int = 10, alpha: float | None = 1.0,
++               sigma: tuple | str | None = None,
+                include_L: bool = False, pad_dec: float = 1.5,
+                zeta_fixed: float | None = None, phi_lo: float = 0.5,
+                diffusion: str | None = None, sigma_floor: float = 0.0,
+@@ -282,6 +283,12 @@ def make_model(K: int = 10, alpha: float | None = 1.0, sigma: tuple | None = Non
+     "不可用"。地板把漏斗截断。任何真实测量都有噪声底，所以地板有物理含义，
+     但**具体数值必须按仪器精度标定，不能为了让 R̂ 好看而调**。
+ 
++    sigma='modulus'：**逐点 |Z| 加权**（与 `bm_top` 同口径）。只采一个相对
++    噪声位点 `s_rel`（LogNormal(log 0.01, 1)，先验中位 1%），
++    `σ_re = σ_im = s_rel·|Z_i|`，用 deterministic 落盘供后处理读取。
++    权重形状固定为 1/|Z|，与最小二乘目标同构；与 `sigma_floor` 互斥。
++    与 `sigma=None`（自由 s_re/s_im）的 rms/ELPD/acf 不可直接比。
++
+     diffusion：扩散项，**默认 None = 与改动前逐位一致**。
+       · None   基础模型
+       · "Ws"   加半无限 Warburg      Z = A_W (jω)^(-1/2)
+@@ -300,6 +307,11 @@ def make_model(K: int = 10, alpha: float | None = 1.0, sigma: tuple | None = Non
+     严格说应重算（R21）。本参数只让诊断脚本能指定一个不依赖观测的尺度去量化
+     这个影响；`None`（默认）= 原路径，数值逐位不变。生产/验收**一律不传**。
+     """
++    if isinstance(sigma, str):
++        if sigma != "modulus":
++            raise ValueError(f"sigma 不认识字符串 {sigma!r}；逐点 |Z| 加权请传 'modulus'")
++        if float(sigma_floor) != 0.0:
++            raise ValueError("sigma='modulus' 与 sigma_floor 互斥")
+ 
+     def model(f, Zr, Zi):
+         # 先验尺度：默认 `max|Z|`（**由本批观测算出**，数据依赖，见 R21）。
+@@ -400,7 +412,15 @@ def make_model(K: int = 10, alpha: float | None = 1.0, sigma: tuple | None = Non
+                                     dist.LogNormal(jnp.log(1.0 / omega_ref), 2.0))
+             Zt = Zt + A.j_z_ad(omega, Rad, tau_ad)
+ 
+-        if sigma is None:
++        if isinstance(sigma, str) and sigma == "modulus":
++            # 逐点 |Z| 加权：只采相对噪声 k（先验中位 1%），权重形状固定为
++            # 1/|Z|，与最小二乘目标同构。与 bm_top 的 modulus 分支同式。
++            # s_re/s_im 用 deterministic 落 (n_freq,) 数组，后处理能直接读。
++            krel = numpyro.sample("s_rel", dist.LogNormal(jnp.log(0.01), 1.0))
++            az_ = jnp.sqrt(Zr ** 2 + Zi ** 2)
++            s_re = numpyro.deterministic("s_re", krel * az_)
++            s_im = numpyro.deterministic("s_im", krel * az_)
++        elif sigma is None:
+             if sigma_floor > 0:
+                 # 有地板：先采基量，再加地板得到**有效** σ。
+                 # `s_re` 用 deterministic 落盘，保证报告里的 sigma 就是
+@@ -629,7 +649,8 @@ def sample_params(s: dict, i: int, include_L: bool = True) -> dict:
+     return p
+ 
+ 
+-def fit(f, Z, K: int = 10, alpha: float | None = 1.0, sigma: tuple | None = None,
++def fit(f, Z, K: int = 10, alpha: float | None = 1.0,
++        sigma: tuple | str | None = None,
+         include_L: bool = False, n_warmup: int = 600, n_samples: int = 1200,
+         seed: int = 0, progress: bool = True, num_chains: int = 1,
+         target_accept: float = 0.9, zeta_fixed: float | None = None,
+@@ -653,6 +674,10 @@ def fit(f, Z, K: int = 10, alpha: float | None = 1.0, sigma: tuple | None = None
+ 
+     sigma_floor：透传给 `make_model`。0.0 = 关闭（默认，行为不变）。
+ 
++    sigma：None（默认）= 采样自由 s_re/s_im；(σ_re, σ_im) = 固定噪声；
++    "modulus" = 采相对噪声 k 并令 σ_i = k·|Z_i|（逐点加权）。
++    三种口径的 rms/ELPD/acf 不可直接比，调用方须落盘口径。
++
+     adsorption：透传给 `make_model`。None = 基础模型（与改动前逐位一致）；
+     "RL" = 采样 Rad / tau_ad 并加 Z_ad（M2，见 bm_ad / ADSORPTION_PROJECT）。
+ 
+diff --git a/panel/README.md b/panel/README.md
+index 97b3e25..772cb77 100644
+--- a/panel/README.md
++++ b/panel/README.md
+@@ -23,9 +23,15 @@ D:/dmdrt/env/Scripts/python.exe panel/server.py
+      手动切到 `Z'' 原样`；确知是 `−Z''` 也可强制取反。
+    - **文件名电压自动识别**：支持 `0.7V / 0.7v / 0,7V / 0.7 伏 / _0.7` 等写法，
+      解析结果写入结果表的“电位 V”列；Tafel 与 Rpol 图直接用它做横轴。
++   - **文件名电流自动识别**：`2EMC1-1_0005mA.csv` → **5 mA**（补零的 mA 整数，
++     不是 0.005）、`0.5mA` → 0.5 mA；写入结果表“电流 mA”列与结果记录。
++     Tafel/Rpol 图的“横轴”下拉（自动 / 电流 / 电位 / 序号）里，**自动档**在
++     整批谱都没有电位但有电流时改用电流，不再退化成 1..9 的导入序号。
++     旧结果读取时按文件名补算，不必重新导入。
+    - **重复导入处理**：按 (f, Zre, Zim) 内容哈希自动判重，完全相同的谱再次导入会跳过并沿用首次记录；
+      “已导入谱”卡片的 **去重** 按钮可清理历史重复项，每行 **×** 可删除单条谱。
+-2. **选电路**：先选电路族，电路列表**只显示该族模型**，不会混入另一族。
++2. **选电路**：先选电路族，电路列表**只显示该族模型**；要同时勾 V 族与并联（n/a）族，
++   选「跨族 · V + 并联」这一项（仅最小二乘；贝叶斯/全自动档仍是按族单选）。
+    - **模型命名规范**（2026-12-01 统一）：`V-K<K>-<弧类型>[-<扩散>][-L]`
+      - 弧类型：`ZARC`（R‖CPE，即 bmdrt zeta=1 基底）、`RC`（理想电容）
+      - 扩散：`W`（半无限 Warburg）、`Ws`（有限长透射 tanh）、`Wo`（有限长阻挡 coth）
+@@ -48,7 +54,13 @@ D:/dmdrt/env/Scripts/python.exe panel/server.py
+      显式调用 `models=['V:legacy']`，走旧四门判据）
+    - `n/a 族 · 常用`：T15 adr + T16 nested 两层，并联型
+      （`NA:all` 的 T15–T18 同样不进下拉，可用 `models=['NA:all']` 显式调）
+-   - `全部 · 跨族自选`：全部模型混选（仅在明确要做跨族 BIC 比较时用）
++   - `跨族 · V + 并联（同池比较）`：V族全部 37 个 + n/a 族 T15–T18 共 41 个混选。
++     BIC/残差可同池比，但两族参数口径不同，胜出不等于机制证据；仅在明确要做
++     跨族 BIC 比较时用（后端 `fit_spectrum` 本来就接受任意混合模型列表）。
++   - **贝叶斯 / 全自动档的跨族**（`BMD_MIX`）：V 族（voigt K 分量）与并联
++     T15–T17 两支同时跑，按后验中位曲线 RMSE 同池取优。两支原生判据不同
++     （V 走 ELPD+门禁、n/a 走 RMSE），RMSE 只是共同可比的曲线指标，
++     胜出不等于机制证据；T18 三层不支持贝叶斯/全自动。
+ 
+    **自定义电路**（`拟合设置 → 自定义电路` 输入框）：填一条电路串就作为额外候选
+    `CUSTOM` 参与同一轮拟合，与勾选的模板同池比 BIC。语法 `+` 串联、`|` 并联、括号分组；
+@@ -110,12 +122,27 @@ D:/dmdrt/env/Scripts/python.exe panel/server.py
+      - 一键 **“全自动拟合”**：按当前族自动判 K/W/L 并提交拟合。
+      - 可调 warmup/采样数/链数/seed；默认快速档 100/160/2，耗时明显长于最小二乘。
+      - 贝叶斯不做 BIC 门：按后验中位曲线的 RMSE 取优，结果表 BIC 显示为空。
++   - **单条重拟合**：02 页「批量拟合」卡底部下拉选一条 → **重拟合这一条**，
++     用当前电路族 / 引擎 / 噪声设置只重算它，不受「只拟合未出结果的谱」限制；
++     KK 卡里也有 **重拟合这条**，改完坏点可直接重算，不用回上面重选谱。
++     该谱已有结果时会先弹确认，避免误覆盖（重拟合会替换采纳模型与判据）。
++   - **拟合完成自动跳转**：批量拟合（含全自动/单条重拟合）结束后，页面自动
++     切到 03 结果与出图并画出 Nyquist 预览，不用再手动点「Nyquist」。
+ 4. **出图/导出**：结果表每行可勾选（默认全选），出图只画勾选的谱。
+    - **拟合图 / 对比图 / Bode**：用“出图模型”下拉切换展示哪条拟合曲线
+-     （默认“采纳模型”，也可指定 M1 / M3 / Txx 等任一候选，即使该谱被判 NONE）
+-   - **电路图**：按“出图模型”画等效电路示意（Rs、R‖CPE 弧、W/Ws/Wo、L、
+-     adr 三支路并联、nested 梯形并联），直接复用 bmdrt `bm_circuit` 的符号
+-     函数（锯齿电阻、斜板 CPE、三斜线 Warburg、线圈 L）。图上只写符号
++     （默认自动选模：采纳模型可采纳时画它；**采纳门槛不过时改画 BIC 最优
++     winner**，因为那个回退模型只是唯一过数值门的候选，残差明显偏大，不能
++     当结论；`chosen=NONE` 时同样退到 winner）。显式指定模型仍然优先，
++     即便该谱被判 NONE；电路图仍按采纳模型画，便于检查它为什么不合格。
++     不可采纳时，逐条「模型」下拉把实际画线的 winner 置顶并标 `· 拟合线(winner)`，
++     原采纳/回退模型紧跟其后标 `· 采纳(不可引用)`，「自动」也改成「自动（改用 winner）」。
++   - **残差 Re/Im**：同样跟“统一模型”和“逐条样式 → 模型”走（以前写死采纳模型，
++     右侧选了别的电路图上却不变）；点大小用单独的「残差点大小」输入框（默认 2.5，
++     不给则跟随逐条样式的点大小），避免 61 个点糊成一片。
++   - **电路图**：按“出图模型”画等效电路示意（Rs、其后紧跟串联 L、R‖CPE 弧、
++     W/Ws/Wo、adr 三支路并联、nested 梯形并联），直接复用 bmdrt `bm_circuit`
++     的符号函数（锯齿电阻、斜板 CPE、三斜线 Warburg、线圈 L）。串联 L 画在
++     Rs 右侧属常规排版；拟合电路串仍保持原参数顺序，不影响数值。图上只写符号
+      `Rs / R1 / CPE1 / W / Ws / Wo / L`，**拟合出来的数值统一列在图下方**
+      （`Rs=19.6 mΩ · R1=75.2 mΩ · CPE1: Q=1.15 S·sⁿ, n=0.598 · W: σ=1.24
+      Ω·s⁻½ · L=62.5 nH`），勾选框「电路图标参数值」控制开关。这样 V-K4
+@@ -203,7 +230,75 @@ D:/dmdrt/env/Scripts/python.exe panel/server.py
+      （1.0–1.3V：13.2→4.4 Ω 一路降，无反弹）。若只做"看趋势"的伪 Tafel，
+      用 Rpol01；若要对应电荷转移 Rct 随电位变化，优先 DRT 主峰积分电阻；
+      不要用全谱 Rp 直接做下降图。
+-   - CSV 导出全部参数
++   - **导出（04 结果明细 → 导出数据…）**：按图拆分，一个文件就是一张能直接
++     拖进 Origin 的表（第一列 X、其余列 Y）。范围选「勾选的 N 条 / 全部」，
++     内容按图勾：Nyquist / Bode / 残差 Re/Im / 拟合参数（电路图）/ 结果汇总 /
++     Rpol·伪Tafel / DRT 曲线 / DRT 峰表 / KK 残差+重建。
++     - **实测点与拟合线分开两个文件**：实测 61 点一个，拟合是 1200 点 log 密
++       网格另一个。Origin 里「数据当散点 + 拟合当线」叠在同一图层即可，不用
++       把两种行数的数据对齐到一张表。只有该谱存在坏点时，实测文件才多一列
++       `masked`（0/1），画图时不选这一列即可。
++     - **Bode 拆成 |Z| 与相位两个文件**：`Zmag数据/Zmag拟合`、`相位数据/相位拟合`，
++       X 都是 f。一条曲线一个表，Origin 直接出图；要画双 Y 轴时把两张表放进
++       同一图层即可，比事后从三列表里拆列省事。
++     - **对比图不单独导**：它就是 Nyquist 的多谱叠加。把多个 Nyquist 数据文件
++       拖进同一图层即可；文件名带谱序号（`01_<样品>_数据.csv`）便于对照。
++     - **KK 重建不单独导**：`Zkk = Z − err·|Z|`，与实测点只差一个残差；KK 导出
++       同时给残差表和 Zkk 的 Zre/-Zim，勾一次就够。注意 KK 残差分母是 |Z|，
++       拟合残差分母是 |Z_fit|，两者不可直接比大小。
++     - **DRT 曲线是两列**（τ、γ(lnτ)），不再附带 f：f=1/(2πτ) 是同一个量的
++       另一种写法，峰位对应的 f 已在「DRT 峰表」里给全，曲线文件里重复一列
++       反而会让 Origin 多画一条。
++     - **拟合线用哪条**：默认与屏幕一致——可采纳用采纳模型，不可采纳/无采纳
++       用 winner；汇总表新增 `fit_model` 列写明实际画的模型，参数表新增
++       `is_fitline` 列，Rwp/RMSE/BIC 等列也按 `fit_model` 取值，方便复核。
++       还可以在「拟合线」输入框里填模型名（有候选项自动补全），**只导这一条
++       拟合线**；该谱没有这个模型时只导实测点，不偷偷换线。指定模型与
++       「拟合线含全部候选」互斥。
++     - 格式：xlsx（一个数据集一个 sheet）/ zip（按图分文件夹的 CSV，UTF-8
++       BOM，Excel 双击不乱码）；表头可关（纯数值，便于粘贴）；「拟合线含全部
++       候选」会把每个候选各出一个文件。DRT/KK 是导出时现算的，参数取 03 页
++       当前设置，导出的曲线与屏幕上那条一致。
++     - 04 表每行末尾的 `↓` 只导这一条谱，内容用同一套默认勾选。
++5. **05 候选模型**：一条谱的全部候选排在一张表里，用来回答「为什么不是 K4」。
++   - **列**：`#` / 模型（中文名 + 内部名）/ `k` 参数个数 / `Rwp_w%`（加权，排名用它）/
++     `Rwp%`（不加权，可与文献比）/ `RMSE Ω` / `RSS Ω²` / `BIC` / `ΔBIC` /
++     `AICc` / `ΔAICc` / `|r1|` / `最差 ±` / 判定 + 诊断。
++   - **BIC/AICc 的算法**：`BIC = n·ln(RSS_w/n) + k·ln n`（n=2N，RSS_w 是加权残差
++     平方和，与 `decide()` 同口径）；`AICc` 由同一个 `n·ln(RSS_w/n)` 反推
++     （`AICc = BIC − k·ln n + 2k + 2k(k+1)/(n−k−1)`），**不重跑拟合**。
++     所以 BMDRT/贝叶斯引擎即使没报 BIC，这里也能用落盘曲线现算出一致口径的值。
++     绝对值跨软件不可比（别人用的残差定义不同），**只看 Δ 和排序**。
++   - **判定**是结论：`采纳` / `候选` / `不可用`（有电阻 ±>50% 或参数贴界）/
++     `不可引用`（采纳了但残差超 `ADOPT_RATIO` 门槛）/ `回退`。
++   - **诊断**是可核对的数字，不用「弱可辨识/协方差病态」这种笼统话：
++     `R2=上界`（参数顶在优化边界）、`R2 ±3506%`、`R1↔R2 ρ=0.9999`、`|r1|=0.91`，
++     外加 `decide()` 的剔除理由原文。
++   - **`|r1|` 进表但不进硬门**：残差一阶自相关判的是「残差是否白噪声」（模型够不够），
++     不是「参数能不能定住」（`rel_se` 判这个）。两者会给出相反答案——K1 的 |r1| 高
++     但 R1 ±1%，K4 的 |r1| 低但 Rs ±940%——所以只能并列展示，不能合成一个分。
++   - **≡ 标记**：`Rwp_w` 差 <0.005pp 且参数个数相同的候选视为**同一个解**。
++     不同拓扑给出逐位相同的残差时（实测 `(R1|CPE1)+(R2|CPE2)`、`(Rb||CPEbulk)+(Rgb|CPEgb)`、
++     `(Rsei||CPEsei)+(Rct|CPEdl)` 三条 Rwp/RSS/RMSE/AICc/BIC 全同），数据无法区分它们，
++     并排列出来会误导成「在挑模型」。
++   - **勾选看曲线**：表格整宽（15 列都能看见，预览不再挤在右边挡住「判定/诊断」）；
++     每行有勾选框，点行也能切换勾选，再点「绘制所选」把**指定候选**叠在一张 Nyquist 图上
++     （`/api/plot?kind=candall&models=A|B|C`）；另有「全选候选」「清空」。
++     贴界假电容那种「窗口外才有峰」的结构只能这样看出来。
++   - 数据接口：`GET /api/candidates?id=<结果 id>`（只读，不写 state）。
++
++## 噪声口径（三种引擎通用，默认逐点 |Z|）
++
++面板顶部「噪声」下拉对所有引擎生效，但各引擎的**语义不同**，不能混为一谈：
++
++| 引擎 | 逐点 \|Z\|（默认） | 自由 σ |
++|---|---|---|
++| 最小二乘 LS | 目标函数固定为 1/\|Z\| 加权，与逐点口径同构；σ 不是采样参数 | 无可采噪声，目标不变（仍按 1/\|Z\|） |
++| 贝叶斯 NUTS（V / n/a / 自定义） | 采一个相对噪声 k（先验中位 1%），σ_i = k·\|Z_i\|；`bm_core` / `bm_top` 同式，结果落 `sigma_mode='modulus'` 与 `s_rel` | 采全局 `s_re` / `s_im`，口径 `sigma_mode='free'` |
++| bmdrt 全自动 | 映射为 `bm_real.run(likelihood='perpoint')`：固定 2%·\|Z\|，**σ 不采样**；结果落 `likelihood='perpoint'` | bmdrt 原版 `likelihood='free'` |
++
++不同口径下 rms / elpd / acf **不可直接比**，结果解释里会写明本次口径；跨口径比较模型请先统一设置。
++`sigma='modulus'` 与 `sigma_floor` 互斥（同 `bm_top._check_sigma`），默认 `sigma=None` 的数值路径逐位不变。
+ 
+ ## 评价指标：Rwp / Rwp_w / acf 各管什么
+ 
+@@ -229,19 +324,67 @@ Rwp 大 + acf 低 = 误差是白噪声，多半是数据噪声或接触问题，
+   实测每条谱都 0.90–0.997，`>0.85` 的剔除条件等于把所有候选都筛掉了（候选排序常年
+   只剩采纳模型 + 回退）。现改为实部/虚部分量，与 bmdrt 同式。
+ - acf 从"剔除条件"降级为"标注"。它高恰恰说明"Rwp 小但形状差"，这是要看的结论，
+-  不是淘汰理由。剔除只按 Rwp_w 与硬门（CPE 指数贴界、参数强相关等）。
++  不是淘汰理由。剔除只按 Rwp_w 与硬门（CPE 指数贴界、电阻标准误等）。
+ 
+ ## 决策门（与主工程 `fit_models.py` 同构）
+ 
+ 逐候选体检，分「硬门（剔除）」与「告警（记录）」两类：
+ 
+ - **硬门**：`Rs` 偏差 >25%（10–25% 只告警）、CPE 指数 `n∈(0.32,0.98)`、
+-  `Q` 非贴界（对数空间）、`Rs` 非贴下界、多起点收敛占比 ≥0.5、`max_corr<0.99`、
+-  多弧 τ 间距 ≥0.5 dec。任一失败该候选不进「可用集合」。
+-- **告警**：`Rs` 偏差 >10%、峰位出窗、自定义电路的多起点不一致与参数贴界。
++  `Q` 非贴界（对数空间）、`Rs` 非贴下界、多起点收敛占比 ≥0.5、
++  **电阻的相对标准误 >50%**、多弧 τ 间距 ≥0.5 dec。任一失败该候选不进「可用集合」。
++- **告警**：`Rs` 偏差 >10%、峰位出窗、电阻标准误 20–50%、自定义电路的多起点
++  不一致与参数贴界、`max_corr≥0.99`（并点出是哪一对参数相关）。
++
++### 为什么门槛看「标准误」而不是「相关系数」
++
++`max_corr` 曾经是硬门（≥0.99 剔除），这条对 RQ 元件是**误伤**：R 与 Q 通过
++`τ=(RQ)^(1/n)` 互偿，两个参数天生高度相关——连单弧 `K1` 的 `ρ(n1,Q1)` 都有 0.96，
++但它的 `R1` 只有 ±1.1%，完全可用。反过来 `K2-W` 的 `ρ(R1,R2)=0.9959`，伴随的却是
++`R2 ±81%`——第二个弧的电阻根本没被数据定住。
++
++所以现在：
++
++- 硬门看 **`rel_se`（线性化相对标准误）**，只对电阻类参数（`Rs`/`R1..`/`Rct`/`Rw1`/`Rws1`）
++  设门；`Q`、`n`、`σ` 不设门（它们的误差已由「Q 贴界」「n 贴界」覆盖）。
++- `max_corr` 降为告警，并在理由里写明相关的那一对，例如
++  `参数强相关（R1↔R2 ρ=0.9959）`——它解释的是"为什么这个模型会病态"，不是判决本身。
++- `rel_se` 与 `max_corr` 都随拟合结果落盘（`fits[].rel_se` / `fits[].corr_top`），
++  候选对比时可以直接看每个电阻的 ± 值。
++
++**口径限制**：`rel_se` 只回答"给定这个模型，参数估得准不准"，不回答"这个模型对不对"。
++`K1` 的 `R1=32.8 Ω`（±1.1%）与 `K2-W` 的 `R1=27.2 Ω`（±16%）差 5.6 Ω，是因为第二个弧
++分走了一部分电阻——**跨模型引用同一个 R 也不安全**，只有同模型内的 ± 值可比。
++
++### 踩线候选怎么比（实例：1V 环氧化）
++
++"踩几条门"不是判据——一条也可能致命，三条也可能无所谓，关键是**越界的是不是你要
++引用的那个量**：
++
++| 候选 | rwp_w | 越界的门 | 越界后哪些量还能用 |
++|---|---|---|---|
++| K2-Wo | 2.34% | `R2 ±87%`、`Rw1 ±7503%` | 只有 `Rs ±2.6%`、`R1 ±31%` |
++| K2-W | 2.60% | `R2 ±81%` | `Rs ±2.6%`、`R1 ±16%`、`σ ±20%` |
++| K2-Ws | 2.60% | `R2 ±84%`、`Rws1 ±155%` | 同上，扩散项更差 |
++| K1-Wo | 3.98% | `Rw1 ±5294%` | `Rs/R1/Q1/n1` 全准（≤9%），W 项纯摆设 |
++| K1-Ws | 4.25% | `Rws1 ±323%` | 同上 |
++| **K1** | 4.35% | 无 | 全部 ≤7% |
++
++五个"只踩一条"的候选，越界的都是**决定性的那一个电阻**（±80% 以上的 R2/Rw1/Rws1），
++所以照样不能采纳；残差从 4.35% 降到 2.34% 的收益，是用一个没定义的参数换来的。
++要真正用上它们，只能改模型设定（固定 n、共享 τ、或上贝叶斯先验），不是放宽门槛。
++
+ - **选取**：可用集合里 BIC 最优者；ΔBIC<6 的视为难以区分，取 K 最小（简约优先）。
+   全部候选都不过硬门时退回回退模型，并列出每个候选失败的门。
+-- **弧尾超窗**（主峰 `f_peak≤0.15 Hz` 且未勾「超窗也采纳」）直接判 `NONE`，不硬出 τ/Rct。
++- **弧尾超窗**不再一刀切判 `NONE`。数据自身的 `-Z''` 峰贴在 `f_min`（`f_peak≤0.15 Hz`）
++  只说明弧没闭合，不代表外推了几十倍；真正该问的是「chosen 最慢那个过程的峰位离
++  窗口多远」，即候选级门 **`1/(2πτ_slow) ≥ f_min/2`**：
++  - 1.2 V（τ=2.43 s → 0.066 Hz，是 `f_min` 的 1/1.5）：判「轻度超窗」，照常采纳，
++    理由里标注 `R/τ 含外推`；
++  - 0.7 V（τ≈10–26 s → 0.006–0.016 Hz，1/6–1/17）：仍判 `NONE`，不硬出 τ/Rct。
++  - 低频端本来就是扩散尾（模型最慢弧在窗内、抬升来自 `σ`，如 1.3 V 的 `K1-W`）：
++    不按弧尾判，理由里写明「尾部由扩散承担」。
++  勾「超窗也采纳」时一律保留，只标注。
+ - 被剔除的 BIC 最优候选仍进候选排序（标「剔除：原因」），理由里也会写明
+   ——否则用户看到「我的电路 BIC 更好却没被采纳」无从判断。
+ 
+@@ -250,10 +393,34 @@ Rwp 大 + acf 低 = 误差是白噪声，多半是数据噪声或接触问题，
+ 这是刻意留白，不是拟合失败。可用“出图模型”下拉强制查看 M1/M3/M4 等候选曲线，
+ 或用 `Rpol,0.1Hz` 等模型无关量比较。
+ 
++### 采纳门槛（`adopt`）：唯一幸存者 ≠ 能描述这条谱
++
++硬门只回答「这个候选能不能可靠参与比较」，不回答「它是否够好」。当 K≥2 全被硬门
++剔除、只剩 K1 时，旧的逻辑照样把 K1 标成「采纳」——曲线明显塌在数据下面也照标。
++
++现在 `decide()` 末尾多一道门槛（`fit_engine.ADOPT_RATIO / ADOPT_DELTA`）：
++
++> `chosen` 的加权 `Rwp_w` 若 `> max(1.5 × 全池最优, 全池最优 + 0.8 个百分点)`，
++> 判「不可采纳」。
++
++- **分母用全池最优（含被硬门剔除的候选）**，不是「可用集合最优」。正因为有人明显
++  更贴合、却在数值上不可辨识（`n` 贴界、`max_corr≈1`、多起点只 25% 收敛），才说明
++  这条谱缺的是**结构**，不是参数——加参数也救不回来，只能重测或改窗口。
++- 触发时不改 `chosen`（图还画它，参数仍可查），而是：结果表「采纳」列变红并加 `⚠`、
++  理由列最前面加一句「⚠ 不可采纳：…是全池最优的 N 倍…Rct/τ 不要引用」、出图页图名旁
++  挂红标；导出汇总表 `adoptable` 列写 0，方便筛掉。
++- 阈值选 1.5×+0.8pp：只挡「差一大截」的情况，正常谱（chosen 与最优差 0.1–0.3pp）
++  不会误报。实测理想单弧合成谱（Rwp_w 0.40% vs 0.38%）不触发。
++
++案例 `MoO3-环氧化-1V`：K4 2.11% / K3 2.35% / K2 2.95% 全被硬门剔除，K1 4.35% 成为
++唯一幸存者（2.06 倍）→ 判不可采纳。物理上这条谱是「一个压扁的宽弧 + 低频尾」：
++单 ZARC 的 `n` 只能取一个值（0.72），弧顶矮 1.85 Ω、低频尾差 2.7 Ω，两头不可兼得。
++
+ ## 边界
+ 
+ - **引擎口径**：MoO3 批量脚本（`fit_models.py`）始终是**加权复数最小二乘 + 多起点 + BIC/门判据**；
+-  面板可切换到贝叶斯 NUTS（只读调用 `bm_top` / `bm_core`，不改 `bm_*.py`）。
++  面板可切换到贝叶斯 NUTS（调用 `bm_top` / `bm_core`；`bm_core` 仅为逐点噪声
++  增加 `'modulus'` 分支，默认路径不变）。
+   `spectrum_io` 导入层与 `bm_top.z_nested/z_adr` 正演对照也来自 bmdrt。
+   面板 DRT 提供两条**模型无关诊断**路径：默认 DRTtools 同款 Gaussian-RBF
+   （复数联合、非负、精确导数惩罚），可切回旧 Tikhonov NNLS（一/二阶差分 + α）；
+diff --git a/panel/circuit_draw.py b/panel/circuit_draw.py
+index 65b7962..af96138 100644
+--- a/panel/circuit_draw.py
++++ b/panel/circuit_draw.py
+@@ -104,12 +104,22 @@ def _diff_kind(model, params):
+     def has(*prefixes):
+         return any(k.startswith(p) for k in keys for p in prefixes)
+ 
+-    # 顺序有讲究：'Rws' 也以 'Rw' 开头，必须先判 Ws
+-    if tag == 'WS' or has('Rws', 'taus'):
++    # 模型名后缀优先（它是显式的）：bmdrt 贝叶斯用下划线 BAYES_V_K1_Ws，
++    # 最小二乘用连字符 V-K1-ZARC-Ws。以前把参数名判据放在前面，而 bm_core
++    # 的**半无限** W 采样名恰好是 `Rw`（不是 Aw），于是 BAYES_V_K1_W 被
++    # 误判成 Wo、画成带实墙的有限长扩散。
++    if tag == 'WS':
+         return 'Ws'
+-    if tag == 'WO' or has('Rwo', 'Rw', 'taud'):
++    if tag == 'WO':
+         return 'Wo'
+-    if tag == 'W' or has('sigma', 'Aw'):
++    if tag == 'W':
++        return 'W'
++    # 后缀没写才看参数名：Rws+taus → Ws；只有 Rwo（不是 Rw）+ tauD → Wo
++    if has('Rws', 'taus'):
++        return 'Ws'
++    if has('Rwo', 'taud'):
++        return 'Wo'
++    if has('sigma', 'Aw'):
+         return 'W'
+     if re.search(r"(^|_)W$|_W_|RW", m):     # 旧模板 M3_arc_W / T05_RQ_Wo 之外的兜底
+         return 'W'
+@@ -181,8 +191,26 @@ def _chars_per_line(ax, fontsize=9.2):
+     return max(40, int(0.92 * w_in * 72.0 / (0.58 * fontsize)))
+ 
+ 
++def _norm_params(model, params):
++    """把 bmdrt voigt 的后验参数名翻译成面板口径（画图与数值行共用）。
++
++    bm_core 的 V 族用 (R_inf, W, π_i, τ_i, φ_i, ζ_i) 参数化，图上要的是
++    R_i‖CPE_i 的 (R, Q, n)。新结果已经在 fit_engine._bayes_voigt 里按逐样本
++    换算、以 R1..RK/Q1..QK/n1..nK 落盘，这里只做名字映射；**旧结果**没有
++    这些键时，至少把 Rs 与扩散项补上——原来整行数值全空，就是因为只认 Rs。
++    """
++    p = dict(params or {})
++    if not re.match(r"BAYES_V_K\d+", str(model).upper()):
++        return p
++    if 'Rs' not in p and 'R_inf' in p:
++        p['Rs'] = p['R_inf']
++    if 'L1' not in p and 'L' in p:
++        p['L1'] = p['L']
++    return p
++
++
+ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+-    """按 ZView 常见比例画电路：Rs 在左，R/CPE 并联块在中间，W/L 在右。
++    """按 ZView 常见比例画电路：Rs 后紧跟 L，再是 R/CPE 弧，W 在最右。
+ 
+     show_values=True 且 params 非空时，在图下方按「符号=数值」列出所有元件值。
+ 
+@@ -192,7 +220,7 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+     """
+     import bm_circuit as C
+ 
+-    params = params or {}
++    params = _norm_params(model, params or {})
+     spec = str(params.get("spec") or "").strip()
+     if spec and _draw_custom(ax, spec, params, stem=stem,
+                              show_values=show_values):
+@@ -286,20 +314,37 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+             return f'{name}={_eng(val, "Ω")}' if val is not None else ''
+ 
+         if not is_na:
+-            # ---- 串联族：Rs → (R1∥CPE1) → … → W/L ----
++            # ---- 串联族：Rs → L → (R1∥CPE1) → … → W ----
++            # L 是串联电感（线缆/接触），按惯例紧挨 Rs 画；拟合电路串仍把
++            # L 写在末尾（串联可交换），这里只改画的顺序，不动参数顺序。
+             x = 0.40
+             wire(x, 0, x + 0.35)
+             res_h(x + 0.35, x + 1.50)
+             lab(x + 0.92, 0.34, "Rs")
+             items.append(r_item('Rs', _num(params, 'Rs', 'R1')))
+             x += 1.50
++            has_l = ("L" in params or "_L" in m
++                     or bool(re.search(r"[-_]L$", m))
++                     or any(re.fullmatch(r"L\d+", k) for k in params))
+             wire(x, 0, x + 0.30)
+             x += 0.30
++            if has_l:
++                ind_h(x, x + 1.00)
++                lab(x + 0.50, 0.36, "L")
++                items.append(f'L={_eng(_num(params, "L1", "L"), "H")}')
++                x += 1.00
++                wire(x, 0, x + 0.30)
++                x += 0.30
+             nx = 1
+             mm = __import__("re").search(r"(\d+)RQ", m)
+             # 新规范名 V-K<n>-ZARC…：弧数直接从 K 读
+             mk = __import__("re").match(r"V-K(\d+)-", m)
+-            if mk:
++            # bmdrt 贝叶斯结果叫 BAYES_V_K<n>[_W|_Ws|_Wo][_L]，K 也要认出来，
++            # 否则 K≥2 的贝叶斯电路会被画成单弧（旧结果里已经出现过）
++            mb = __import__("re").match(r"BAYES_V_K(\d+)", m)
++            if mb:
++                nx = int(mb.group(1))
++            elif mk:
+                 nx = int(mk.group(1))
+             elif mm:
+                 nx = int(mm.group(1))
+@@ -334,15 +379,6 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+                 lab(x + 0.95, 0.34, kind)
+                 items.append(_diff_item(kind, params))
+                 x += 1.55
+-            has_l = ("L" in params or "_L" in m
+-                     or bool(re.search(r"[-_]L$", m))
+-                     or any(re.fullmatch(r"L\d+", k) for k in params))
+-            if has_l:
+-                wire(x, 0, x + 0.30)
+-                ind_h(x + 0.30, x + 1.30)
+-                lab(x + 0.80, 0.36, "L")
+-                items.append(f'L={_eng(_num(params, "L1", "L"), "H")}')
+-                x += 1.30
+             wire(x, 0, x + 0.45)
+             x_end = x + 0.45
+             y_low = -1.25                 # CPE 极板最低点
+@@ -360,6 +396,16 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+             lab(x + 0.90, Y + 0.34, "Rs")
+             items.append(r_item('Rs', _num(params, 'Rs')))
+             x += 1.47
++            # 顶层串联 L（include_L 时才拟合）：按惯例紧挨 Rs 右侧，
++            # 并联块整体右移；这里只改画的顺序，不改拟合参数顺序。
++            _ltop = _num(params, 'L1', 'L')
++            if _ltop is not None:
++                wire(x, Y, x + 0.32, Y)
++                x += 0.32
++                ind_h(x, x + 1.00, Y)
++                lab(x + 0.50, Y + 0.36, "L")
++                items.append(f'L={_eng(_ltop, "H")}')
++                x += 1.00
+             wire(x, Y, x + 0.40, Y)
+             x += 0.40                    # 第一个节点
+             is_adr = m.startswith("T15") or "ADR" in m
+@@ -512,15 +558,6 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+                 # 用 ybot 会把它和 L_ad 标签裁掉
+                 _lowest = (yl - bi) if _has_p else ybot
+                 y_low, y_hi = _lowest - 0.55, 0.55
+-            # 顶层串联 L（include_L 时才拟合；位于并联块之外，画在轴线上）
+-            _ltop = _num(params, 'L1', 'L')
+-            wire(x, Y, x + 0.32, Y)
+-            x += 0.32
+-            if _ltop is not None:
+-                ind_h(x, x + 1.00, Y)
+-                lab(x + 0.50, Y + 0.36, "L")
+-                items.append(f'L={_eng(_ltop, "H")}')
+-                x += 1.00
+             wire(x, Y, x + 0.40, Y)
+             x_end = x + 0.40
+             ax.set_ylim(y_low, y_hi)
+@@ -641,7 +678,7 @@ def _draw_custom(ax, spec, params, stem="", show_values=True):
+             wire(x1 - 0.12, y, x1, y)
+ 
+         def plates(x0, x1, y, tilted=True, h=0.46):
+-            """CPE = 两块平行斜板（与 V 族 cpe_h 同一符号，//）；理想电容 = 直板。
++            r"""CPE = 两块平行斜板（与 V 族 cpe_h 同一符号，//）；理想电容 = 直板。
+             不能画成倒八（两板相向 \ /）——那是可变电容的样子，CPE 惯例是 //。
+             导线止于板外侧。"""
+             xc = (x0 + x1) / 2.0
+@@ -658,10 +695,50 @@ def _draw_custom(ax, spec, params, stem="", show_values=True):
+             ax.text(x, y, s, ha="center", va="center", fontsize=size,
+                     color=INK, zorder=5)
+ 
++        def kids_of(n):
++            """画图顺序：顶层串联 L 紧挨 Rs 右侧（只影响画法，不改电路串）。
++
++            拟合电路串仍写 'R + … + L'，参数顺序与旧结果保持一致；这里只把
++            Rs 所在串联支路上的 L 前移。bm_topo 会把 'R + ARC + W + L' 解成
++            「(R + ARC + W) + L」两层串联，所以先摊平同一串联链再重排。
++            没有 Rs 的串联（例如 R1∥L 支路内部）保持原顺序。
++            """
++            if n.kind != 'series':
++                return n.children
++
++            def flat(m):
++                out = []
++                for c in m.children:
++                    if c.kind == 'series':
++                        out.extend(flat(c))
++                    else:
++                        out.append(c)
++                return out
++
++            kids = flat(n)
++
++            def pnames(c):
++                return [str(p[0]).upper() for p in getattr(c, 'params', [])]
++
++            rs_i = next((i for i, c in enumerate(kids)
++                         if c.kind == 'elem' and c.elem == 'R'
++                         and 'RS' in pnames(c)), None)
++            if rs_i is None:
++                return kids
++            li = [i for i, c in enumerate(kids)
++                  if c.kind == 'elem' and c.elem == 'L'
++                  and any(k in ('L', 'L1') for k in pnames(c))]
++            if not li:
++                return kids
++            ls = [kids[i] for i in li]
++            rest = [c for i, c in enumerate(kids) if i not in set(li)]
++            ri = rest.index(kids[rs_i])
++            return rest[:ri + 1] + ls + rest[ri + 1:]
++
+         def measure(n):
+             if n.kind == 'elem':
+                 return _EL_W[n.elem], _EL_H[n.elem] + _LAB_H
+-            ws, hs = zip(*[measure(c) for c in n.children])
++            ws, hs = zip(*[measure(c) for c in kids_of(n)])
+             if n.kind == 'series':
+                 return sum(ws) + _S_GAP * (len(ws) - 1), max(hs)
+             # 支路内容与母线之间留 0.26 的导线：不留的话最宽的那条支路会
+@@ -744,7 +821,7 @@ def _draw_custom(ax, spec, params, stem="", show_values=True):
+                 return
+             if n.kind == 'series':
+                 cur = x0
+-                for c in n.children:
++                for c in kids_of(n):
+                     cw, ch = measure(c)
+                     render(c, cur, yc, cw, ch)
+                     cur += cw
+diff --git a/panel/fit_engine.py b/panel/fit_engine.py
+index 0f27507..1fe2fbc 100644
+--- a/panel/fit_engine.py
++++ b/panel/fit_engine.py
+@@ -40,6 +40,135 @@ PRUNE_CORR = 0.995
+ ARC_TYPE = {'ZARC': 'ARC', 'RC': '(R|C)'}
+ 
+ 
++# ---------------------------------------------------------------------------
++# 候选闸（展示层）：跨族合并那一步只按 RMSE 排序，不设门——于是 T15/T16
++# 采样失败、或者让用户只勾了 V 族，表里剩下的「候选」会清一色是 V 族，
++# 看起来像 V 族绕过了门禁。这里按**族**给候选行打标，不删行（删行会动
++# already-saved 结果的可追溯性），只在 verdict/alarm 里写明为什么它不该
++# 被当成「这一族的赢家」。
++#   · V 族候选行 = BMDRT_K{k}，是同一支 bm_real.run 扫出来的**其他 K**
++#     （alt-K），winner 本身仍是 BMDRT_AUTO_K{k}，与面板 rankCell 的口径
++#     （前 3 名）一致；跨电位比较请用 winner / chosen 列。
++#   · n/a 族若一个可用模型都没跑成（采样失败），合并后的「候选」里就只剩
++#     V，这时 reason 必须写清楚，否则看起来像自动判族只跑了一族。
++# ---------------------------------------------------------------------------
++FAMILY_OF_PREFIX = (('BMDRT_AUTO_', 'V'), ('BMDRT_', 'V'),
++                    ('BAYES_V_', 'V'), ('V-K', 'V'),
++                    ('T1', 'NA'), ('CUSTOM', 'CUSTOM'))
++
++
++def name_family(name):
++    """模型名 → 族标签（'V' / 'NA' / 'CUSTOM' / ''）。仅供展示与告警用。"""
++    s = str(name or '')
++    for pfx, fam in FAMILY_OF_PREFIX:
++        if s.startswith(pfx):
++            return fam
++    return ''
++
++
++def gate_candidate_rows(fits, ranking, chosen, na_error='', fam=None):
++    """给 ranking 的每个候选行补 family/alt_k 与族级提示，返回新列表。
++
++    纯展示层：不改 rmse/rwp/acf，不改 chosen，不触发重拟合。已有 alarm
++    的保留（用「；」接上），避免覆盖残差告警。`fam` 是
++    detect_spectrum_family 的结果：数据侧判 V 族不适用时，V 行一并标明。
++    """
++    ch_fam = name_family(chosen)
++    fam_bad = bool(fam and fam.get('verdict') == 'caveat')
++    out = []
++    for row in ranking or []:
++        r = dict(row)
++        nm = r.get('model')
++        fami = name_family(nm)
++        r['family'] = fami
++        notes = []
++        if fami == 'V' and fam_bad:
++            notes.append('数据侧判 V 族不适用（低频感抗尾 / 无完整弧峰，'
++                         '见 reason），V 曲线只作对照，参数不宜引用')
++        if r.get('verdict') != '采纳':
++            if fami == 'V' and str(nm).startswith('BMDRT_K'):
++                notes.append('同支 V 族 alt-K（bm_real 扫描中的其他 K 值），'
++                             '不是单独假设；V 支的比较对象请用 winner 行')
++            elif fami == 'NA' and ch_fam == 'V':
++                notes.append('n/a 族候选：本表 chosen 来自 V 支，'
++                             'n/a 支没有可用模型（见 reason）' if na_error
++                             else 'n/a 族候选（RMSE 劣于 winner）')
++        if fami and fami != ch_fam and ch_fam and not (fami == 'V' and fam_bad):
++            notes.append(f'跨族：{ch_fam} 支胜出，本行为 {fami} 族参考')
++        if notes:
++            base = r.get('alarm')
++            r['alarm'] = '；'.join(([base] if base else []) + notes)
++        out.append(r)
++    return out
++
++
++def _na_failure_note(na_models, na_error):
++    """n/a 支一个都没跑成时的说明串（空串表示正常）。"""
++    if na_models and na_error:
++        return (f'n/a 支（{"、".join(na_models)}）全部失败：{na_error}——'
++                '本表只剩 V 支候选，跨族比较**没有发生**，chosen 只是 V 支内部的最优')
++    return ''
++
++
++def detect_spectrum_family(f, z):
++    """数据侧的族判据：V 族（串联 K 个 R‖Q 弧）到底能不能解释这条谱。
++
++    自动判族在跨族合并那一步**只看 RMSE**，不看形状，所以「V 族没赢」和
++    「V 族本就不该出现在这条谱里」在表里长得一模一样。这里补的是后者——
++    只读数据，不读任何拟合结果，三条判据都是必要条件：
++
++      1. 低频感抗尾：-Im Z 在最低频段随 f 单调下降（d(-Im)/d(log f) > 0，
++         即 Im Z < 0 且比高频更负）。V 族是 R‖CPE 的串联，等效电容恒为正，
++         -Im Z 只会随 f 降低而上升，**结构上不可能**产生低频感抗尾；
++      2. 容性窗过半：-Im Z > 0 的点占比 < 0.5，说明这条谱主要在感抗侧；
++      3. 无弧峰：-Im Z 的极大值不在频窗内部（落在最低或最高频点上），
++         说明频窗里没有一个完整的半圆——再叠 K 弧度只是在拟合窗口外的尾巴。
++
++    返回 dict(family=..., verdict='ok'|'caveat', notes=[...], stats={...})，
++    只在 reason 里写、不改 chosen：判据是启发式，不能替用户拍板。
++    """
++    f = np.asarray(f, float)
++    z = np.asarray(z, complex)
++    o = np.argsort(f)
++    f, z = f[o], z[o]
++    neg = -z.imag                      # -Im Z，容性为正
++    n = len(f)
++    out = dict(family='V', verdict='ok', notes=[], stats={})
++    if n < 6:
++        return out
++    # 分频段看符号：低频 1/3、高频 1/3
++    k = max(2, n // 3)
++    lo_neg, hi_neg = neg[:k], neg[-k:]
++    frac_pos = float(np.mean(neg > 0))
++    imax = int(np.argmax(neg))
++    peak_in = 0 < imax < n - 1
++    low_inductive = bool(np.mean(lo_neg < 0) > 0.6 and
++                         np.median(lo_neg) < np.median(hi_neg))
++    out['stats'] = dict(frac_im_pos=round(frac_pos, 3),
++                        peak_at=('floor' if imax == 0 else
++                                 'ceil' if imax == n - 1 else 'inside'),
++                        f_peak=float(f[imax]),
++                        low_negz=bool(low_inductive))
++    if low_inductive:
++        out['verdict'] = 'caveat'
++        out['notes'].append(
++            '数据侧：低频 -Im Z 为负且越往低频越负（感抗尾）——V 族是串联 '
++            'R‖CPE，等效电容恒正，结构上造不出感抗尾；这条谱的 V 族曲线只能'
++            '靠窗口外外推去凑，参数不宜引用，机制走吸附支路（R∥L）更合适')
++    if frac_pos < 0.5:
++        out['verdict'] = 'caveat'
++        out['notes'].append(
++            f'数据侧：全谱只有 {frac_pos*100:.0f}% 的点 -Im Z>0，多数点在感抗'
++            '侧，V 族的容性弧假设前提不足')
++    if not peak_in:
++        out['verdict'] = 'caveat'
++        out['notes'].append(
++            f'数据侧：-Im Z 极大值落在频窗{"下" if imax == 0 else "上"}边缘'
++            f'（f={f[imax]:.3g} Hz），窗内没有完整的弧峰，K 再叠加也只是在'
++            '拟窗外尾巴')
++    return out
++
++
+ def _vk_name(K, arc='ZARC', diff=None, with_L=False):
+     return f"V-K{K}-{arc}" + (f"-{diff}" if diff else '') + ('-L' if with_L else '')
+ 
+@@ -161,6 +290,15 @@ MODELS.update({
+         circuit='R + ARC + Wo'),
+ })
+ FALLBACK = 'M3_arc_W'
++
++# 采纳门槛（decide 用）：过了数值门（硬门）≠ 能描述这条谱。
++# chosen 若比「全池最优」（含被硬门剔除的候选）差太多，说明这条谱需要的结构
++# 在数值上不可辨识——此时报「不可采纳」比硬报一个明显欠拟合的 K1 诚实。
++# 案例 MoO3-环氧化-1V：K1 的 rwp_w 4.35%，K4 2.11%，但 K2/K3/K4 全被硬门
++# 剔除（n 贴界、max_corr≈1、多起点 25%），K1 只是唯一幸存者。
++ADOPT_RATIO = 1.5     # chosen 的 rwp_w 不得超过全池最优的 1.5 倍
++ADOPT_DELTA = 0.8     # 且至少差 0.8 个百分点（防 0.2% vs 0.3% 这种量级误报）
++
+ MODEL_NAMES = list(MODELS)
+ MODEL_DESC = {n: MODELS[n].get('description', '') for n in MODELS}
+ MODEL_DESC.update({'M1_Rs_RctCPE': '手写单弧', 'M3_arc_W': '手写弧+扩散（回退）',
+@@ -202,27 +340,39 @@ VK_SCAN = [n for n in VK_MODELS if not MODELS[n]['with_L']]      # K 扫描 × 
+ VK_NO_L = list(VK_SCAN)
+ V_ALL = list(dict.fromkeys(VK_MODELS + V_LEGACY_UNIQUE))
+ FAMILY_MODELS = {
+-    # 默认 V 族 = bmdrt 同款：K=1..4 ZARC，扩散 none/W 两档；含感抗的谱由
+-    # fit_spectrum 的 auto_L 自动补 V-K*-L（detect_L 命中才加，见该函数注释）
+-    'V': [n for n in VK_SCAN if MODELS[n]['diffusion'] in (None, 'W')],
++    # 默认 V 族 = bmdrt 同款 K=1..4 个 ZARC 弧 × 扩散 {无, W, Ws, Wo}，16 个。
++    # 早先这里只放 无/W 两档，于是最小二乘**根本不会去拟合 Wo**，用户在贝叶斯
++    # 里看到 Wo 明显更好时，LS 却只能报 Ws/无扩散——候选池里就没有那个模型。
++    # 四档一起进池的代价可以忽略：C4 剪枝会跳过同档高 K，实测 1V 谱 8 模型
++    # 20.5 s、16 模型 21.8 s。含感抗的谱由 fit_spectrum 的 auto_L 自动补
++    # V-K*-L（detect_L 命中才加，见该函数注释）
++    'V': list(VK_SCAN),
+     'V:kscan': VK_SCAN,
+     'V:all': V_ALL,
+-    # 以下两族不进 UI 下拉（列表保持 4 个：V / V:kscan / V:all / NA），
++    # 以下两族不进 UI 下拉（列表保持 3 个：V / NA / MIX），
+     # 仅供旧结果对照与旧脚本显式调用。
+     'V:legacy': V_LEGACY,
+     'NA': list(NA_CORE),
+     'NA:all': list(NA_ALL),
++    # 跨族混池：最小二乘本来就接受任意模型列表（V-K* / 旧模板 / n/a 并联
++    # 的 BIC 可直接比，只是机制解释口径不同）。UI 原来按族单选，看不到这个
++    # 能力；加一个显式族把两族同时摆进多选列表。
++    'MIX': list(dict.fromkeys(V_ALL + list(NA_ALL))),
+ }
+-FAMILY_VISIBLE = ('V', 'V:kscan', 'V:all', 'NA')
++# UI 下拉只留三个：V（默认，已含全部扩散档）/ n/a / 跨族。
++# 原来的 V / V:kscan / V:all 三个 V 变体长得几乎一样，选哪个都说不清；
++# V:kscan 现在与 V 同义，V:all（含旧模板）保留 key 供脚本显式调用。
++FAMILY_VISIBLE = ('V', 'NA', 'MIX')
+ # 下拉框只有一行的宽度：标签只留「族 + 规模」，细节在框下面的 FAMILY_NOTES 里
+ # （原来把整句说明塞进 option，右侧被截成半句，看着像文字出框）。
+ FAMILY_LABELS = {
+-    'V': 'V 族 · K=1–4 ZARC ±W ±L',
++    'V': 'V 族 · K=1–4 · 无/W/Ws/Wo',
+     'V:kscan': 'V 族 · 全扩散 K×4',
+     'V:all': 'V 族 · 全部（含旧模板 %d）' % len(V_LEGACY_UNIQUE),
+     'V:legacy': 'V 族 · 旧模板（对照）',
+     'NA': 'n/a 族 · adr + nested',
+     'NA:all': 'n/a 族 · 全部（4）',
++    'MIX': '跨族 · V + 并联（同池比较）',
+ }
+ 
+ #: n/a 族的对外显示名：T15/T16 是内部编号，用户没法从名字验证电路长什么样。
+@@ -337,14 +487,30 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
+                       if nm_.startswith('Q') or nm_.startswith('Qw'))
+         rs_at_lo = (bool(p[0] <= lo[0]*1.02)
+                     if (pn and pn[0] in ('R1', 'Rs')) else False)
++        rel_se, corr_top = {}, None
+         try:
+             C = np.linalg.inv(best.jac.T@best.jac)
+-            sd = np.sqrt(np.diag(C)); R = C/np.outer(sd, sd)
++            sd = np.sqrt(np.maximum(np.diag(C), 0.0))
++            R = C/np.outer(sd, sd)
+             max_corr = float(np.max(np.abs(R-np.eye(len(R)))))
++            # 相对标准误：线性化协方差（加权 LS 的标准做法）。C 的量纲随权重
++            # 走，要乘残差方差 σ²=2·cost/(n−k) 才是参数方差。
++            # 它和 max_corr 回答的不是一回事：RQ 元件的 R↔Q 天生高相关
++            # （K1 也有 0.96），但 R1 的 ±1.1% 说明 R1 其实很准；
++            # 而 K2-W 的 ρ(R1,R2)=0.9959 伴随 R2 ±81%——后者才是真不可辨识。
++            s2 = 2.0*float(best.cost)/max(n-k, 1)
++            if len(pn) == len(p):
++                rel_se = {nm_: float(np.sqrt(C[ii, ii]*s2)/max(abs(p[ii]), 1e-30))
++                          for ii, nm_ in enumerate(pn)}
++            Rz = np.abs(R - np.eye(len(R)))
++            ia, ib = np.unravel_index(int(np.argmax(Rz)), Rz.shape)
++            if len(pn) == len(p):
++                corr_top = (pn[ia], pn[ib], float(Rz[ia, ib]))
+         except Exception:
+             max_corr = np.nan
+         out.update(frac_best=float(np.mean(costs <= best.cost*1.01)),
+-                   max_corr=max_corr, q_bound=bool(q_bound), rs_at_lo=rs_at_lo)
++                   max_corr=max_corr, q_bound=bool(q_bound), rs_at_lo=rs_at_lo,
++                   rel_se=rel_se, corr_top=corr_top)
+     return out
+ 
+ 
+@@ -396,6 +562,31 @@ def _resid_quality(zm, z):
+     return rwp, rwp_w, acf
+ 
+ 
++def _slow_tau(params):
++    """最慢过程的时间常数：RQ 弧的 (R·Q)^(1/n) 与 Ws/Wo 的 τ 一起看。
++
++    半无限 W 没有 τ（它的尾巴不是弧），所以不参与。弧尾是否闭合要看的就是
++    这个值——峰位 1/(2πτ) 落在频率窗口外多少，决定 R/τ 是「轻度外推」还是
++    「压根没测到」。
++    """
++    taus = []
++    for k, v in (params or {}).items():
++        if not isinstance(v, (int, float, np.floating)):
++            continue
++        m = re.fullmatch(r'Q(\d+)', k)
++        if m:
++            i = m.group(1)
++            R, nn = params.get(f'R{i}'), params.get(f'n{i}')
++            try:
++                if float(v) > 0 and float(R) > 0 and float(nn) > 0:
++                    taus.append((float(R)*float(v))**(1.0/float(nn)))
++            except (TypeError, ValueError):
++                continue
++        elif k in ('taus1', 'taud1') and float(v) > 0:
++            taus.append(float(v))
++    return max(taus) if taus else None
++
++
+ def _acf_note(acf, thr=0.85):
+     """acf 超阈值给一句人话，用于候选表**标注**（不参与剔除）。
+ 
+@@ -429,13 +620,57 @@ def _tau_list(p):
+     return ids, [(p[f'R{i}']*p[f'Q{i}'])**(1.0/p[f'n{i}']) for i in ids]
+ 
+ 
++def adopt_gate(chosen, rwp_by_model):
++    """采纳门槛：chosen 的加权 Rwp 是否比「全池最优」差到不能当结论用。
++
++    `rwp_by_model`：{模型名: rwp_w}，**包含被硬门剔除的候选**——正是因为它们
++    里有人明显更贴合、却又在数值上不可辨识，才说明这条谱缺的是结构、不是参数。
++    返回 None（可采纳）或 dict(ok=False, model, rwp_w, best, ratio)。
++    """
++    if not chosen:
++        return None
++    vals = []
++    for v in (rwp_by_model or {}).values():
++        try:
++            fv = float(v)
++        except (TypeError, ValueError):
++            continue
++        if np.isfinite(fv):
++            vals.append(fv)
++    if not vals:
++        return None
++    best = min(vals)
++    try:
++        cur = float((rwp_by_model or {}).get(chosen, np.inf))
++    except (TypeError, ValueError):
++        return None
++    if not np.isfinite(cur) or best <= 0:
++        return None
++    if cur <= max(ADOPT_RATIO*best, best + ADOPT_DELTA):
++        return None
++    return dict(ok=False, model=chosen, rwp_w=round(cur, 3),
++                best=round(best, 3), ratio=round(cur/best, 2))
++
++
++def adopt_note(ad):
++    """采纳门槛的人话说明（结果表「理由」列的前缀，与服务端补算共用一套措辞）。"""
++    return (f'⚠ 不可采纳：{ad["model"]} 的加权 Rwp {ad["rwp_w"]:.2f}% 是全池'
++            f'最优 {ad["best"]:.2f}% 的 {ad["ratio"]:.1f} 倍'
++            f'（门槛 {ADOPT_RATIO:g}× 且 ≥+{ADOPT_DELTA:g} 个百分点）；'
++            f'它只是唯一过了数值门的候选，欠拟合来自结构缺失，Rct/τ 不要引用。')
++
++
+ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
+            allow_extrapolate=False, style='bmdrt', f=None):
+     """模型决策。
+ 
+     style='bmdrt'（默认，与 bmdrt 选 K 口径对齐）：
+-      1) 硬剔除：多起点不稳（frac_best<0.8）、参数强相关（|ρ|≥0.99）、
+-         Q 贴界、CPE 指数贴界——这些是「该候选能否可靠参与比较」的问题。
++      1) 硬剔除：多起点不稳（frac_best<0.5）、**电阻的相对标准误 >50%**、
++         Q 贴界、CPE 指数贴界、**弧尾外推（慢过程峰位 < f_min/2）**——这些是
++         「该候选能否可靠参与比较」的问题。
++         注意：相关系数 |ρ|≥0.99 **不是**硬门（RQ 元件 R↔Q 天生高相关，
++         单弧 K1 也有 0.96，但 R1 只有 ±1%），只作告警并点出相关的那一对；
++         真正判不可辨识的是 rel_se（K2-W 的 ρ=0.9959 对应 R2 ±81%）。
+       2) 峰位出窗**只记录不淘汰**（bmdrt 2026-11-06 审查意见）：
+          一个分量峰位在窗口外，仍可能对窗口内阻抗有显著贡献；它改由
+          ranking 里的 peak_out 字段单独标注，不由它否决 K。
+@@ -460,6 +695,9 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
+         rs_hf = float(np.median(z.real[-3:]))
+     f_lo = float(np.min(f)) if f is not None else None
+     f_hi = float(np.max(f)) if f is not None else None
++    # 弧尾是否闭合（数据自身的 -Z'' 峰位）。贴着最低频 = 弧没闭合，
++    # 此时「最慢那个过程的峰位离窗口多远」决定 R/τ 是不是纯外推。
++    arc_closed = (f_peak is None) or (f_peak > 0.15)
+ 
+     # ---- 逐候选体检：hard（剔除）/ warn（告警）/ peak_out（记录）----
+     diag = {}
+@@ -517,8 +755,24 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
+                             '自定义拓扑初值不适用，建议换起点复核）')
+             else:
+                 hard.append(f'多起点不稳（最优起点占比 {dg.get("frac_best", 0):.2f}）')
++        # 参数可信度：看**相对标准误**，不看相关系数。
++        # 相关系数高是 RQ 元件的结构性问题（R、Q 通过 τ=(RQ)^(1/n) 互偿，
++        # 连单弧 K1 都有 ρ=0.96），单凭 0.99 判「不可辨识」会把
++        # 「相关但两个都准」和「相关且其中一个根本没定义」混为一谈。
++        # 实测同一批候选：K1 ρ=0.96/R1 ±1.1%（可用）vs K2-W ρ=0.9959/R2 ±81%
++        # （不可用）。所以硬门设在「电阻的 ± 值」上，ρ 降级为告警并点出是谁和谁。
++        rel = dg.get('rel_se') or {}
++        for nm3, v3 in rel.items():
++            if not nm3.startswith('R') or not np.isfinite(v3):
++                continue          # Rs / R1../ Rct / Rw1 / Rws1；Q、n、σ 不设门
++            if v3 > 0.5:
++                hard.append(f'{nm3} 标准误 ±{100*v3:.0f}%（该电阻不可辨识）')
++            elif v3 > 0.2:
++                warn.append(f'{nm3} 标准误 ±{100*v3:.0f}%')
+         if dg.get('max_corr', 0.0) >= 0.99:
+-            hard.append('参数强相关')
++            ct = dg.get('corr_top')
++            warn.append('参数强相关' + (f'（{ct[0]}↔{ct[1]} ρ={ct[2]:.4f}）'
++                                       if ct else ''))
+         ids, taus = _tau_list(p)
+         tau_sep = (max(np.log10(max(taus)/min(taus)), 0.0) if len(taus) >= 2
+                    and min(taus) > 0 else np.nan)
+@@ -533,55 +787,113 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
+                     peak_out.append(f'R{i}/Q{i} 峰位 {f0:.3g} Hz < f_min')
+                 elif f0 > f_hi:
+                     peak_out.append(f'R{i}/Q{i} 峰位 {f0:.3g} Hz > f_max')
++        # 弧没闭合时，「最慢过程的峰位」就是 R 的外推倍率：峰位在 f_min 的
++        # 一半以外（>2 倍）说明这个 R 基本靠外推，与 n 贴界同级的不可辨识。
++        # 1.2V 的 K2：τ=2.4 s → 0.066 Hz（f_min 的 1/1.5）→ 留；
++        # 0.7V 的 K1-W：τ=10 s → 0.016 Hz（1/6）→ 剔。
++        if not arc_closed and not allow_extrapolate:
++            _ts = _slow_tau(p)
++            if _ts and f_lo:
++                _fa = 1.0/(2*np.pi*_ts)
++                if _fa < f_lo/2.0:
++                    hard.append(f'弧尾外推（最慢过程峰位 {_fa:.3g} Hz < '
++                                f'f_min/2={f_lo/2:.3g} Hz）')
+         diag[m] = dict(hard=hard, warn=warn, peak_out=peak_out,
+                        tau_sep=tau_sep, rs_dev=rs_dev)
+ 
+     # ---- 弧尾超窗（所有候选的主峰都在窗口外）----
++    # 不再一刀切 NONE：f_peak 贴在最低频，只说明「弧没闭合」，不说明「一定
++    # 外推了几十倍」。判据换成 chosen 自己最慢那个过程的峰位离窗口多远——
++    #   1.2V：τ_slow≈2.4 s → 0.066 Hz，只是 f_min(0.1 Hz) 的 1/1.5，弧其实
++    #         差一点就闭合了，R2 的 ± 只有 21%，另一款软件同样直接报 6.116 Ω；
++    #   0.7V：τ_slow≈10 s → 0.016 Hz，是 f_min 的 1/6，R1 被外推到 12 kΩ，
++    #         那种才该留白。
++    # 所以先照常选（弧尾不参与选择），选完再按 chosen 的 τ 决定「轻度超窗」
++    # （保留 + 标注）还是「真外推」（NONE）。
+     arc_closed = (f_peak is None) or (f_peak > 0.15)
+-    if not arc_closed and not allow_extrapolate:
+-        chosen, reason = None, '弧尾超窗，τ/Rct 不可辨'
++    ok = [m for m in order if not diag[m]['hard']]
++    if not ok:
++        chosen = fallback
++        reason = ('所有候选未过可用门：' + '；'.join(
++            f'{m}: {"/".join(diag[m]["hard"])}' for m in order[:3]))
+     else:
+-        ok = [m for m in order if not diag[m]['hard']]
+-        if not ok:
+-            chosen = fallback
+-            reason = ('所有候选未过可用门：' + '；'.join(
+-                f'{m}: {"/".join(diag[m]["hard"])}' for m in order[:3]))
++        bic_w = min(fits[m]['bic'] for m in ok)
++        best_ok = min(ok, key=lambda m: fits[m]['bic'])
++        close = [m for m in ok if fits[m]['bic'] - bic_w < 6]
++        # 简约优先：难以区分的候选里取 K 最小；同 K 取无扩散、无 L
++        def _simp(m):
++            md = MODELS.get(m, {})
++            k = _k_of(m)
++            return (k if k is not None else 99,
++                    0 if not md.get('diffusion') else 1,
++                    1 if md.get('with_L') else 0,
++                    fits[m]['bic'])
++        chosen = min(close, key=_simp)
++        w = diag[chosen]['warn']
++        reason = ('BIC 近优集合内简约优先'
++                  if chosen != best_ok else 'BIC 最优且通过可用门')
++        if chosen != best_ok:
++            reason += (f'（{chosen} 与可用最优 {best_ok} ΔBIC='
++                       f'{fits[chosen]["bic"]-bic_w:.1f}<6）')
++        if w:
++            reason += '；告警：' + '；'.join(w)
++        # BIC 最优者若被硬门剔除，必须说明——否则用户看到「我的电路 BIC
++        # 明显更好却没被采纳」无从判断（例如 9 参数电路里有 3 个参数贴界，
++        # 残差是靠退化成更简电路挣来的）。
++        if winner != chosen and diag.get(winner, {}).get('hard'):
++            reason += (f'；BIC 最优的 {winner} 被剔除：'
++                       + '/'.join(diag[winner]['hard']))
++        # 其他「BIC 明显优于采纳者、却被硬门剔除」的候选也点名。
++        # 只报全局最优那一个时，用户看到采纳模型的残差差一大截、却不知道
++        # 更好的那个为什么没选上（典型：V-K2-ZARC-Wo 的 RMSE 好 40%，但
++        # max_corr=1.0、多起点只有 17% 收敛 —— 是数值病态，不是更优的
++        # 物理模型；NUTS 有先验正则，同拓扑反而能稳住，两边结论不同属正常）。
++        _rej = [m for m in order
++                if m != chosen and m != winner and diag[m]['hard']
++                and np.isfinite(fits[m]['bic'])
++                and fits[m]['bic'] < fits[chosen]['bic'] - 6]
++        if _rej:
++            _rej = sorted(_rej, key=lambda m: fits[m]['bic'])[:3]
++            reason += '；更优但被剔除：' + '；'.join(
++                f'{m}（' + '/'.join(diag[m]['hard']) + '）' for m in _rej)
++        if diag[chosen]['peak_out']:
++            reason += '；' + '；'.join(diag[chosen]['peak_out'])
++
++    # ---- 弧尾复核：按 chosen 自己的最慢过程再判一次 ----
++    # 候选级门（弧尾外推）已经剔掉了「慢弧峰位 < f_min/2」的候选，这里兜住
++    # 两种情况：① 全部候选都不过门、只剩 fallback；② chosen 的慢弧刚好卡在
++    # 2 倍线上。另外要区分「弧没闭合」与「低频端本来就只有扩散尾」——
++    # 后者（如 1.3V 的 K1-W：慢弧 659 Hz，低频抬升来自 σ）不该按弧尾判。
++    if chosen is not None and not arc_closed:
++        _t = _slow_tau(fits[chosen].get('params') or {})
++        _fa = (1.0/(2*np.pi*_t)) if _t else None
++        if allow_extrapolate:
++            reason = '弧尾超窗（已勾选允许外推，τ/Rct 谨慎引用）；' + reason
++        elif _fa is None or (f_lo and _fa >= f_lo):
++            reason = ('低频端未见弧闭合（-Z" 峰贴 f_min，尾部由扩散承担，'
++                      '不按弧尾判）；' + reason)
++        elif f_lo and _fa >= f_lo/2.0:
++            reason = (f'弧尾轻度超窗（最慢过程峰位 {_fa:.3g} Hz ≈ '
++                      f'f_min {f_lo:.3g} Hz 的 1/{f_lo/_fa:.1f}，'
++                      'R/τ 含外推）；' + reason)
+         else:
+-            bic_w = min(fits[m]['bic'] for m in ok)
+-            best_ok = min(ok, key=lambda m: fits[m]['bic'])
+-            close = [m for m in ok if fits[m]['bic'] - bic_w < 6]
+-            # 简约优先：难以区分的候选里取 K 最小；同 K 取无扩散、无 L
+-            def _simp(m):
+-                md = MODELS.get(m, {})
+-                k = _k_of(m)
+-                return (k if k is not None else 99,
+-                        0 if not md.get('diffusion') else 1,
+-                        1 if md.get('with_L') else 0,
+-                        fits[m]['bic'])
+-            chosen = min(close, key=_simp)
+-            w = diag[chosen]['warn']
+-            reason = ('BIC 近优集合内简约优先'
+-                      if chosen != best_ok else 'BIC 最优且通过可用门')
+-            if chosen != best_ok:
+-                reason += (f'（{chosen} 与可用最优 {best_ok} ΔBIC='
+-                           f'{fits[chosen]["bic"]-bic_w:.1f}<6）')
+-            if w:
+-                reason += '；告警：' + '；'.join(w)
+-            # BIC 最优者若被硬门剔除，必须说明——否则用户看到「我的电路 BIC
+-            # 明显更好却没被采纳」无从判断（例如 9 参数电路里有 3 个参数贴界，
+-            # 残差是靠退化成更简电路挣来的）。
+-            if winner != chosen and diag.get(winner, {}).get('hard'):
+-                reason += (f'；BIC 最优的 {winner} 被剔除：'
+-                           + '/'.join(diag[winner]['hard']))
+-            if diag[chosen]['peak_out']:
+-                reason += '；' + '；'.join(diag[chosen]['peak_out'])
+-            if not arc_closed:
+-                reason = '弧尾超窗，' + reason + '（τ/Rct 为外推，谨慎引用）'
++            chosen = None
++            reason = ('弧尾超窗，τ/Rct 不可辨（最慢过程峰位 '
++                      + (f'{_fa:.3g} Hz' if _fa else '未知')
++                      + f'，f_min={f_lo:.3g} Hz）')
++
++    # ---- 采纳门槛：唯一幸存者 ≠ 能描述这条谱 ----
++    # chosen 是「过了数值门里最好的」，但若它比全池最优（含被剔除的）差一大截，
++    # 说明真正贴合这条谱的结构在数值上不可辨识（n 贴界 / max_corr≈1 / 多起点
++    # 只 25% 收敛）。这时不能把 K1 的 Rct、τ 当结论引用，必须显式标出来。
++    adopt = adopt_gate(chosen, {m: fits[m].get('rwp_w') for m in order})
++    if adopt is not None:
++        reason = adopt_note(adopt) + reason
+ 
+     # ---- 候选排序（多输出）----
+     def _verdict(m):
+         if m == chosen:
+-            return '采纳'
++            return '采纳（残差超门槛）' if adopt else '采纳'
+         if m == fallback:
+             return '回退'
+         if diag[m]['hard']:
+@@ -597,30 +909,15 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
+     # 门槛与拟合目标同源：一律用加权 Rwp（见 _resid_quality 的说明）。
+     # 不加权 Rwp 只作展示——用它当门槛会与 BIC 打架（加权更优、不加权更差
+     # 的模型会被误剔除）。
+-    rwps = [fits[m].get('rwp_w', np.inf) for m in order]
+-    min_rwp = min([v for v in rwps if np.isfinite(v)], default=np.inf)
+-    keep = []
+-    for m in order:
+-        d = fits[m]
+-        rwp = d.get('rwp_w', np.inf)
+-        acf = d.get('acf', np.nan)
+-        if m in (chosen, fallback):
+-            keep.append(m)
+-        elif (not diag[m]['hard'] and np.isfinite(rwp)
+-              and rwp <= max(min_rwp*1.5, min_rwp+0.3)):
+-            # acf 不参与剔除：它高恰恰说明"Rwp 小但形状差"，这是要看的信息，
+-            # 不是淘汰理由。只在 verdict/alarm 里标注（见 _acf_note）。
+-            keep.append(m)
+-        if len(keep) >= 4:
+-            break
+-    for m in (chosen, fallback):
+-        if m and m not in keep:
+-            keep.append(m)
+-    # BIC 最优但被硬门剔除的候选也留在列表里（标 verdict=剔除）：用户填了
+-    # 自定义电路，总要能看到它的 BIC/Rwp 是多少、为什么没被采纳。
+-    if winner not in keep:
+-        keep.insert(min(1, len(keep)), winner)
+-    keep = list(dict.fromkeys(keep))[:5]
++    # 候选排序：把**所有真跑过的**候选都列出来（含被硬门剔除的），采纳者置顶。
++    # 以前只留 chosen/回退/winner 加上「rwp 在最优 1.5 倍内」的少数几个，结果
++    # 中段被剔除的候选（K2-W、K2-Wo…）连行都没有：用户既看不到它的 Rwp/± 值，
++    # 也没法在「逐条样式 → 模型」里选它出图，只能反复问「为什么它不能输出」。
++    # 现在整池都在，verdict 里写明每一条为什么被剔。
++    keep = ([chosen] if chosen else []) + [m for m in order
++                                          if m != chosen
++                                          and not fits[m].get('skipped', False)]
++    keep = list(dict.fromkeys(keep))
+     ranking = [dict(model=m, metric='BIC',
+                     value=(round(float(fits[m]['bic']), 2)
+                            if np.isfinite(fits[m]['bic']) else None),
+@@ -638,11 +935,14 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
+                     verdict=_verdict(m)) for m in keep]
+     cd = diag.get(chosen) or diag.get(fallback) or dict(tau_sep=np.nan, rs_dev=np.nan)
+     pruned = [m for m in order if fits[m].get('skipped', False)]
++    # 返回里带 gates=diag（逐候选的 hard/warn/peak_out/tau_sep）：决策过程是
++    # 「哪道门拦了谁」，只给一句 reason 说不清 16 个候选的全貌；诊断脚本和以后
++    # 的候选明细面板都从这里取，不进 state（server 只挑固定字段落盘）。
+     return dict(chosen=chosen, reason=reason, winner=winner, dbic=dbic,
+                 tau_sep=cd['tau_sep'], tau_ok=True,
+                 stab_ok=not diag[winner]['hard'], arc_closed=arc_closed,
+                 rs_dev_pct=cd['rs_dev'], ranking=ranking, keep=keep,
+-                pruned=pruned, style='bmdrt')
++                pruned=pruned, adopt=adopt, gates=diag, style='bmdrt')
+ 
+ 
+ def _decide_classic(fits, z, rs_hf, f_peak, fallback, allow_extrapolate):
+@@ -932,8 +1232,10 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
+     # C4 剪枝：同一扩散档内 K 递增，参数的相关系数只会更高。某个 K 的
+     # max_corr 已达「完全共线」阈值时，更大的 K 不可能回到可辨识区，
+     # 直接跳过——省掉最贵的那几个 K4（14 参数）。
+-    # 阈值取 0.998：实测各电位 K=3 的 max_corr 一旦破 0.998，K4 必然
+-    # ≥0.999（1.0V 0.9975→0.99995、1.1V 0.99996→0.99995、1.2V 0.99991→0.99991）。
++    # 阈值取 PRUNE_CORR=0.995：实测各电位 K=2/3 的 max_corr 一旦破 0.995，
++    # 同档更大的 K 必然 ≥0.999（1.0V 0.9959→0.99995、1.1V 0.99996→0.99995、
++    # 1.2V 0.99991→0.99991）。注意这里和硬门的 0.99 不是同一个数：剪枝是
++    # 「连跑都不必跑」，硬门是「跑了也不采纳」，前者更保守。
+     skip_after = {}                # diff 档 → (触发 K, max_corr, 触发模型名)
+     prune_notes = []
+     # DRT 引导：峰表算一次，所有 V-K* 模型共用（面板同款 Gaussian-RBF DRT）
+@@ -1135,10 +1437,64 @@ def _bayes_sample_keys(s, keys):
+     return params
+ 
+ 
++_DIFF_LABEL = {None: '无', 'W': 'W 半无限', 'Ws': 'Ws 透射', 'Wo': 'Wo 阻挡'}
++
++
++def _diff_label(d):
++    return _DIFF_LABEL.get(d or None, str(d))
++
++
++def _diff_candidates(raw):
++    """面板扩散下拉值 → (要逐档跑的扩散列表, 档位模式)。
++
++    面板默认值就是 'auto'，而 bmdrt 内核只认 ['Wo','Ws','Wshort'] 或 None：
++    'auto' 若原样透传，内核直接 ValueError，三个 n/a 模型会一起失败。
++    自动档口径与 V 族一致——只比 无 vs W(半无限)，Ws(透射) 必须显式选；
++    'auto_wo' 额外把 Wo 拉进来一起按 RMSE 比。
++    """
++    txt = str(raw if raw is not None else '').strip().lower()
++    if txt in ('auto', 'auto_ws', 'none/ws'):
++        return [None, 'W'], 'auto'
++    if txt in ('auto_wo', 'auto-all', 'autoall', 'auto_all'):
++        return [None, 'W', 'Wo'], 'auto_wo'
++    return [raw or None], 'fixed'
++
++
+ def _bayes_na(f, z, model, cfg, f_plot=None):
++    """n/a 族（T15/T16/T17）NUTS 后验；扩散为自动档时逐档跑、按 RMSE 取本模型最优。
++
++    逐档取优而不是把每个扩散档都摆成独立候选行：n/a 族的模型名是固定拓扑名
++    （T15/T16/T17），挂 _W/_Wo 后缀会和结果表的模型识别、以及 T18 的提示文案
++    打架；候选行的做法留给 V 族（名字本来就是 BAYES_V_K1_W 这种拼出来的）。
++    代价是被淘汰档的 RMSE 只能写进 params.diffusion_scan 备查。
++    """
++    diffs, dmode = _diff_candidates(cfg.get('diffusion'))
++    if len(diffs) == 1:
++        return _bayes_na_one(f, z, model, cfg, f_plot=f_plot,
++                             diff_panel=diffs[0], diff_mode=dmode)
++    cands, errs = [], []
++    for d in diffs:
++        try:
++            cands.append(_bayes_na_one(f, z, model, cfg, f_plot=f_plot,
++                                       diff_panel=d, diff_mode=dmode))
++        except Exception as e:
++            errs.append(f'{_diff_label(d)}: {type(e).__name__}: {str(e)[:60]}')
++    if not cands:
++        raise RuntimeError('扩散各档全部失败：' + ' | '.join(errs))
++    best = min(cands, key=lambda r: r['rmse'])
++    best['params']['diffusion_scan'] = '; '.join(
++        f"{_diff_label(c['params'].get('diffusion'))} RMSE={c['rmse']:.4f}"
++        for c in cands)
++    if errs:
++        best['params']['diffusion_scan'] += '；失败：' + ' | '.join(errs)
++    return best
++
++
++def _bayes_na_one(f, z, model, cfg, f_plot=None, diff_panel=None,
++                  diff_mode='fixed'):
+     _ensure_bmd_root()
+     import bm_top
+-    diffusion = _to_bmd_diff(cfg.get('diffusion'))     # 面板名 → 内核名
++    diffusion = _to_bmd_diff(diff_panel)               # 面板名 → 内核名
+     include_L, l_source = _resolve_include_L(f, z, cfg)
+     kw = dict(n_warmup=int(cfg.get('n_warmup', 100)),
+               n_samples=int(cfg.get('n_samples', 160)),
+@@ -1182,6 +1538,11 @@ def _bayes_na(f, z, model, cfg, f_plot=None):
+     params = _bayes_sample_keys(s, keys)
+     params['include_L'] = include_L
+     params['include_L_source'] = l_source
++    params['diffusion'] = diff_panel
++    params['diffusion_bmd'] = diffusion
++    params['diffusion_mode'] = diff_mode
++    params['sigma_mode'] = ('modulus' if str(cfg.get('sigma', 'free')).lower()
++                            == 'modulus' else 'free')
+     if kind == 'adr':
+         params['G'] = 1.0/params['Rct'] + 1.0/params['R_ad']
+         params['L_ad'] = params['R_ad']*params['tau_ad']
+@@ -1195,9 +1556,18 @@ def _bayes_voigt(f, z, cfg, f_plot=None):
+     import bm_core
+     K = _parse_ks(cfg.get('K', 1))[0]
+     diff_panel = cfg.get('diffusion') or None
++    # 自动档由 _bayes_fit 展开成 [None, 'W', ('Wo')] 后逐个调用本函数；万一别处
++    # 直接把 'auto' 塞进来，退到「无」而不是让内核抛 ValueError。
++    if str(diff_panel).strip().lower().startswith('auto'):
++        diff_panel = None
+     diffusion = _to_bmd_diff(diff_panel)               # 面板名 → 内核名
+     include_L, l_source = _resolve_include_L(f, z, cfg)
++    # 噪声口径：'modulus' = 采相对噪声 k、σ_i=k·|Z_i|（与 LS 目标同构）；
++    # 其它值沿用 bm_core 默认的自由 s_re/s_im。口径必须随结果落盘。
++    sig_mode = ('modulus' if str(cfg.get('sigma', 'free')).lower() == 'modulus'
++                else 'free')
+     s, _ = bm_core.fit(f, z, K=K, include_L=include_L, diffusion=diffusion,
++                       sigma=('modulus' if sig_mode == 'modulus' else None),
+                        n_warmup=int(cfg.get('n_warmup', 100)),
+                        n_samples=int(cfg.get('n_samples', 160)),
+                        num_chains=max(1, int(cfg.get('num_chains', 2))),
+@@ -1215,11 +1585,35 @@ def _bayes_voigt(f, z, cfg, f_plot=None):
+     zpost_plot = _curves(f_plot)
+     params = {'K': K, 'diffusion': str(diff_panel),
+               'diffusion_bmd': str(diffusion),
+-              'include_L': include_L, 'include_L_source': l_source}
++              'include_L': include_L, 'include_L_source': l_source,
++              'sigma_mode': sig_mode}
+     for k, v in s.items():
+         arr = np.asarray(v)
+         if arr.ndim == 1 and len(arr) == n and arr.dtype.kind in 'fiu':
+             params[k] = float(np.median(arr))
++    # ---- 面板口径的逐弧参数（R_i‖CPE_i）----
++    # bm_core 的 V 族参数化是 (R_inf, W, π_i, τ_i, φ_i, ζ_i)：单个 W 乘权重
++    # π_i 才是第 i 个弧的电阻，CPE 指数是 φ_i·ζ_i、幅值 Q_i=τ_i^n/R_i。
++    # 图上的电路数值行、CSV 参数表都按 Rs/R1/Q1/n1 这套名字取值，不换算
++    # 就只有 R_inf/W 这类名字，元件数值整行为空（实测过的现象）。
++    # 逐样本换算再取中位，别把「中位数的乘积」当「乘积的中位数」。
++    try:
++        _pi = np.asarray(s['pi'], float)
++        _tau = np.asarray(s['tau'], float)
++        _phi = np.asarray(s['phi'], float)
++        _zeta = np.asarray(s['zeta'], float)
++        _w = np.asarray(s['W'], float).reshape(-1, 1) * _pi     # (n, K) 弧电阻
++        _nn = _phi * _zeta                                     # (n, K) 等效 n
++        _qq = (np.clip(_tau, 1e-300, None) ** _nn
++               / np.clip(_w, 1e-300, None))                     # (n, K) 等效 Q
++        for i in range(_w.shape[1]):
++            params[f'R{i+1}'] = float(np.median(_w[:, i]))
++            params[f'n{i+1}'] = float(np.median(_nn[:, i]))
++            params[f'Q{i+1}'] = float(np.median(_qq[:, i]))
++        if 'R_inf' in s:
++            params['Rs'] = float(np.median(np.asarray(s['R_inf'], float)))
++    except Exception:
++        pass
+     return dict(model=f'BAYES_V_K{K}', params=params, p=None,
+                 rmse=_rmse(zpost, z), bic=None, zmodel=zpost,
+                 zmodel_plot=zpost_plot)
+@@ -1258,6 +1652,7 @@ def _bayes_topo(f, z, spec, cfg, f_plot=None):
+     zpost, zpost_plot = _curves(f), _curves(f_plot)
+     params = {k: float(np.median(np.asarray(s[k]))) for k in keys}
+     params['spec'] = spec
++    params['sigma_mode'] = sig or 'free'
+     return dict(model='CUSTOM', params=params, p=None, rmse=_rmse(zpost, z),
+                 bic=None, zmodel=zpost, zmodel_plot=zpost_plot,
+                 elpd=float(res.get('elpd', np.nan)),
+@@ -1278,52 +1673,49 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
+     # 自定义电路只跑它自己：它的参数名/先验与 V 族、n/a 族都不是一套口径，
+     # 混在一张表里按 RMSE 排序没有意义。
+     base = [] if spec else expand_models(models or ['V'])
+-    is_na = bool(base) and all(m in NA_ALL for m in base)
++    # 'V' 经 expand_models 展开成 V-K* 模型名；n/a 族按名字识别。两族可混选：
++    # 各自跑完按后验中位曲线 RMSE 同池排序。注意 V 族用 bm_core voigt 分量、
++    # n/a 族用 bm_top adr/nested，参数口径不同，RMSE 可比但机制解释需外部证据。
++    na_models = [m for m in base if m in NA_ALL]
++    v_has = any(m not in NA_ALL for m in base)
+     fplot = _dense_freq(f)
+     fits, errors, ks = {}, [], []
+-    auto_diff, auto_wo = False, False
++    # 扩散自动档判定放在两族之前：n/a 族也要按同一口径展开（原来只在 V 族
++    # 分支里算，n/a 单跑时 'auto' 会原样漏进 bm_top 直接报错）。
++    raw_diff = cfg.get('diffusion')
++    diffs, dmode = _diff_candidates(raw_diff)      # 面板口径，进内核前才翻译
++    auto_diff, auto_wo = dmode == 'auto', dmode == 'auto_wo'
+     if spec:
+         try:
+             fits['CUSTOM'] = _bayes_topo(f, z, spec, cfg, f_plot=fplot)
+         except Exception as e:
+             raise RuntimeError(f'自定义电路贝叶斯失败：{type(e).__name__}: {e}')
+-    elif is_na:
+-        for m in base:
+-            try:
+-                fits[m] = _bayes_na(f, z, m, cfg, f_plot=fplot)
+-            except Exception as e:
+-                errors.append(f'{m}: {type(e).__name__}: {str(e)[:80]}')
+-        if not fits:
+-            raise RuntimeError('n/a 族贝叶斯全部失败：'+' | '.join(errors))
+     else:
+-        ks = _parse_ks(cfg.get('K', 1))
+-        raw_diff = cfg.get('diffusion')
+-        dtxt = str(raw_diff).strip().lower()
+-        auto_diff = dtxt in ('auto', 'auto_ws', 'none/ws')
+-        auto_wo = dtxt in ('auto_wo', 'auto-all', 'autoall', 'auto_all')
+-        # 这里的扩散名一律用**面板口径**（W 半无限 / Ws tanh 透射 / Wo coth），
+-        # 进内核前由 _to_bmd_diff 翻译。自动档只比 none 与 W（半无限）——
+-        # bmdrt 的 diffusion_gate 也是这个口径；Ws(透射) 需要显式选。
+-        if auto_wo:
+-            diffs = [None, 'W', 'Wo']
+-        elif auto_diff:
+-            diffs = [None, 'W']
+-        else:
+-            diffs = [raw_diff or None]
+-        for k in ks:
+-            for diff in diffs:
+-                kcfg = dict(cfg); kcfg['K'] = k; kcfg['diffusion'] = diff
++        if na_models:
++            for m in na_models:
+                 try:
+-                    r = _bayes_voigt(f, z, kcfg, f_plot=fplot)
+-                    suffix = {'W': '_W', 'Ws': '_Ws', 'Wo': '_Wo'}.get(diff, '')
+-                    nm = f'BAYES_V_K{k}{suffix}'
+-                    r['model'] = nm
+-                    fits[nm] = r
++                    fits[m] = _bayes_na(f, z, m, cfg, f_plot=fplot)
+                 except Exception as e:
+-                    tag = f'K{k}' + (f'+{diff}' if diff else '')
+-                    errors.append(f'{tag}: {type(e).__name__}: {str(e)[:80]}')
++                    errors.append(f'{m}: {type(e).__name__}: {str(e)[:80]}')
++        if v_has:
++            ks = _parse_ks(cfg.get('K', 1))
++            # 扩散名一律用**面板口径**（W 半无限 / Ws tanh 透射 / Wo coth），
++            # 进内核前由 _to_bmd_diff 翻译。自动档只比 无 与 W（半无限）——
++            # bmdrt 的 diffusion_gate 也是这个口径；Ws(透射) 需要显式选。
++            for k in ks:
++                for diff in diffs:
++                    kcfg = dict(cfg); kcfg['K'] = k; kcfg['diffusion'] = diff
++                    try:
++                        r = _bayes_voigt(f, z, kcfg, f_plot=fplot)
++                        suffix = {'W': '_W', 'Ws': '_Ws', 'Wo': '_Wo'}.get(diff, '')
++                        nm = f'BAYES_V_K{k}{suffix}'
++                        r['model'] = nm
++                        fits[nm] = r
++                    except Exception as e:
++                        tag = f'K{k}' + (f'+{diff}' if diff else '')
++                        errors.append(f'{tag}: {type(e).__name__}: {str(e)[:80]}')
+         if not fits:
+-            raise RuntimeError('V 族贝叶斯全部失败：'+' | '.join(errors))
++            raise RuntimeError('贝叶斯全部失败：'+' | '.join(errors))
+ 
+     # 自动含 Wo 时先做可分辨性前提检验：Ws/Wo 在 ωτ_D≫1 时同形，
+     # 不可分就不能因为 RMSE 略小而宣称有限长扩散（沿用 bmdrt 口径）。
+@@ -1332,6 +1724,10 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
+         _ensure_bmd_root()
+         import bm_diff
+         wofit = next((r for nm, r in fits.items() if nm.endswith('_Wo')), None)
++        if wofit is None:   # n/a 族不做候选行，Wo 档只可能藏在 params.diffusion
++            wofit = next((r for r in fits.values()
++                          if (r.get('params') or {}).get('diffusion') == 'Wo'),
++                         None)
+         tau = (wofit or {}).get('params', {}).get('tauD')
+         try:
+             s_wo = {'tauD': np.asarray([float(tau)])} if tau is not None else None
+@@ -1364,22 +1760,34 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
+                     alarm=_acf_note(fits[m].get('acf')),
+                     verdict=('采纳' if m == chosen else '候选')) for m in keep]
+     note = '贝叶斯后验中位数（NUTS）；按后验中位曲线 RMSE 取优，无 BIC 门'
++    if na_models and v_has:
++        note += ('；跨族混池：V 族（voigt K 分量）与 n/a 族（adr/nested）同池比'
++                 ' RMSE，两族参数口径不同，胜出不等于机制证据')
+     if spec:
+         note = f'自定义电路「{spec}」的 NUTS 后验（后验中位曲线）'
+         bn = fits['CUSTOM'].get('bayes_notes') or []
+         if bn:
+             note += '；收敛诊断：' + '；'.join(bn)
++    if str(cfg.get('sigma', 'free')).lower() == 'modulus':
++        note += '；噪声口径=逐点 σ=k·|Z|（采相对噪声 k，与 LS 同构）'
++    else:
++        note += '；噪声口径=自由 σ（采 s_re/s_im，bmdrt 原版）'
+     if ks:
+         note += f'；扫描 K={",".join(str(x) for x in ks)}'
+     if auto_diff:
+-        note += '；扩散自动：none vs Ws 按 RMSE 取优（Wo 需手动选）'
++        note += ('；扩散自动：无 vs W(半无限) 按 RMSE 取优（Ws 透射需手动选）'
++                 + ('；n/a 族按模型各自取优，各档 RMSE 见参数 diffusion_scan'
++                    if na_models else ''))
+     if auto_wo:
++        tag = '；n/a 族同样逐档取优' if na_models else ''
+         if wo_ok:
+-            note += '；扩散自动含 Wo：判据判为可分辨，none/Ws/Wo 一起按 RMSE 取优'
++            note += ('；扩散自动含 Wo：判据判为可分辨，无/W/Wo 一起按 RMSE 取优'
++                     + tag)
+         else:
+             dmsg = (wo_dres or {}).get('note', '')
+-            note += ('；扩散自动含 Wo：Ws/Wo 在本频段不可分，Wo 仍参与 RMSE 统计取优'
++            note += ('；扩散自动含 Wo：W/Wo 在本频段不可分，Wo 仍参与 RMSE 统计取优'
+                      '（不能作为有限长扩散的物理证据）'
++                     + tag
+                      + (f'（{dmsg[:60]}）' if dmsg else ''))
+     if len(order) > 1:
+         note += f'；保留 {len(keep)} 个候选（按 RMSE 排序）'
+@@ -1401,6 +1809,70 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
+ #               n/a 族自动跑 T15/T16/T17 并取后验 RMSE 最优。
+ # 只读调用 bmdrt，输出改写到面板 workspace，不改 bmdrt 的 figures/results。
+ # ---------------------------------------------------------------------------
++def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
++    """跨族：V 支（bm_real 全自动）+ n/a 支（T15–T17 后验）按 RMSE 同池比较。
++
++    两支的原生判据不同（V 用 ELPD+门禁，n/a 用后验 RMSE），不能直接比 ELPD；
++    但两支都给出后验中位曲线，RMSE 是共同口径。胜出只说明曲线贴数据，
++    不等于机制证据——note 里写明，别让排序看起来像物理判定。
++    """
++    auto_cfg = dict(cfg)
++    auto_cfg['include_L'] = 'auto'
++    na_error = ''
++    try:
++        out_na = fit_spectrum_bayes(f, z.real, z.imag, models=na_models,
++                                    zim_sign=1, cfg=auto_cfg)
++    except Exception as e:      # n/a 支整体失败不能把整条谱判死：V 支结果仍可用
++        na_error = f'{type(e).__name__}: {str(e)[:100]}'
++        out_na = dict(fits={}, dec={})
++    fits = dict(out_v['fits'])
++    fits.update(out_na['fits'])
++    for r in fits.values():
++        zm = r.get('zmodel')
++        if zm is not None and not np.isfinite(r.get('rmse', np.nan)):
++            r['rmse'] = _rmse(zm, z)
++            r['rwp'], r['rwp_w'], r['acf'] = _resid_quality(zm, z)
++    if not fits:
++        raise RuntimeError(f'n/a 支全部失败且 V 支无结果：{na_error or "空候选池"}')
++    order = sorted(fits, key=lambda m: fits[m]['rmse'])[:3]
++    chosen = order[0]
++    keep = list(dict.fromkeys([chosen] + order))[:4]
++    best = float(fits[chosen]['rmse'])
++    ranking = []
++    for m in keep:
++        fd = fits[m]
++        ranking.append(dict(model=m, metric='RMSE',
++                            value=round(float(fd['rmse']), 5),
++                            delta=round(float(fd['rmse'])-best, 5),
++                            rmse=round(float(fd['rmse']), 5),
++                            rwp=(round(float(fd['rwp']), 3)
++                                 if np.isfinite(fd.get('rwp', np.nan)) else None),
++                            rwp_w=(round(float(fd['rwp_w']), 3)
++                                   if np.isfinite(fd.get('rwp_w', np.nan)) else None),
++                            acf=(round(float(fd['acf']), 3)
++                                 if np.isfinite(fd.get('acf', np.nan)) else None),
++                            alarm=_acf_note(fd.get('acf')),
++                            verdict=('采纳' if m == chosen else '候选')))
++    na_note = _na_failure_note(na_models, na_error)
++    fam = detect_spectrum_family(f, z)
++    ranking = gate_candidate_rows(fits, ranking, chosen, na_error, fam)
++    # reason 里只追加「数据侧 V 族不适用」——与 chosen 是谁无关，V 行确实
++    # 在表里（要么是 chosen，要么是候选），读者需要知道这条 V 曲线怎么来的。
++    if fam['notes']:
++        na_note = (na_note + '；' if na_note else '') + '；'.join(fam['notes'])
++    if na_note:
++        note = out_v['dec']['reason'] + '；' + na_note
++    else:
++        note = (out_v['dec']['reason']
++                + '；跨族自动判族：V 支（bm_real 全自动，选 K/门禁按 ELPD）与'
++                  ' n/a 支（T15–T17 后验 RMSE）已同时跑，上表按后验中位曲线 RMSE'
++                  ' 同池排序；两族判据与参数口径不同，胜出只说明曲线贴数据，'
++                  '不等于机制证据')
++    dec = dict(chosen=chosen, reason=note, winner=chosen, dbic=None,
++               ranking=ranking, keep=keep)
++    return dict(out_v, fits=fits, dec=dec, chosen=chosen)
++
++
+ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
+                             mask=None):
+     import io
+@@ -1417,12 +1889,17 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
+     f, z = _apply_mask(f, z, mask)
+     o = np.argsort(f); f, z = f[o], z[o]
+     cfg = cfg or {}
++    # 逐点口径在 bmdrt 原版链路里叫 'perpoint'（固定 2%·|Z|，σ 不进采样）；
++    # 面板/NUTS 档的 'modulus' 在这里映射过去。口径随结果落盘。
++    sig_mode = ('modulus' if str(cfg.get('sigma', 'free')).lower() == 'modulus'
++                else 'free')
+     base = expand_models(models or ['V'])
+-    is_na = bool(base) and all(m in NA_ALL for m in base)
+-    if is_na:
++    na_models = [m for m in base if m in NA_ALL]
++    v_has = any(m not in NA_ALL for m in base)
++    if na_models and not v_has:
+         auto_cfg = dict(cfg)
+         auto_cfg['include_L'] = 'auto'
+-        out = fit_spectrum_bayes(f, z.real, z.imag, models=base,
++        out = fit_spectrum_bayes(f, z.real, z.imag, models=na_models,
+                                  zim_sign=1, cfg=auto_cfg)
+         out['dec']['reason'] = ('bmdrt 全自动（n/a）：T15/T16/T17 全部采样，'
+                                 + out['dec']['reason'])
+@@ -1477,6 +1954,8 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
+                                auto_mechanism=True, include_L=None,
+                                kk_mode='warn', flip_im=False, quick=False,
+                                seed=int(cfg.get('seed', bm_real.KW.get('seed', 0))),
++                               likelihood=('perpoint' if sig_mode == 'modulus'
++                                           else 'free'),
+                                ref_rwp=False)
+     finally:
+         bm_real.KW.clear(); bm_real.KW.update(old_kw)
+@@ -1544,6 +2023,7 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
+               'selection_status': st_use,
+               'grade': str(gr_use if gr_use is not None else ''),
+               'elpd': elpd_use,
++              'sigma_mode': str(best.get('likelihood') or sig_mode),
+               'ls_k_hint': k_hint,
+               'k_forced': bool(k_force is not None),
+               'auto_mechanism': str(mech)[:300]}
+@@ -1620,6 +2100,11 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
+                             alarm=_acf_note(fd.get('acf')),
+                             verdict=('采纳' if nm == name else '候选')))
+     note = 'bmdrt 全自动（K 扫描 + W/扩散门 + detect_L，选 K/门禁与 bmdrt 原版一致）'
++    if sig_mode == 'modulus':
++        note += ('；噪声口径=逐点固定 2%·|Z|（bm_real perpoint，σ 不采样；'
++                 '与自由 σ 的 ELPD/rms/acf 不可直接比）')
++    else:
++        note += '；噪声口径=自由 σ（bmdrt 原版）'
+     if len(ranking) > 1:
+         note += f'；保留 {len(ranking)} 个 K 候选（按 ELPD 排序）'
+     if dropped:
+@@ -1627,7 +2112,10 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
+     note += note_extra
+     dec = dict(chosen=name, reason=note, winner=name, dbic=None,
+                ranking=ranking, keep=keep)
+-    return dict(f=f, fplot=f_plot, z=z, fits=fits, dec=dec, chosen=name,
+-                Rs_hf=float(np.median(z.real[-3:])),
+-                Rpol=float(z.real[0]-np.median(z.real[-3:])),
+-                f_peak=float(f[np.argmax(-z.imag)]))
++    out = dict(f=f, fplot=f_plot, z=z, fits=fits, dec=dec, chosen=name,
++               Rs_hf=float(np.median(z.real[-3:])),
++               Rpol=float(z.real[0]-np.median(z.real[-3:])),
++               f_peak=float(f[np.argmax(-z.imag)]))
++    if na_models:
++        out = _merge_bmdrt_families(out, f, z, na_models, cfg)
++    return out
+diff --git a/panel/panel.html b/panel/panel.html
+index 6edb8a6..1b4b19e 100644
+--- a/panel/panel.html
++++ b/panel/panel.html
+@@ -72,12 +72,15 @@
+ .refitbox button{width:100%;white-space:nowrap}
+ /* 03 出图工作区：预览固定，右侧参数独立滚动 */
+ .plot-workspace{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:14px;align-items:stretch}
+-.plot-stage{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;min-width:0;min-height:520px}
++.plot-stage{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;min-width:0;min-height:420px}
+ .plot-stage .toolbar{position:static;margin:0 0 10px;padding:0 0 8px}
+ .stage-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+ .stage-body .imgbox{width:100%;height:100%;margin:0;display:flex;flex-direction:column;align-items:stretch}
+ .stage-body .imgbox img{flex:1;min-height:0;width:100%;max-height:none;object-fit:contain}
+-.stage-empty{display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--mut);font-size:12px;text-align:center;padding:20px}
++.stage-empty{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mut);font-size:12px;text-align:center;padding:12px}
++/* 未出图时不要把预览区撑满整屏，样式栏下面就不留一大片空白 */
++.plot-stage.empty-plot{align-self:start;min-height:0}
++.plot-stage.empty-plot .stage-body{flex:0 0 auto;min-height:170px;align-items:flex-start;padding-top:14px}
+ .stage-empty .ico{font-size:38px;line-height:1;color:var(--icon-empty)}
+ .stage-empty b{font-size:14px;color:var(--ink)}
+ .stage-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--mut);padding-top:8px;border-top:1px solid var(--bd);margin-top:10px}
+@@ -143,18 +146,22 @@ label{flex:none;white-space:nowrap}
+ .sect-h small{font-weight:400;color:var(--mut);letter-spacing:0}
+ /* 图形按钮条滚动时吸附在卡片顶部，随时可切换图形 */
+ .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;position:sticky;top:var(--appbar);z-index:10;background:var(--card);padding:6px 0;border-bottom:1px solid var(--bd)}
+-/* 第二行样式工具条：横向滚动保持单行高度，不吸顶、不挤压图区 */
+-.stylebar{flex-wrap:nowrap;overflow-x:auto;position:static;margin:0 0 8px;scrollbar-width:thin}
+-.stylebar .f-inline{flex:0 0 auto}
+-.stylebar .f-inline>select{width:auto;min-width:80px}
+-.stylebar input[type=number]{width:58px;flex:none}
+-.stylebar textarea{width:150px;flex:none}
+-.stylebar .msg{margin:0;flex:none}
++/* 第二行样式工具条：控件多时自动换行，不再横向滚动到页面外；
++   字体与前面工具条统一用 12px，标签不随控件被压缩 */
++.stylebar{flex-wrap:wrap;overflow:visible;position:static;margin:0 0 8px;padding:0 0 8px;gap:8px 12px;font-size:var(--fs-xs)}
++.stylebar .f-inline{flex:0 1 auto;min-width:0}
++.stylebar .f-inline>label{font-size:var(--fs-xs)}
++.stylebar .f-inline>select{width:auto;min-width:70px;max-width:180px}
++.stylebar input[type=number]{width:56px;flex:none}
++.stylebar textarea{width:120px;flex:none}
++.stylebar .msg{margin:0;flex:1 1 100%}
+ .tgroup{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+ .tdiv{width:1px;height:18px;flex:none;align-self:center;background:var(--bd);margin:0 2px}
+ /* 说明/公式/判据默认收起，页头「说明」可展开；状态与错误提示不受影响 */
+ html.nonotes .note,html.nonotes .sect-h small{display:none}
+ #notetoggle[aria-pressed="true"]{border-color:var(--pri);color:var(--pri);background:var(--pri-soft)}
++/* 浏览器全屏（Fullscreen API）：只高亮按钮，布局不动 */
++#fullmode[aria-pressed="true"]{border-color:var(--pri);color:var(--pri);background:var(--pri-soft)}
+ /* 逐条样式：紧凑工具条式排布，控件不再被拉满整格 */
+ .fwrap{display:flex;flex-wrap:wrap;align-items:center;gap:7px 18px}
+ .fwrap .f-inline{flex:0 0 auto}
+@@ -166,6 +173,13 @@ table{width:100%;border-collapse:collapse;font-size:12px}
+ .tablewrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+ table.tbl{table-layout:fixed;min-width:720px}
+ table.tbl th,table.tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
++/* 候选表整体收窄加密（对齐参考密度）：padding 5px 7px、数字 12px、诊断单行 */
++table.candtbl th,table.candtbl td{padding:5px 7px}
++table.candtbl td.num{font-size:12px}
++table.candtbl .cname{font-size:12.5px}
++table.candtbl .craw{margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:128px}
++table.candtbl .reason{-webkit-line-clamp:1}
++table.candtbl td:last-child{white-space:normal}
+ /* 理由列：原来 max-width 340 + 11.5px + opacity .9，字小又发灰，读起来费劲。
+    放宽到 380，字提到 12px，墨色加深；内容仍然全量显示（截断只发生在
+    极长的自动档 reason 上，悬停有完整 title）。 */
+@@ -213,8 +227,10 @@ table.candtbl td:nth-child(14).num{white-space:normal}
+ #sec-cand thead th:nth-child(n+4):nth-child(-n+14){text-align:center}
+ table.candtbl td:last-child{vertical-align:top}
+ table.candtbl tbody tr:not(.pick):not(:hover):nth-child(odd)>td{background:var(--surface-4)}
+-table.candtbl .reason{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;line-height:1.5;color:var(--ink-3);margin-top:4px}
+-table.candtbl .reason.expanded{display:block;overflow:visible}
++table.candtbl .reason{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;font-size:12px;line-height:1.5;color:var(--ink-3);margin-top:3px}
++table.candtbl td:last-child .tag{margin-right:4px}
++/* 展开：单行夹断 + white-space:nowrap 会把全文顶出列宽，两者都要解开 */
++table.candtbl .reason.expanded{display:block;overflow:visible;white-space:normal;-webkit-line-clamp:unset}
+ .reason-toggle{border:0;background:none;padding:0;margin-top:2px;font-size:11px;color:var(--pri);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+ .reason-toggle:hover{color:var(--pri-dark)}
+ table.candtbl .tag.g{background:var(--neutral-soft);color:var(--neutral-ink-2)}
+@@ -322,6 +338,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+     <span class="st" id="st" role="status" aria-live="polite">就绪</span>
+     <button id="notetoggle" data-notetoggle aria-pressed="false" title="显示/隐藏参数说明、公式与判据提示（默认隐藏）">说明</button>
+     <button id="manualrefresh">刷新</button>
++    <button id="fullmode" aria-pressed="false" title="浏览器全屏（F11 同效）：整个页面铺满屏幕，Esc 或再点一次退出">全屏</button>
+   </div>
+ </header>
+ <div class="shell">
+@@ -336,7 +353,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+   </aside>
+   <main class="content">
+     <section class="page on" id="sec-work">
+-      <div class="page-h"><div><h2>导入数据</h2><p>拖入谱文件即可：自动判号、从文件名取电位、按内容哈希去重。下方「已导入谱」可改组名、删单条；选模型、拟合与 KK 在 02。</p></div></div>
++      <div class="page-h"><div><h2>导入数据</h2></div></div>
+       <div class="quickstart" id="qs-work"><b>快速开始</b><span>1 拖入谱文件</span><span>→</span><span>2 去 02 选模型并拟合</span><button data-goto="sec-fit">去拟合</button><span>→</span><span>3 去 03 出图</span><button data-goto="sec-plot">去出图</button></div>
+       <div class="grid-main two">
+       <div class="card" id="card-import">
+@@ -363,7 +380,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+     </section>
+ 
+     <section class="page" id="sec-fit">
+-      <div class="page-h"><div><h2>模型与拟合 · KK</h2><p>选电路族与引擎 → 批量拟合；同一页可跑 Lin-KK 检验、处理坏点（坏点不进拟合，改完重新拟合才生效）。结果在 03。</p></div><div class="acts"><button class="mini notebtn" data-notetoggle aria-pressed="false">? 说明</button></div></div>
++      <div class="page-h"><div><h2>模型与拟合 · KK</h2></div><div class="acts"><button class="mini notebtn" data-notetoggle aria-pressed="false">? 说明</button></div></div>
+       <div class="fit-grid">
+         <div class="fit-left">
+           <div class="card" id="card-run">
+@@ -491,7 +508,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+ 
+     <section class="page" id="sec-plot">
+       <div class="page-h">
+-        <div><h2>结果与出图</h2><p>左侧预览固定，右侧勾谱与调样式；与 04 明细的勾选实时同步。</p></div>
++        <div><h2>结果与出图</h2></div>
+       </div>
+       <div class="plot-workspace">
+         <div class="plot-stage" id="card-results">
+@@ -503,19 +520,19 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+             <span class="msg" id="plotstate" role="status" aria-live="polite" style="margin:0 0 0 auto">选择图形类型开始预览</span>
+           </div>
+           <div class="toolbar stylebar" role="toolbar" aria-label="逐条样式与标题图例">
+-            <div class="f-inline"><label for="styleid">数据</label><select id="styleid" style="width:150px"><option value="">尚无结果</option></select></div>
++            <div class="f-inline"><label for="styleid">数据</label><select id="styleid" style="width:140px"><option value="">尚无结果</option></select></div>
+             <div class="f-inline"><label for="style_model">模型</label><select id="style_model" style="width:160px" title="自动：可采纳用采纳模型，不可采纳改用 winner"></select></div>
+             <div class="f-inline"><label><input type="checkbox" id="style_hide"> 隐藏</label></div>
+             <div class="f-inline"><label for="style_color">颜色</label><input type="color" id="style_color" value="#1f77b4" style="width:34px;height:26px;flex:none;padding:0;border:1px solid var(--bd);border-radius:4px"></div>
+-            <div class="f-inline"><label for="style_marker">点形</label><select id="style_marker" style="width:90px"></select></div>
++            <div class="f-inline"><label for="style_marker">点形</label><select id="style_marker" style="width:78px"></select></div>
+             <div class="f-inline"><label for="style_ms">点大小</label><input id="style_ms" type="number" min="1" max="16" step="0.5" placeholder="自动" title="留空 = 自动（Nyquist/对比图 3.5、Bode 4）"></div>
+             <div class="f-inline"><label for="style_lw">线宽</label><input id="style_lw" type="number" min="0.5" max="6" step="0.25" placeholder="自动" title="留空 = 自动（2.0）"></div>
+-            <div class="f-inline"><label for="style_ls_ny">Nyq/Bode 线型</label><select id="style_ls_ny" style="width:100px"></select></div>
+-            <div class="f-inline"><label for="style_ls_drt">DRT 线型</label><select id="style_ls_drt" style="width:100px"></select></div>
+-            <div class="f-inline"><label for="plottitle">标题</label><input id="plottitle" type="text" placeholder="留空=默认标题" style="width:130px"></div>
++            <div class="f-inline"><label for="style_ls_ny">Nyq/Bode 线型</label><select id="style_ls_ny" style="width:88px"></select></div>
++            <div class="f-inline"><label for="style_ls_drt">DRT 线型</label><select id="style_ls_drt" style="width:88px"></select></div>
++            <div class="f-inline"><label for="plottitle">标题</label><input id="plottitle" type="text" placeholder="留空=默认标题" style="width:110px"></div>
+             <div class="f-inline"><label for="legendx">图例 X</label><input id="legendx" type="number" value="1.0" step="0.05" min="0" max="1.3"></div>
+             <div class="f-inline"><label for="legendy">Y</label><input id="legendy" type="number" value="1.0" step="0.05" min="0" max="1.3"></div>
+-            <div class="f-inline"><label for="legendmap">图例改名</label><textarea id="legendmap" rows="1" placeholder="原名=新名" style="width:150px"></textarea></div>
++            <div class="f-inline"><label for="legendmap">图例改名</label><textarea id="legendmap" rows="1" placeholder="原名=新名" style="width:120px"></textarea></div>
+             <button id="style_apply_all">应用到全部</button>
+             <button id="style_reset">恢复自动</button>
+             <button id="style_reset_all" title="清空本机保存的所有逐条样式">全部恢复自动</button>
+@@ -626,7 +643,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+     </section>
+ 
+     <section class="page" id="sec-table">
+-      <div class="page-h"><div><h2>结果明细 <span class="n" id="nres">0</span></h2><p>勾选用于出图与重拟合；「理由」列默认两行，点「展开」看全文；最后一列可单独导出这一条谱。</p></div><div class="acts"><button class="mini notebtn" data-notetoggle aria-pressed="false">? 说明</button></div></div>
++      <div class="page-h"><div><h2>结果明细 <span class="n" id="nres">0</span></h2></div><div class="acts"><button class="mini notebtn" data-notetoggle aria-pressed="false">? 说明</button></div></div>
+       <div class="legend" role="note" aria-label="结果明细图例">
+         <span><span class="tag">模型名</span>采纳模型</span>
+         <span><span class="tag r">⚠ 模型名</span>加权 Rwp 差于全池最优，Rct / τ 不要引用</span>
+@@ -644,7 +661,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+       </div>
+     </section>
+     <section class="page" id="sec-cand">
+-      <div class="page-h"><div><h2>候选模型 <span class="n" id="ncand">0</span></h2><p>一条谱的全部候选，按加权 Rwp 排名。<b>判定</b>是结论（采纳 / 候选 / 不可用 / 不可引用），<b>诊断</b>是可核对的数字（哪个电阻贴界、最差 ±、|r1|、ρ）。诊断默认两行，点「展开」看全文；表格下方是曲线预览：点行只勾选，点「绘制所选」叠加多条。</p></div><div class="acts"><button class="mini notebtn" data-notetoggle aria-pressed="false">? 说明</button></div></div>
++      <div class="page-h"><div><h2>候选模型 <span class="n" id="ncand">0</span></h2></div><div class="acts"><button class="mini notebtn" data-notetoggle aria-pressed="false">? 说明</button></div></div>
+       <div class="legend" role="note" aria-label="候选模型颜色图例">
+         <span><b>判定</b></span>
+         <span><span class="tag">采纳</span>通过门判据</span>
+@@ -656,7 +673,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+       <div class="card">
+         <div class="toolbar" style="margin-bottom:10px">
+           <div class="tgroup">
+-            <select id="candsel" title="选一条结果" style="min-width:240px"></select>
++            <select id="candsel" title="选一条结果" style="min-width:210px"></select>
+             <button id="candselall" title="勾选当前谱的全部候选">全选候选</button>
+             <button id="candclear" title="清空勾选">清空</button>
+             <button id="canddraw" class="pri" title="把勾选的候选曲线叠在一张 Nyquist 图上">绘制所选</button>
+@@ -664,7 +681,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
+           <span class="msg" id="candmsg" role="status" aria-live="polite" style="margin:0 0 0 auto"></span>
+         </div>
+         <div class="tablewrap">
+-            <table class="tbl candtbl" style="min-width:1240px"><colgroup><col style="width:34px"><col style="width:30px"><col style="width:150px"><col style="width:34px"><col style="width:64px"><col style="width:62px"><col style="width:64px"><col style="width:74px"><col style="width:76px"><col style="width:68px"><col style="width:68px"><col style="width:66px"><col style="width:46px"><col style="width:84px"><col style="width:260px"></colgroup>
++            <table class="tbl candtbl" style="min-width:930px"><colgroup><col style="width:26px"><col style="width:26px"><col style="width:148px"><col style="width:28px"><col style="width:54px"><col style="width:52px"><col style="width:56px"><col style="width:58px"><col style="width:60px"><col style="width:56px"><col style="width:56px"><col style="width:56px"><col style="width:38px"><col style="width:68px"><col style="width:214px"></colgroup>
+               <thead><tr>
+                 <th>#</th><th title="勾选后点「绘制所选」叠加曲线">选</th><th>模型</th>
+                 <th title="参数个数 k">k</th>
+@@ -1153,7 +1170,7 @@ function jget(url){
+   }));
+ }
+ function refresh(){
+-  jget('/api/spectra').then(d=>{
++  const pSpec=jget('/api/spectra').then(d=>{
+     specs=d.spectra||[];
+     $('nimp').textContent=specs.length;
+     $('qs-work').classList.toggle('hide',specs.length>0);
+@@ -1171,7 +1188,7 @@ function refresh(){
+     }
+     fillRefitPick();updateNavProgress();
+   }).catch(e=>msg($('imsg'),'读谱失败：'+e.message,true));
+-  jget('/api/results').then(d=>{
++  const pRes=jget('/api/results').then(d=>{
+     const condRank=c=>String(c||'')==='OER'?0:(String(c||'')==='环氧化'?1:2);
+     const potOf=r=>Number.isFinite(Number(r.potential_V))?Number(r.potential_V):Infinity;
+     results=(d.results||[]).slice().sort((a,b)=>
+@@ -1206,6 +1223,7 @@ function refresh(){
+       if($('sec-cand').classList.contains('on')&&!candRows.length)loadCand();
+     }
+   }).catch(e=>msg($('fmsg'),'读结果失败：'+e.message,true));
++  return Promise.all([pSpec,pRes]);
+ }
+ $('drop').onclick=()=>$('file').click();
+ $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};
+@@ -1303,6 +1321,7 @@ $('pickall').onclick=()=>{
+ $('picknone').onclick=()=>{
+   checkedIds.clear();syncPickUI();setSelMsg();uniModelOptions();
+   $('plot').classList.add('hide');$('imgbox').classList.add('hide');$('stage-empty').classList.remove('hide');
++  setStageEmpty(true);
+   $('plotstate').textContent='未勾选任何谱';$('stageinfo').textContent='未选择图形';
+   updateBackToPlot();
+ };
+@@ -1320,7 +1339,13 @@ function poll(id){
+     $('prog').style.width=(100*(j.done||0)/Math.max(j.total||1,1))+'%';
+     if(j.state==='done'){
+       msg($('fmsg'),`完成 ${j.done} 条`+((j.errors||[]).length?'；错误：'+j.errors.join(' | '):''),(j.errors||[]).length>0);
+-      $('st').textContent='就绪'; refresh(); return;
++      $('st').textContent='就绪';
++      // 拟合完直接跳到结果与出图，把 Nyquist 预览画出来，不用再手动点
++      refresh().then(()=>{
++        goPage('sec-plot');
++        if(selectedIds().length)show('fit');
++      });
++      return;
+     }
+     if(j.state==='error'){msg($('fmsg'),'失败：'+(j.errors||[]).join(' | '),true);$('st').textContent='就绪';return;}
+     $('st').textContent='拟合中 '+j.done+'/'+j.total;
+@@ -1331,6 +1356,7 @@ $('clear').onclick=()=>fetch('/api/clear',{method:'POST'}).then(()=>{
+   checkedIds.clear();seenIds.clear();refresh();$('prog').style.width=0;
+   $('plot').classList.add('hide');$('imgbox').classList.add('hide');
+   $('stage-empty').classList.remove('hide');$('stageinfo').textContent='未选择图形';
++  setStageEmpty(true);
+ });
+ // ---- 导出：范围 / 内容 / 格式 / 表头 ----
+ // 设计口径：默认给「汇总+参数+实测点+拟合曲线」四张表——这是复核拟合最常用的一组；
+@@ -1539,7 +1565,17 @@ $('rlist').addEventListener('change',e=>{
+   uniModelOptions();
+   if(lastKind && !$('plot').classList.contains('hide'))show(lastKind);
+ });
+-$('styleid').onchange=loadStyleEditor;
++// 「数据」下拉不只是在改样式：切换它时把这条谱设为唯一出图对象，
++// 否则下面的预览还停在原来勾选的谱上，看着像没生效。
++$('styleid').onchange=()=>{
++  const id=$('styleid').value;
++  if(id){
++    checkedIds.clear();checkedIds.add(id);
++    syncPickUI();setSelMsg();uniModelOptions();
++  }
++  loadStyleEditor();
++  if(lastKind && !$('plot').classList.contains('hide'))show(lastKind);
++};
+ ['style_color','style_ms','style_lw','style_marker','style_model','style_ls_ny','style_ls_drt','style_hide']
+   .forEach(id=>$(id).onchange=()=>{
+     writeStyleEditor();
+@@ -1636,6 +1672,7 @@ function show(kind){
+   img.src='/api/plot?'+q.toString();
+   img.classList.remove('hide');$('imgbox').classList.remove('hide');
+   $('stage-empty').classList.add('hide');
++  setStageEmpty(false);
+   $('stageinfo').textContent=`${PLOT_LABEL[kind]||kind} · ${ids.length} 条谱`;
+   updateBackToPlot();
+   if(kind==='drt')loadPeaks(q);
+@@ -1790,11 +1827,12 @@ function candFmt(v,d){return (v===null||v===undefined||v==='')?'—':Number(v).t
+ function candFillSel(){
+   const sel=$('candsel');if(!sel)return;
+   const cur=candId||sel.value;
++  // 选项文案：样品名去 .csv、带电流/电位，不再重复拼规范名（太长，下拉被撑到 700px+）
+   sel.innerHTML=results.map(r=>{
++    const nm=String(r.name||'').replace(/\.csv$/i,'');
+     const pot=(r.potential_V===null||r.potential_V===undefined)?'':` · ${r.potential_V} V`;
+     const cur2=(r.current_mA===null||r.current_mA===undefined)?'':` · ${r.current_mA} mA`;
+-    const cond=r.condition?` · ${esc(r.condition)}`:'';
+-    return `<option value="${esc(r.id)}">${esc(r.name)}${pot}${cur2}${cond}</option>`;
++    return `<option value="${esc(r.id)}">${esc(nm)}${cur2}${pot}</option>`;
+   }).join('')||'<option value="">（还没有拟合结果）</option>';
+   if([...sel.options].some(o=>o.value===cur))sel.value=cur;else candId=sel.value;
+ }
+@@ -1826,7 +1864,7 @@ function candPaint(){
+     return `<tr data-model="${esc(r.model)}"${on?' class="pick"':''} tabindex="0" aria-selected="${on}" title="Enter / 空格：勾选或取消这一行；点「展开」看完整诊断">`
+       +`<td class="num">${r.rank}</td>`
+       +`<td style="text-align:center"><input type="checkbox" class="candpick" data-model="${esc(r.model)}" aria-label="勾选候选 ${esc(shortModel(r.model))}"${on?' checked':''}></td>`
+-      +`<td><span class="cname">${esc(shortModel(r.model))}</span><span class="craw">${esc(r.model)}</span></td>`
++      +`<td><span class="cname">${esc(shortModel(r.model))}</span><span class="craw">${esc(circuitOf(r.model)||r.model)}</span></td>`
+       +`<td class="num">${r.k}</td>`
+       +`<td class="num">${candFmt(r.rwp_w,3)}</td>`
+       +`<td class="num">${candFmt(r.rwp,3)}</td>`
+@@ -1973,6 +2011,43 @@ function toggleNotes(){
+ }
+ document.querySelectorAll('[data-notetoggle]').forEach(b=>b.onclick=toggleNotes);
+ syncNoteToggle();
++// 浏览器全屏（Fullscreen API，与 F11 同效）：Esc 或再点一次退出。
++// headless/iframe 里 requestFullscreen 可能被拒，失败就提示用 F11。
++function syncFullMode(){
++  const on=!!document.fullscreenElement;
++  const b=$('fullmode');
++  b.setAttribute('aria-pressed',on?'true':'false');
++  b.textContent=on?'退出全屏':'全屏';
++  b.title=on?'退出浏览器全屏（Esc 同效）':'浏览器全屏（F11 同效）';
++}
++function toggleFullMode(){
++  if(document.fullscreenElement){
++    document.exitFullscreen().catch(()=>{});
++  }else{
++    document.documentElement.requestFullscreen().catch(()=>{
++      msg($('st'),'此环境不支持页面全屏，请按 F11',true);
++    });
++  }
++}
++document.addEventListener('fullscreenchange',syncFullMode);
++$('fullmode').onclick=toggleFullMode;
++syncFullMode();
++// 样式工具条换行后高度会变，图区高度跟着它走，避免预览被挤扁
++function syncPlotTools(){
++  const sb=document.querySelector('.stylebar');
++  if(!sb)return;
++  // 44px 是原来单行工具条的高度：只补多出来的行高，别把图区撑出空白
++  const extra=Math.max(0,Math.ceil(sb.getBoundingClientRect().height)-44);
++  document.documentElement.style.setProperty('--plottools',extra+'px');
++}
++window.addEventListener('resize',syncPlotTools);
++syncPlotTools();
++function setStageEmpty(empty){
++  const st=$('card-results'), sb=document.querySelector('.stage-body');
++  if(st)st.classList.toggle('empty-plot',!!empty);
++  if(sb)sb.classList.toggle('empty',!!empty);
++}
++setStageEmpty(true);
+ refresh();setInterval(refresh,5000);
+ </script>
+ </body>
+diff --git a/panel/server.py b/panel/server.py
+index 5873a94..f06ba36 100644
+--- a/panel/server.py
++++ b/panel/server.py
+@@ -12,13 +12,19 @@
+   POST /api/fit             批量拟合（后台线程，返回 job id；models 可填 V/NA）
+   GET  /api/job?id=         进度
+   GET  /api/results         结果表（参数 + 门判据）
++  GET  /api/candidates?id=  候选模型页：全池候选 + AICc/Δ + 可辨识性判定
+   GET  /api/plot?kind=&ids=&data=&fit=&order=
+                             出图：fit / compare / bode（数据点+拟合可选）
++                                  candall（一条谱的全部候选叠一张图）
+                                   drt（DRTtools 同款 Gaussian-RBF，λ 自动/手动）
+                                   tafel / rpol（模型无关特征对比）
+   GET  /api/drtpeaks?ids=&drtlambda=&drtgrid=&drtlmode=&order=&drtL=
+                             DRT 逐峰表：积分电阻/λ 敏感性/窗口边缘/内部峰
+-  GET  /api/export          导出结果 CSV
++  GET  /api/export?ids=&what=&fmt=&header=&fitall=&model=
++                            导出：ids=all|a|b（| 分隔）；what=summary,params,
++                            nyquist,bode,resid,drt,peaks,kk,rpol；fmt=xlsx|zip|csv；
++                            header=1|0；fitall=1 连全部候选曲线一起导；
++                            model=名字 只导该拟合线（不可采纳时默认改用 winner）
+ """
+ from __future__ import annotations
+ 
+@@ -26,6 +32,7 @@ import base64
+ import hashlib
+ import io
+ import json
++import math
+ import re
+ import sys
+ import threading
+@@ -52,7 +59,7 @@ import spectrum_io
+ from circuit_builder import build_circuit
+ from fit_engine import (fit_spectrum, MODEL_NAMES, MODEL_DESC, MODELS,
+                         FAMILY_MODELS, FAMILY_LABELS, FAMILY_VISIBLE,
+-                        expand_models)
++                        expand_models, adopt_gate, adopt_note)
+ 
+ plt.rcParams.update({'font.family': 'Microsoft YaHei', 'axes.unicode_minus': False,
+                      'font.size': 10, 'figure.dpi': 130})
+@@ -114,22 +121,34 @@ def _server_rev():
+     return _dt.datetime.fromtimestamp(_BOOT_TS).strftime('%m-%d %H:%M:%S')
+ 
+ 
++def _code_mtime():
++    """本进程加载的 .py 里最新的磁盘 mtime（server + 同目录模块）。
++
++    只看 server.py 会漏掉 export_data.py / fit_engine.py / circuit_draw.py
++    这类同目录模块：改了它们不重启，进程里仍是旧代码，页面却看不出来。
++    """
++    newest = 0.0
++    for p in (Path(__file__),) + tuple(PANEL.glob('*.py')):
++        try:
++            newest = max(newest, p.stat().st_mtime)
++        except Exception:
++            pass
++    return newest
++
++
+ def _file_rev():
+-    """server.py 磁盘上的最后修改时间。"""
++    """代码文件在磁盘上的最后修改时间。"""
+     try:
+         import datetime as _dt
+         return _dt.datetime.fromtimestamp(
+-            Path(__file__).stat().st_mtime).strftime('%m-%d %H:%M:%S')
++            _code_mtime()).strftime('%m-%d %H:%M:%S')
+     except Exception:                    # pragma: no cover
+         return '?'
+ 
+ 
+ def _is_stale():
+     """磁盘文件比进程新 = 改了代码没重启，进程里跑的还是旧逻辑。"""
+-    try:
+-        return Path(__file__).stat().st_mtime > _BOOT_TS + 1
+-    except Exception:                    # pragma: no cover
+-        return False
++    return _code_mtime() > _BOOT_TS + 1
+ 
+ 
+ def _finite(o):
+@@ -229,10 +248,12 @@ def _parse_upload(payload: dict) -> dict:
+         stem = Path(name).stem
+         key = stem if stem not in STATE['spectra'] else f'{stem}_{uuid.uuid4().hex[:4]}'
+         cond0, pot0 = _infer_cond_pot(name)
++        cur0 = _infer_current(name)
+         rec = dict(id=key, name=name, f=p.f.tolist(), zre=z.real.tolist(),
+                    zim=z.imag.tolist(), kind=p.kind, sign=sign, notes=notes,
+                    data_hash=data_hash,
+                    condition=cond0,
++                   current_mA=(float(cur0) if np.isfinite(cur0) else None),
+                    potential_V=(float(pot0) if np.isfinite(pot0) else None),
+                    im_pos_frac=round(pos_frac, 4),
+                    n=len(p.f), fmin=float(p.f.min()), fmax=float(p.f.max()),
+@@ -319,6 +340,10 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
+                         zfits_plot[m] = [np.asarray(zm_plot).real.tolist(),
+                                          np.asarray(zm_plot).imag.tolist()]
+                     row = dict(model=m, rmse=round(r['rmse'], 5),
++                               # 独立参数个数：直接数优化向量，比事后从 params
++                               # 猜（里面混着元信息与别名）可靠得多
++                               k=(int(np.size(r['p'])) if r.get('p') is not None
++                                  else None),
+                                bic=(None if r.get('bic') is None else round(r['bic'], 2)),
+                                rwp=(round(float(r['rwp']), 3)
+                                     if isinstance(r.get('rwp'), (int, float))
+@@ -331,7 +356,15 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
+                                     and np.isfinite(r['acf']) else None),
+                                params={k: _round_sig(v) if isinstance(
+                                    v, (int, float, np.floating)) else v
+-                                       for k, v in r['params'].items()})
++                                       for k, v in r['params'].items()},
++                               # 参数可信度：相对标准误（±值）与相关性最强的一对。
++                               # 决策门看前者，后者只作解释（RQ 元件天生高相关）。
++                               rel_se=({k: round(float(v), 4) for k, v
++                                        in (r.get('rel_se') or {}).items()}
++                                       or None),
++                               corr_top=(list(r['corr_top'][:2])
++                                         + [round(float(r['corr_top'][2]), 4)]
++                                         if r.get('corr_top') else None))
+                     fit_rows.append(row)
+                 cm = out['chosen']
+                 zfit = (out['fits'][cm]['zmodel'] if cm else None)
+@@ -344,6 +377,8 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
+                     STATE['results'][sid] = dict(
+                         id=sid, name=rec['name'], chosen=cm or 'NONE',
+                         condition=cond_use,
++                        current_mA=(None if rec.get('current_mA') is None
++                                    else round(float(rec['current_mA']), 4)),
+                         potential_V=(None if pot_use is None or not np.isfinite(pot_use)
+                                      else round(float(pot_use), 4)),
+                         reason=(('已屏蔽 %d 个坏点；' % len(_mask)) if _mask
+@@ -355,6 +390,7 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
+                         dbic=(None if out['dec'].get('dbic') is None else
+                               (round(float(out['dec']['dbic']), 2)
+                                if np.isfinite(out['dec']['dbic']) else None)),
++                        adopt=(out['dec'].get('adopt') or None),
+                         Rs_hf=round(out['Rs_hf'], 4),
+                         Rpol=round(out['Rpol'], 4),
+                         f_peak=round(out['f_peak'], 4),
+@@ -421,6 +457,23 @@ def _infer_cond_pot(name):
+     return _canon_cond(cond), pot
+ 
+ 
++def _infer_current(name):
++    """从文件名猜电流 (mA)：`2EMC1-1_0005mA.csv` → 5.0，`0.5mA` → 0.5。
++
++    文件名里的 `0005mA` 是补零的 mA 整数，不是 0.005 mA；直接 float() 即可。
++    失败返回 nan，调用方按「无电流」处理。
++    """
++    stem = re.sub(r'\.(?:csv|tsv|txt|dat|log|exp|z|imp|tab|xlsx|xlsm)$', '',
++                  str(name), flags=re.I)
++    m = re.search(r'(\d+(?:[.,]\d+)?)\s*mA', stem, flags=re.I)
++    if not m:
++        return np.nan
++    try:
++        return float(m.group(1).replace(',', '.'))
++    except ValueError:
++        return np.nan
++
++
+ def _rpol_01hz(rec):
+     """模型无关量：Zre(0.1 Hz) − Rs(HF 三点中位数)。
+ 
+@@ -462,6 +515,262 @@ def _result(rec_id):
+         return STATE['results'].get(rec_id)
+ 
+ 
++def _adopt_of(rec):
++    """采纳门槛标记：adopt=None 表示「可采纳」，dict(ok=False) 表示超门槛。
++
++    旧结果（这道门槛之前拟合的）没有该字段，读取时按已存 rwp_w 补算，**不写回
++    state**——重拟合后自然带字段；这样面板一刷新就能看到红标，不用重跑。
++    """
++    if not rec:
++        return None
++    if 'adopt' in rec:
++        return rec.get('adopt')
++    ch = rec.get('chosen')
++    fits = rec.get('fits') or []
++    if not ch or ch == 'NONE' or not fits:
++        return None
++    return adopt_gate(ch, {f.get('model'): f.get('rwp_w') for f in fits})
++
++
++#: params 里混着的元信息 / 别名 / 派生量，不算独立拟合参数。
++#: 不剔掉它们，BIC 的 k·ln n 惩罚会虚高（T15 报 16、实为 7，惩罚差 43），
++#: 而「复杂模型被 BIC 罚」正是这张表要展示的东西——不能罚错。
++_CAND_META = {'K', 'W', 'R_inf', 's_rel', 'G', 'L_ad',
++              'include_L', 'include_L_source', 'diffusion', 'diffusion_bmd',
++              'diffusion_mode', 'sigma_mode', 'diffusion_scan',
++              'selection_status', 'grade', 'elpd', 'elpd_diff', 'candidate',
++              'k_forced', 'ls_k_hint', 'auto_mechanism'}
++#: 真·电路参数的键名（白名单）：params 里只存元信息时（BMDRT_*）兜底用
++_CAND_PARAM_RE = re.compile(
++    r'^(Rs|R\d+|Q\d*|n\d*|Rct|R_ad|tau_ad|Aw|Rw|Rws\d*|Rwo\d*|'
++    r'taus\d*|taud\d*|sigma\d*|L\d*)$')
++
++
++def _n_free_params(params, model=''):
++    """数真正独立的拟合参数。
++
++    三种来源，按可靠度取：
++      1. 拟合时直接落的 `k = len(p)`（新结果才有，最准）；
++      2. `MODELS[model]['nparam']`——电路结构声明的个数（扩散项 Aw/sigma 与
++         顶层 L 不一定在内，按 params 补）；
++      3. 贝叶斯/BMDRT 的 params 只有元信息，按 V 族结构算：`1+3K+扩散+L`；
++      4. 再不行才数白名单键名。
++    元信息与别名（`R_inf≡Rs`、`W≡R1`、`G`、`L_ad`）一律不计。
++    """
++    if params.get('k') is not None:
++        try:
++            return int(params['k'])
++        except (TypeError, ValueError):
++            pass
++    diff = str(params.get('diffusion_bmd')
++               or params.get('diffusion') or 'None').lower()
++    has_diff = diff not in ('none', 'null', '')
++    # 扩散项吃几个参数，看参数名而不是看标签：`W` 只有 σ（或 Aw）一个，
++    # `Ws`/`Wo` 有 R+τ 两个。标签（diffusion_bmd）与实际结构不一定一致，
++    # 例如 OER 的 BAYES_V_K1_W 标着 Ws，但参数里只有 Aw。
++    if any(kk in params for kk in ('Rws1', 'Rws', 'taus1', 'taus',
++                                   'Rwo1', 'Rwo', 'taud1', 'taud')):
++        d_extra = 2
++    else:
++        d_extra = 1 if has_diff else 0
++    md = MODELS.get(model)
++    if md is not None:
++        k = int(md['nparam'])
++        # MODELS 的 nparam 是裸电路；扩散系数 Aw 与顶层 L 另外算
++        if d_extra == 1 and 'Aw' in params:
++            k += 1
++    elif 'K' in params:
++        try:
++            nk = max(1, int(round(float(params.get('K') or 1))))
++        except (TypeError, ValueError):
++            nk = 1
++        k = 1 + 3 * nk + d_extra
++    else:
++        k = sum(1 for nm, v in params.items()
++                if nm not in _CAND_META and not isinstance(v, bool)
++                and isinstance(v, (int, float, np.integer, np.floating))
++                and _CAND_PARAM_RE.match(nm))
++    if float(params.get('include_L') or 0):
++        k += 1
++    return max(1, k)
++
++
++def _cand_rows(rec):
++    """把一条结果的全部候选整理成「候选模型」页的表格行。
++
++    设计要点（与「EIS Battery Intelligence」的候选表对齐，但多两列它没有的）：
++      1. AICc 不重跑拟合，直接从 BIC 反推——两者同源同一个加权残差：
++             BIC  = n·ln(RSS_w/n) + k·ln n
++             AICc = n·ln(RSS_w/n) + 2k + 2k(k+1)/(n-k-1)
++         所以 AICc = BIC - k·ln n + 2k + 2k(k+1)/(n-k-1)。旧结果也能立刻显示。
++      2. RSS/RMSE 用 Ω²/Ω（对方的单位），从已存的归一化 rmse 反算：
++             rmse_stored = sqrt(mean|r|² / mean|Z|²)  →  RSS = N·rmse²·mean|Z|²
++      3. 「贴界」不是听描述，是拿参数跟 bounds 直接比；「最差 ±」来自 rel_se。
++      4. 等价类：rwp_w 差 <0.005pp 的候选标成同一解——不同拓扑给出逐位相同的
++         残差时，数据无法区分它们，18 行并列会误导成「在挑模型」。
++    """
++    fits = [d for d in (rec.get('fits') or []) if (d.get('params') or {})]
++    f = rec.get('f') or []
++    zre = rec.get('z') or []
++    zim = rec.get('zi') or []
++    N = min(len(f), len(zre), len(zim))
++    n = 2 * N
++    z = w = None
++    mz2 = 1.0
++    if N:
++        z = np.asarray(zre[:N], float) + 1j * np.asarray(zim[:N], float)
++        w = 2 * np.pi * np.asarray(f[:N], float)
++        mz2 = float(np.mean(np.abs(z) ** 2)) or 1.0
++    rk = {x.get('model'): x for x in (rec.get('ranking') or [])}
++    chosen = rec.get('chosen')
++    adopt = _adopt_of(rec)
++
++    rows = []
++    zfits = rec.get('zfits') or {}
++    masked = bool(rec.get('nmask'))
++    for d in fits:
++        m = d.get('model')
++        params = d.get('params') or {}
++        k = int(d['k']) if d.get('k') else _n_free_params(params, m)
++        bic = d.get('bic')
++        rwp_w = d.get('rwp_w')
++        # ---- RSS / RMSE（Ω²/Ω，与文献、其它软件同单位）与加权 BIC ----
++        # 优先用落盘的拟合曲线现算：这样 BMDRT/贝叶斯引擎（不报 BIC）也能有
++        # 同一口径的 BIC，且 BIC_w 与 decide() 的加权口径一致。
++        # 有屏蔽点时曲线覆盖全网格、与拟合用的点子集不同，退回引擎报的值。
++        rss = rss_w = rmse_ohm = None
++        if zfits.get(m) and N:
++            try:
++                zr, zi_ = zfits[m]
++                zf = (np.asarray(zr[:N], float)
++                      + 1j * np.asarray(zi_[:N], float))
++                err = zf - z
++                rss = float(np.sum(np.abs(err) ** 2))
++                rss_w = float(np.sum(np.abs(err) ** 2 / np.abs(z) ** 2))
++                rmse_ohm = math.sqrt(rss / n)
++            except Exception:
++                rss = rss_w = rmse_ohm = None
++        if rss is None and d.get('rmse') is not None and N:
++            rss = N * float(d['rmse']) ** 2 * mz2
++            rmse_ohm = math.sqrt(rss / n)
++        if bic is None and rss_w and not masked:
++            bic = n * math.log(max(rss_w / n, 1e-30)) + k * math.log(n)
++        # ---- AICc（与 BIC 同源，不必重跑）：BIC − k·ln n + 2k + 2k(k+1)/(n−k−1) ----
++        aicc = None
++        if bic is not None and n > k + 1:
++            try:
++                aicc = (float(bic) - k * math.log(n) + 2 * k
++                        + 2.0 * k * (k + 1) / (n - k - 1))
++            except Exception:
++                aicc = None
++        # ---- 贴界：R 类参数离上下界 <0.1% 即算贴上/下界 ----
++        at_bound = []
++        if w is not None and m in MODELS:
++            md = MODELS[m]
++            try:
++                b = (md['bounds'](w, z) if callable(md['bounds'])
++                     else md['bounds'])
++                lo = np.asarray(b[0], float)
++                hi = np.asarray(b[1], float)
++                for i, nm in enumerate(md.get('param_names') or []):
++                    if not (nm == 'Rs' or nm.startswith('R')):
++                        continue
++                    v = params.get(nm)
++                    if v is None or i >= len(lo):
++                        continue
++                    v = float(v)
++                    if not np.isfinite(v) or not (hi[i] > lo[i] > 0):
++                        continue
++                    # 相对容差：R 的上下界是 0.01/10 × |Z|max，跨几个数量级，
++                    # 用绝对容差会把 0.83 Ω 也当成「下界」。
++                    if v >= hi[i] * 0.999:
++                        at_bound.append(nm + '=上界')
++                    elif v <= lo[i] * 1.001:
++                        at_bound.append(nm + '=下界')
++            except Exception:
++                pass
++        # ---- 最差电阻相对标准误 ----
++        rel = d.get('rel_se') or {}
++        worst = None
++        for nm, v in rel.items():
++            if v is None or not (nm == 'Rs' or nm.startswith('R')):
++                continue
++            if worst is None or float(v) > worst[1]:
++                worst = (nm, float(v))
++        acf = d.get('acf')
++        # ---- 判定：三档短标签（详情进 note），和「对方只给诊断、不给结论」区分开 ----
++        vfull = (rk.get(m) or {}).get('verdict') or ''
++        if m == chosen:
++            verdict = '不可引用' if (adopt and adopt.get('ok') is False) else '采纳'
++        elif vfull.startswith('剔除') or vfull == '回退':
++            verdict = '不可用' if vfull.startswith('剔除') else '回退'
++        elif (worst and worst[1] > 0.5) or at_bound:
++            verdict = '不可用'
++        else:
++            verdict = '候选'
++        # ---- 诊断：可核对的数字，不用「弱可辨识/协方差病态」这种笼统话 ----
++        notes = []
++        if at_bound:
++            notes.append('、'.join(at_bound))
++        if worst and worst[1] > 0.2:
++            notes.append('%s ±%.0f%%' % (worst[0], worst[1] * 100))
++        ct = d.get('corr_top')
++        if (ct and len(ct) == 3 and isinstance(ct[2], (int, float, np.floating))
++                and np.isfinite(ct[2]) and ct[2] >= 0.99):
++            notes.append('%s↔%s ρ=%.4f' % (ct[0], ct[1], ct[2]))
++        if acf is not None:
++            notes.append('|r1|=%.2f' % float(acf))
++        if vfull and not vfull.startswith('采纳'):
++            notes.append(vfull)
++        al = (rk.get(m) or {}).get('alarm')
++        if al:
++            notes.append(al)
++        rows.append(dict(
++            model=m, k=k,
++            rwp=d.get('rwp'), rwp_w=rwp_w,
++            rss=None if rss is None else round(rss, 4),
++            rmse=None if rmse_ohm is None else round(rmse_ohm, 5),
++            bic=None if bic is None else round(float(bic), 2),
++            aicc=None if aicc is None else round(aicc, 2),
++            acf=None if acf is None else round(float(acf), 3),
++            worst_se=None if not worst else dict(
++                name=worst[0], pct=round(worst[1] * 100, 1)),
++            at_bound=at_bound,
++            verdict=verdict,
++            note='；'.join(notes),
++        ))
++
++    # ---- ΔBIC / ΔAICc（以全池最优为基准）与等价类 ----
++    bics = [r['bic'] for r in rows if r['bic'] is not None]
++    aiccs = [r['aicc'] for r in rows if r['aicc'] is not None]
++    b0 = min(bics) if bics else None
++    a0 = min(aiccs) if aiccs else None
++    for r in rows:
++        r['dbic'] = (round(r['bic'] - b0, 2)
++                     if (b0 is not None and r['bic'] is not None) else None)
++        r['daicc'] = (round(r['aicc'] - a0, 2)
++                      if (a0 is not None and r['aicc'] is not None) else None)
++    rows.sort(key=lambda r: (r['rwp_w'] is None, r['rwp_w'] or 0))
++    groups = []
++    for i, r in enumerate(rows):
++        r['rank'] = i + 1
++        r['same_as'] = None
++        if r['rwp_w'] is None:
++            continue
++        for g in groups:
++            if abs(g['rwp_w'] - r['rwp_w']) < 0.005 and g['k'] == r['k']:
++                r['same_as'] = g['rank']
++                g['members'].append(r['model'])
++                break
++        else:
++            groups.append(dict(rank=r['rank'], rwp_w=r['rwp_w'], k=r['k'],
++                               members=[r['model']]))
++    return dict(rows=rows,
++                groups=[g for g in groups if len(g['members']) > 1],
++                pruned=[p for p in (rec.get('pruned') or [])],
++                chosen=chosen, winner=rec.get('winner'), adopt=adopt)
++
++
+ def _kk_analyze(rec):
+     """对一条谱跑 Lin-KK，返回逐点残差 / 重建曲线 / 建议坏点。
+ 
+@@ -518,11 +827,23 @@ def _series_style(rec, opts, idx, ls_key='ls_ny'):
+     ls = st.get(ls_key)
+     if not ls and ls_key == 'ls_drt':
+         ls = st.get('ls_fq')
++
++    def _f(x):
++        try:
++            v = float(x)
++        except (TypeError, ValueError):
++            return None
++        return v if np.isfinite(v) and v > 0 else None
++
+     return dict(
+         line=(st.get('color') or color),
+-        point=(st.get('pcolor') or color),
++        # 线色点色已合并成一个「颜色」：pcolor 只剩旧存档才有的字段，
++        # 有就优先（尊重历史设置），没有就跟着 color 走，最后才回落自动色。
++        point=(st.get('pcolor') or st.get('color') or color),
+         marker=(st.get('marker') or AUTO_MARKERS[idx % len(AUTO_MARKERS)]),
+         ls=(ls or AUTO_LS[idx % len(AUTO_LS)]),
++        # 点大小 / 线宽：None = 用各图自己的默认（Nyquist 3.5、Bode 4、线 2）
++        ms=_f(st.get('ms')), lw=_f(st.get('lw')),
+         model=(st.get('model') or ''))
+ 
+ 
+@@ -594,7 +915,11 @@ def _effective_model(opts, st):
+ 
+ 
+ def _picked_model(rec, picked):
+-    """拟合图/电路图/Bode 共用的有效模型：指定 → 采纳 → winner → 第一个候选。"""
++    """采纳/电路图用的模型：指定 → 采纳 → winner → 第一个候选。
++
++    注意这里**不看**采纳门槛：即使 adopted=0，电路图也仍画那个被采纳
++    （或回退）的电路，便于检查它为什么不合格。拟合线另走 `_fit_model`。
++    """
+     if picked and picked != 'auto' and rec.get('zfits') and picked in rec['zfits']:
+         return picked
+     if rec.get('chosen') and rec['chosen'] != 'NONE':
+@@ -605,6 +930,44 @@ def _picked_model(rec, picked):
+     return fits[0]['model'] if fits else None
+ 
+ 
++def _fit_model(rec, picked=None):
++    """拟合线专用：指定 → 可采纳的 chosen → winner → 第一个候选。
++
++    采纳门槛（adopt.ok=False）表示 chosen 只是唯一过数值门的回退模型，
++    残差明显劣于全池最优，不能拿它的 Rct/τ 当结论；画拟合线时改画
++    winner，并在汇总表 fit_model 列写明实际用的是谁。
++    """
++    if picked and picked != 'auto' and rec.get('zfits') and picked in rec['zfits']:
++        return picked
++    ch = rec.get('chosen')
++    if ch and ch != 'NONE' and _adopt_of(rec) is None:
++        return ch
++    if rec.get('winner'):
++        return rec['winner']
++    fits = rec.get('fits') or []
++    return fits[0]['model'] if fits else None
++
++
++def _resid_ylim(vals, ref=None, floor=1.0):
++    """残差图纵轴：按数据量级定框，参考线（±5% / KK 阈值）放得下才为它撑高。
++
++    原来拟合残差图写死 ±40%，残差都在 ±5% 时整张图大半是空的；KK 残差图
++    则被 5×median 的阈值线撑到 ±10% 以上。统一成「数据定框」：参考线在
++    1.35 倍以内就一起收进来，超出就不为它留白（调用方把图例文案改成
++    「超出显示范围」）。返回 (±lim 的半幅, 参考线是否在范围内)。
++    """
++    v = np.abs(np.asarray(vals, float)).ravel()
++    v = v[np.isfinite(v)]
++    dmax = float(v.max()) if v.size else 0.0
++    lim = max(dmax * 1.18, float(floor))
++    if ref is None:
++        return lim, False
++    ok = float(ref) <= lim * 1.35
++    if ok:
++        lim = max(lim, float(ref) * 1.12)
++    return lim, ok
++
++
+ def _legend(ax, opts=None, **kw):
+     """统一图例：位置可用 X/Y 移动（bbox_to_anchor）+ 透明背景。"""
+     opts = opts or {}
+@@ -624,6 +987,46 @@ def _legend(ax, opts=None, **kw):
+     return ax.legend(**kw)
+ 
+ 
++def _model_z_on(rec, mname, f_all):
++    """在给定频点上取某模型的 Z，返回复数数组（取不到返回 None）。
++
++    两条路：
++      1. mname 在 MODELS 里 → 用参数化 z 函数按频点重算（可覆盖被屏蔽的点）；
++      2. 不在 MODELS 里（BAYES_V_K1_W 这类拟合期拼出来的名字）→ 参数不足以
++         重建整条谱，改用拟合时落盘的 zfits 曲线；频点不一致时按 log f 插值，
++         插值范围外给 NaN（调用方按有限值过滤，不会画出假数据）。
++    之前 resid 只认第 1 条，贝叶斯结果因此直接出空图。
++    """
++    f_all = np.asarray(f_all, float)
++    if mname in MODELS:
++        row = next((q for q in (rec.get('fits') or [])
++                    if q.get('model') == mname), None)
++        pn = MODELS[mname].get('param_names') or []
++        if row and row.get('params') and pn:
++            try:
++                pv = np.array([row['params'][k] for k in pn], float)
++                return np.asarray(MODELS[mname]['z'](2*np.pi*f_all, pv),
++                                  dtype=complex)
++            except Exception:
++                pass
++    zf = (rec.get('zfits') or {}).get(mname)
++    ff = np.asarray(rec.get('f') or [], float)
++    if not zf or not ff.size:
++        return None
++    zf = np.asarray(zf[0], float) + 1j*np.asarray(zf[1], float)
++    if zf.size != ff.size:
++        return None
++    if zf.size == f_all.size and np.allclose(ff, f_all):
++        return zf
++    lf, la = np.log10(ff), np.log10(f_all)
++    lo, hi = float(lf.min()), float(lf.max())
++    out = np.full(f_all.size, np.nan + 1j*np.nan)
++    ok = (la >= lo) & (la <= hi)
++    out[ok] = (np.interp(la[ok], lf, zf.real)
++               + 1j*np.interp(la[ok], lf, zf.imag))
++    return out
++
++
+ def _plot_data(ax, rec, color, label, opts, phase=False, magnitude=False,
+                idx=0, ls_key='ls_ny'):
+     """按开关叠加实测点与拟合曲线；逐条样式优先，未设时自动区分。"""
+@@ -637,6 +1040,9 @@ def _plot_data(ax, rec, color, label, opts, phase=False, magnitude=False,
+     f = np.array(rec.get('f_all') or rec['f'])
+     pcolor, lcolor = st['point'], st['line']
+     ls, marker = st['ls'], st['marker']
++    # 逐条样式里的点大小/线宽；None 时用本图的默认（Bode 点略大）
++    ms_pt = st.get('ms') or (4.0 if (phase or magnitude) else 3.5)
++    lw_ln = st.get('lw') or 2.0
+     if opts['show_data'] and marker != 'none':
+         if phase:
+             y, x = np.degrees(np.arctan2(z.imag, z.real)), f
+@@ -650,20 +1056,19 @@ def _plot_data(ax, rec, color, label, opts, phase=False, magnitude=False,
+             # 屏蔽点画成空心灰圈（不进拟合，但留在图上供人工检查）
+             bad = np.zeros(len(x), bool)
+             bad[mk[mk < len(x)]] = True
+-            ax.plot(x[~bad], y[~bad], marker=marker,
+-                    ms=4 if (phase or magnitude) else 3.5,
++            ax.plot(x[~bad], y[~bad], marker=marker, ms=ms_pt,
+                     lw=0, color=pcolor, label=lab)
+-            ax.plot(x[bad], y[bad], marker=marker, ms=4.5, lw=0,
++            ax.plot(x[bad], y[bad], marker=marker, ms=ms_pt + 1.0, lw=0,
+                     markerfacecolor='none', markeredgecolor='#999999',
+                     markeredgewidth=1.2, linestyle='none')
+         else:
+-            ax.plot(x, y, marker=marker, ms=4 if (phase or magnitude) else 3.5,
++            ax.plot(x, y, marker=marker, ms=ms_pt,
+                     lw=0, color=pcolor, label=lab)
+     if opts['show_fit']:
+         # 出图模型优先级：全局统一（opts.model）> 逐条样式（st.model）> 自动
+         picked = _effective_model(opts, st)
+-        # picked 不在该谱候选里时回落到采纳模型，图例也按实际画的模型名
+-        mname = _picked_model(rec, picked)
++        # picked 不在该谱候选里时回落；不可采纳的谱改画 winner
++        mname = _fit_model(rec, picked)
+         if picked and picked not in ('auto', mname) \
+                 and not (rec.get('zfits') and picked in rec['zfits']):
+             picked = mname  # 统一模型对该谱无曲线：回落，标注实际模型
+@@ -705,7 +1110,7 @@ def _plot_data(ax, rec, color, label, opts, phase=False, magnitude=False,
+                 y, x = -zf.imag, zf.real
+             full = label+f" 拟合({mname})"
+             lab = legend.get(full, base+f" 拟合({mname})")
+-            ax.plot(x, y, linestyle=ls, lw=2, color=lcolor, label=lab)
++            ax.plot(x, y, linestyle=ls, lw=lw_ln, color=lcolor, label=lab)
+         else:
+             ax.plot([], [], linestyle=ls, lw=1.5, color=lcolor,
+                     label=legend.get(label+' 无采纳拟合', base+' 无采纳拟合'))
+@@ -715,8 +1120,8 @@ def _make_plot(kind, ids, opts=None):
+     """按勾选谱出图：compare/bode 同图叠数据与拟合；drt/tafel/rpol 为特征图。"""
+     opts = opts or dict(show_data=True, show_fit=True, order='1',
+                         linecolor='auto', linestyle='auto', pointcolor='auto',
+-                        marker='auto', model='auto', styles={},
+-                        legendx=1.0, legendy=1.0, title='', legend={})
++                        marker='auto', model='auto', xaxis='auto', models='',
++                        resms='', styles={}, legendx=1.0, legendy=1.0, title='', legend={})
+     recs = [r for sid in ids if (r := _result(sid)) is not None]
+     if not recs and kind not in ('kkres', 'kkrec', 'kk'):
+         # KK 三种 kind 走谱记录（模型无关检验，不要求先拟合）；其余依赖拟合结果
+@@ -747,9 +1152,11 @@ def _make_plot(kind, ids, opts=None):
+             _plot_data(ax, rec, plt.cm.tab10(i % 10), label, opts, idx=i)
+         if kind == 'fit':
+             st0 = _series_style(use[0], opts, 0) or {}
+-            title_model = _picked_model(
++            title_model = _fit_model(
+                 use[0], _effective_model(opts, st0))
+-            ax.set_title(f"{Path(use[0]['name']).stem} — {title_model}")
++            # 图名用 Nyquist 的英文写法（面板按钮/图注也统一为 Nyquist）
++            ax.set_title(f"Nyquist Plot — {Path(use[0]['name']).stem}"
++                         f" — {title_model}")
+         else:
+             gm = str(opts.get('model') or '')
+             if gm and gm != 'auto' and not any(
+@@ -760,6 +1167,40 @@ def _make_plot(kind, ids, opts=None):
+                          if gm in ('', 'auto')
+                          else f"批量谱对比（统一出图模型：{gm}）")
+         ax.grid(alpha=.3); _legend(ax, opts, fontsize=7, ncol=2)
++    elif kind == 'candall':
++        # 候选叠图（05 候选模型页）：一条谱的实测点 + 全部候选拟合曲线。
++        # 目的不是「看谁贴得好」——残差小的往往是把低频尾巴用贴界的假电容
++        # 补出来的；把它们画在一起，那条在窗口外才有峰的曲线就藏不住了。
++        rec = recs[0]
++        fig, ax = plt.subplots(figsize=(7.5, 6))
++        o2 = dict(opts)
++        o2['show_fit'] = False
++        _plot_data(ax, rec, '#111111', Path(rec['name']).stem, o2, idx=0)
++        zf_all = rec.get('zfits_plot') or rec.get('zfits') or {}
++        rows = {r.get('model'): r for r in (rec.get('fits') or [])}
++        order = [r.get('model') for r in (rec.get('ranking') or [])
++                 if r.get('model') in zf_all]
++        order += [m for m in zf_all if m not in order]
++        picked = [x for x in str(opts.get('models') or '').split('|') if x]
++        if picked:
++            order = [m for m in picked if m in zf_all] or order
++        cmap = plt.cm.tab10
++        for j, m in enumerate(order):
++            zr, zi_ = zf_all[m]
++            zz = np.asarray(zr, float) + 1j * np.asarray(zi_, float)
++            rw = (rows.get(m) or {}).get('rwp_w')
++            lab = m + (f'  {rw}%' if rw is not None else '')
++            ax.plot(zz.real, -zz.imag, '-', lw=1.5,
++                    color=cmap(j % 10), label=lab, zorder=2)
++        ax.set_xlabel("Z' (Ω)"); ax.set_ylabel("-Z'' (Ω)")
++        ax.set_title(f"Nyquist — {Path(rec['name']).stem} — "
++                     + ('指定候选' if picked else '全部候选')
++                     + f"（{len(order)} 条）")
++        ax.grid(alpha=.3)
++        # 图例固定放左上：弧顶在右上，数据点全在弧上，左上这块是空的；
++        # 用默认的 _legend（居中偏上）会压在弧顶的数据点上。
++        ax.legend(loc='upper left', fontsize=7.5, framealpha=.9,
++                  borderaxespad=.4)
+     elif kind in ('kkres', 'kkrec', 'kk'):
+         # Lin-KK 出图拆成两张独立单图，出图方式与 03 的拟合图一致
+         # （单张 7.5 in 宽、同一套配色/字号/网格，点开可放大）：
+@@ -811,12 +1252,18 @@ def _make_plot(kind, ids, opts=None):
+             fig, ax = plt.subplots(figsize=(7.5, 4.9))
+             title_ax = ax
+             keep = [i for i in range(f.size) if i not in mask]
++            # 纵轴自适应：KK 阈值是 5×median，常常到 ±10%，而残差只有 ±3%，
++            # 为了那条线把半张图留白不值得。数据量级定框；阈值线放得下就一起
++            # 给出来，放不下就不为它撑高，改在图例里注明超出显示范围。
++            _lim, _thr_in = _resid_ylim(np.concatenate([rre, rim]), thr,
++                                        floor=1.0)
+             l_re, = ax.semilogx(f[keep], rre[keep], '-o', ms=4.2, lw=1.0,
+                                 color='#1f77b4', label='Re 相对残差', zorder=3)
+             l_im, = ax.semilogx(f[keep], rim[keep], '-s', ms=4.0, lw=1.0,
+                                 color='#ff7f0e', label='Im 相对残差', zorder=3)
+             l_th = ax.axhline(thr, color='#d62728', ls='--', lw=1.1,
+-                              label=f'阈值 ±{thr:.1f}%')
++                              label=(f'阈值 ±{thr:.1f}%' if _thr_in else
++                                     f'阈值 ±{thr:.1f}%（超出显示范围）'))
+             ax.axhline(-thr, color='#d62728', ls='--', lw=1.1)
+             handles = [l_re, l_im, l_th]
+             hot = [i for i in keep if i in sug]
+@@ -840,6 +1287,7 @@ def _make_plot(kind, ids, opts=None):
+             ax.set_xscale('log'); ax.grid(alpha=.3, which='both')
+             ax.set_xlabel('f (Hz)')
+             ax.set_ylabel('相对残差 (%)')
++            ax.set_ylim(-_lim, _lim)
+             ax.set_title(f"{stem} — KK 残差（M={kk['M']}, μ={mu_txt}）")
+             ax.legend(handles=handles, loc='upper center',
+                       bbox_to_anchor=(0.5, -0.16), ncol=5, fontsize=8,
+@@ -850,41 +1298,66 @@ def _make_plot(kind, ids, opts=None):
+         # Re / Im 相对残差各一条。看模型在哪段频段结构性偏差，Nyquist 图
+         # 压得好不代表残差是白的。
+         rec = recs[0]
+-        mname = _picked_model(rec, _effective_model(opts, {}))
++        # 残差图也必须跟「逐条样式 → 模型」和「统一模型」走：之前这里写死
++        # `_effective_model(opts, {})`，把逐条样式丢掉了，右侧选了 V-K1-ZARC-W-L
++        # 图上却仍画采纳模型的残差。
++        st0 = _series_style(rec, opts, 0) or {}
++        mname = _fit_model(rec, _effective_model(opts, st0))
+         f_all = np.asarray(rec.get('f_all') or rec.get('f') or [], float)
+-        if not f_all.size or mname not in MODELS:
+-            return None
+-        row = next((q for q in (rec.get('fits') or [])
+-                    if q.get('model') == mname), None)
+-        if not row or not row.get('params'):
++        if not f_all.size or not mname:
+             return None
+-        pn = MODELS[mname].get('param_names') or []
+-        pv = np.array([row['params'][k] for k in pn], float)
+-        zm = MODELS[mname]['z'](2*np.pi*f_all, pv)
+         z_all = (np.asarray(rec.get('z_all') or rec.get('z'), float)
+                  + 1j*np.asarray(rec.get('zi_all') or rec.get('zi'), float))
+-        err = (z_all - zm) / np.abs(zm)
++        zm_all = _model_z_on(rec, mname, f_all)
++        if zm_all is None:
++            return None
++        err = (z_all - zm_all) / np.abs(zm_all)
++        ok = np.isfinite(err.real) & np.isfinite(err.imag)
+         mask = set((STATE['spectra'].get(ids[0]) or {}).get('mask') or [])
+-        keep = [i for i in range(f_all.size) if i not in mask]
++        keep = [i for i in range(f_all.size) if i not in mask and ok[i]]
++        hidden = [i for i in sorted(mask) if i < ok.size and ok[i]]
++        if not keep:
++            return None
+         fig, ax = plt.subplots(figsize=(7.5, 4.6))
+         title_ax = ax
++        # 纵轴按残差量级自适应：原来写死 ±40%，残差都在 ±5% 时整张图一大半
++        # 是空的。±5% 判据线放得下就一起收进来，放不下就不为它留白。
++        _lim, _ref_in = _resid_ylim(
++            np.concatenate([err[keep].real*100, err[keep].imag*100]),
++            5.0, floor=2.0)
++        # 残差图是单条谱，跟着「逐条样式」里的点大小/线宽走（颜色仍按 Re/Im
++        # 区分）。这里只有散点没有连线，所以线宽落在点描边上；描边封顶 2pt，
++        # 否则线宽调到 4 以上时标记会糊成一团色块。
++        _st = st0
++        _ms = _st.get('ms') or 3.0
++        # 残差点太多、太密时会糊成一片：单独给一个残差图点大小（03 页输入），
++        # 不给就比 Nyquist 图的默认点小一档。
++        try:
++            _resms = float(opts.get('resms') or 0)
++            if _resms > 0:
++                _ms = _resms
++        except (TypeError, ValueError):
++            pass
++        _lw = min(_st.get('lw') or 1.0, 2.0)
+         ax.axhline(0, color='#666666', lw=1.0)
+         for pm in (5, -5):
+-            ax.axhline(pm, color='#d62728', ls='--', lw=0.9, alpha=.7)
+-        ax.semilogx(f_all[keep], err[keep].real*100, 'o', ms=4.5,
++            ax.axhline(pm, color='#d62728', ls='--', lw=0.9, alpha=.7,
++                       label=('±5% 判据' if (pm > 0 and _ref_in) else None))
++        ax.semilogx(f_all[keep], err[keep].real*100, 'o',
++                    ms=_ms, mew=_lw,
+                     color='#1f77b4', label="Re 相对残差")
+-        ax.semilogx(f_all[keep], err[keep].imag*100, 's', ms=4.5,
++        ax.semilogx(f_all[keep], err[keep].imag*100, 's',
++                    ms=_ms, mew=_lw,
+                     color='#ff7f0e', label="Im 相对残差")
+-        hidden = sorted(mask)
+         if hidden:
+-            ax.semilogx(f_all[hidden], err[hidden].real*100, 'o', ms=6,
+-                        mfc='none', mec='#999999', mew=1.4,
++            ax.semilogx(f_all[hidden], err[hidden].real*100, 'o', ms=_ms + 1.5,
++                        mfc='none', mec='#999999', mew=max(_lw, 1.2),
+                         label=f'已屏蔽 {len(hidden)} 点')
+         ax.set_xscale('log'); ax.grid(alpha=.3, which='both')
+         ax.set_xlabel('f (Hz)'); ax.set_ylabel('相对残差 (%)')
+-        ax.set_ylim(-40, 40)
++        ax.set_ylim(-_lim, _lim)
+         ax.set_title(f"{Path(rec['name']).stem} — 残差（{mname}）")
+-        ax.legend(fontsize=8, ncol=3)
++        _legend(ax, opts, fontsize=8, ncol=3)
+     elif kind == 'drt':
+         fig, ax = plt.subplots(figsize=(7.5, 5))
+         orders = [1, 2] if str(opts['order']) == 'both' else [int(opts['order'])]
+@@ -937,7 +1410,7 @@ def _make_plot(kind, ids, opts=None):
+                     ls = st['ls'] if (len(orders) == 1 or od == 1) else _alt_ls(st['ls'])
+                     tag = f"{od}阶" if len(orders) > 1 else ''
+                     ax.semilogx(grid_tau, g, linestyle=ls, marker='',
+-                                color=st['line'], lw=1.8,
++                                color=st['line'], lw=(st.get('lw') or 1.8),
+                                 label=f"{stem} {tag}".strip())
+             except Exception as e:
+                 ax.plot([], [], linestyle=st['ls'], color=st['line'],
+@@ -957,13 +1430,39 @@ def _make_plot(kind, ids, opts=None):
+     elif kind in ('tafel', 'rpol'):
+         fig, ax = plt.subplots(figsize=(7.5, 5))
+         rows = []
++        # 横轴优先用电流：一批「2EMC1-1_0050mA」这种文件名只有电流、没有电位，
++        # 以前只能退化成导入序号（图上 1..9 的那个 bug）。
++        want = str(opts.get('xaxis') or 'auto')
++        cur_list = [rec.get('current_mA')
++                    if rec.get('current_mA') is not None
++                    else _infer_current(rec['name']) for rec in recs]
++        pot_list = [rec.get('potential_V') for rec in recs]
++        has_cur = all(v is not None and np.isfinite(v) for v in cur_list)
++        has_pot = all(v is not None and np.isfinite(v) for v in pot_list)
++        if want == 'current' or (want == 'auto' and has_cur and not has_pot):
++            xmode = 'current'
++        elif want == 'potential' or (want == 'auto' and has_pot):
++            xmode = 'potential'
++        elif want == 'index':
++            xmode = 'index'
++        else:
++            xmode = 'potential'
+         for i, rec in enumerate(recs):
+             cond_inf, _ = _infer_cond_pot(rec['name'])
+             cond = rec.get('condition') or cond_inf
+-            pot = rec.get('potential_V')
+-            if pot is None or not np.isfinite(pot):
+-                pot = i+1
+-            rows.append((cond, float(pot), _rpol_01hz(rec),
++            if xmode == 'current':
++                cv = rec.get('current_mA')
++                xval = (float(cv) if cv is not None
++                        else float(_infer_current(rec['name'])))
++                if not np.isfinite(xval):
++                    xval = i + 1
++            elif xmode == 'potential':
++                xval = (float(rec['potential_V'])
++                        if rec.get('potential_V') is not None
++                        and np.isfinite(rec['potential_V']) else i + 1)
++            else:
++                xval = i + 1
++            rows.append((cond, float(xval), _rpol_01hz(rec),
+                          Path(rec['name']).stem, i))
+         legend = opts.get('legend', {})
+         for cond in dict.fromkeys(r[0] for r in rows):
+@@ -979,14 +1478,22 @@ def _make_plot(kind, ids, opts=None):
+             mk = '' if st['marker'] == 'none' else st['marker']
+             ax.plot(v, y, linestyle=st['ls'], marker=mk,
+                     color=st['line'], markerfacecolor=st['point'],
+-                    markeredgecolor=st['point'], label=cond)
+-        ax.set_xlabel('电位 (V)（文件名未含电位时按导入序号）')
++                    markeredgecolor=st['point'],
++                    lw=(st.get('lw') or 1.5), ms=(st.get('ms') or 6),
++                    label=cond)
++        xlabel = {'current': '电流 (mA)', 'potential': '电位 (V)',
++                  'index': '导入序号'}[xmode]
++        if xmode != 'index':
++            xlabel += '（缺该值时按导入序号）'
++        ax.set_xlabel(xlabel)
+         if kind == 'tafel':
+             ax.set_ylabel('log10(1/Rpol,0.1Hz)')
+-            ax.set_title('伪 Tafel：1/Rpol,0.1Hz vs 电位（模型无关）')
++            ax.set_title('伪 Tafel：1/Rpol,0.1Hz vs ' + xlabel.split('（')[0]
++                         + '（模型无关）')
+         else:
+             ax.set_ylabel('Rpol,0.1Hz (Ω)'); ax.set_yscale('log')
+-            ax.set_title('Rpol,0.1Hz 阻抗对比（模型无关）')
++            ax.set_title('Rpol,0.1Hz 阻抗对比 vs ' + xlabel.split('（')[0]
++                         + '（模型无关）')
+         ax.grid(alpha=.3); _legend(ax, opts, fontsize=8)
+     elif kind == 'circuit':
+         rec = recs[0]
+@@ -1013,6 +1520,24 @@ def _make_plot(kind, ids, opts=None):
+         show_vals = str(opts.get('values', '1')).lower() not in ('0', 'false', 'no', '')
+         draw_circuit(ax, picked, params, stem=Path(rec['name']).stem,
+                      show_values=show_vals)
++        # 数据来源小标题（左对齐、小字灰色）：文件名 + 电位 + 采纳的电路模型。
++        # 用户在「图标题」里填了内容时，末尾的 opts['title'] 会覆盖这一行。
++        _src = f"数据来源：{rec['name']}"
++        _pot = rec.get('potential_V')
++        if _pot is not None:
++            try:
++                _src += f"（{float(_pot):.1f} V）"
++            except (TypeError, ValueError):
++                pass
++        # 旧版贝叶斯结果只落了 R_inf/Rw/W/s_rel/Aw，没有逐弧的 R_i/n_i/Q_i，
++        # 图下数值行会只剩 Rs 和扩散项。不说明的话看着就是「数值丢了」。
++        # 中文在电路图那套字体下是方块，所以这句放在标题行（用中文字体），
++        # 不塞进 draw_circuit。
++        _hint = ''
++        if re.match(r'BAYES_V_K\d+', str(picked).upper()) and 'R1' not in params:
++            _hint = ' ｜ 旧版拟合结果缺逐弧 R/CPE 数值，重新拟合即可显示'
++        ax.set_title(f"{_src} · {picked}{_hint}", loc='left',
++                     fontsize=9.5, color='#555555')
+     else:
+         return None
+ 
+@@ -1031,10 +1556,14 @@ class Handler(BaseHTTPRequestHandler):
+     def log_message(self, *a):
+         pass
+ 
+-    def _send(self, data, ctype='application/json; charset=utf-8', code=200):
++    def _send(self, data, ctype='application/json; charset=utf-8', code=200,
++              extra=None):
+         self.send_response(code)
+         self.send_header('Content-Type', ctype)
+         self.send_header('Content-Length', str(len(data)))
++        self.send_header('Cache-Control', 'no-store')
++        for k, v in (extra or {}).items():
++            self.send_header(k, v)
+         self.end_headers()
+         self.wfile.write(data)
+ 
+@@ -1064,7 +1593,10 @@ class Handler(BaseHTTPRequestHandler):
+                                         # 旧进程没有 /api/kk，前端直接提示重启，
+                                         # 不会再把 404 的「未知端点」丢给用户
+                                         'kk': True, 'kk_plot': True,
+-                                        'mask_kk': True}})
++                                        'mask_kk': True,
++                                        # 导出接口版本：2 = 可选表/格式/表头，
++                                        # 旧进程只有一表 CSV，前端据此提示重启
++                                        'export': 2}})
+         if u.path == '/api/models':
+             from fit_engine import (MODEL_CIRCUIT, ALIAS, MODELS as _MODELS,
+                                     K_SCAN_MAX, NA_LABELS)
+@@ -1103,7 +1635,38 @@ class Handler(BaseHTTPRequestHandler):
+                                        'zfits_plot','fplot',
+                                        'f_all','z_all','zi_all')}
+                          for r in STATE['results'].values()]
++            for it in items:                       # 旧结果补算采纳门槛标记
++                if 'adopt' not in it:
++                    ad = _adopt_of(it)
++                    it['adopt'] = ad
++                    if ad:                         # 理由也补上，与重拟合后一致
++                        it['reason'] = adopt_note(ad) + (it.get('reason') or '')
++                else:
++                    it['adopt'] = it.get('adopt')
++            for it in items:                       # 旧结果补电流（不写回 state）
++                if it.get('current_mA') is None:
++                    cv = _infer_current(it.get('name') or '')
++                    if np.isfinite(cv):
++                        it['current_mA'] = float(cv)
+             return self._json({'ok': True, 'results': items})
++        if u.path == '/api/candidates':
++            """候选模型页的数据：一条谱的全部候选 + AICc/Δ + 可辨识性判定。
++
++            只读，不重跑拟合（AICc 由已存 BIC 反推），所以旧结果也能看。
++            """
++            sid = one('id')
++            with LOCK:
++                rec = STATE['results'].get(sid)
++            if rec is None:
++                return self._json({'ok': False, 'error': '结果不存在'}, 404)
++            try:
++                out = _cand_rows(rec)
++            except Exception as e:
++                return self._json({'ok': False,
++                                   'error': f'{type(e).__name__}: {e}'}, 400)
++            return self._json(dict(ok=True, id=sid, name=rec.get('name'),
++                                   potential_V=rec.get('potential_V'),
++                                   reason=rec.get('reason'), **out))
+         if u.path == '/api/kk':
+             """Lin-KK 检验（JSON）：残差/重建数组 + M/μ + 建议坏点。
+ 
+@@ -1161,6 +1724,8 @@ class Handler(BaseHTTPRequestHandler):
+                         linestyle=one('linestyle', 'auto'),
+                         pointcolor=one('pointcolor', 'auto'),
+                         marker=one('marker', 'auto'), model=one('model', 'auto'),
++                        xaxis=one('xaxis', 'auto'), models=one('models', ''),
++                        resms=one('resms', ''),
+                         styles=styles, legendx=legendx, legendy=legendy,
+                         title=one('title', ''), legend=legend,
+                         drtmodel=one('drtmodel', 'gauss'),
+@@ -1222,23 +1787,111 @@ class Handler(BaseHTTPRequestHandler):
+                                      error=f'{type(e).__name__}: {e}', peaks=[]))
+             return self._json({'ok': True, 'rows': rows, 'params': pkw})
+         if u.path == '/api/export':
+-            import csv
++            """导出：范围 / 内容 / 格式 / 表头都由前端传，默认「勾选的全部表」。
++
++            ids=all|a|b  what=summary,params,nyquist,bode,resid,drt,peaks,kk,rpol
++            fmt=xlsx|zip|csv  header=1|0  fitall=1（拟合线含全部候选）
++            model=名字 只导这一条拟合线；默认不可采纳改用 winner
++            按图拆：每条谱、每张图各一个数据集，Origin 直接可用
++            drt* 与 /api/plot 同口径，保证导出的 DRT 与屏幕上是同一条。
++            """
++            import export_data
++            ids_raw = one('ids') or 'all'
+             with LOCK:
+                 items = list(STATE['results'].values())
++                specs = dict(STATE['spectra'])
++            if ids_raw not in ('all', '*'):
++                want = [x for x in re.split(r'[|,]', ids_raw) if x]
++                order = {sid: i for i, sid in enumerate(want)}
++                items = [r for r in items if r.get('id') in order]
++                items.sort(key=lambda r: order.get(r.get('id'), 1 << 30))
+             if not items:
+-                return self._json({'error': '无结果'}, 404)
+-            out = io.StringIO()
+-            w = csv.writer(out)
+-            w.writerow(['sample','chosen','reason','Rs_hf','Rpol','f_peak_obs',
+-                        'model','rmse','bic','params'])
+-            for r in items:
+-                for f in r['fits']:
+-                    w.writerow([Path(r['name']).stem, r['chosen'], r['reason'],
+-                                r['Rs_hf'], r['Rpol'], r['f_peak'], f['model'],
+-                                f['rmse'], f['bic'],
+-                                json.dumps(f['params'], ensure_ascii=False)])
+-            return self._send(out.getvalue().encode('utf-8-sig'),
+-                              'text/csv; charset=utf-8')
++                return self._json({'error': '没有可导出的结果'}, 404)
++            # 旧结果补算采纳标记（汇总表的 adoptable 列要用），只动副本
++            items = [dict(r, adopt=_adopt_of(r)) for r in items]
++            what = [w.strip() for w in (one('what') or '').split(',') if w.strip()]
++            if not what:
++                what = ['summary', 'params', 'nyquist', 'bode', 'resid']
++            # 旧前端/旧书签：data=实测点、spec=实测+拟合+残差、fit=拟合线，
++            # 现在都并进按图拆分的 nyquist/bode/resid
++            what = [{'data': 'nyquist', 'spec': 'nyquist', 'fit': 'nyquist'}
++                    .get(w, w) for w in what]
++            fmt = (one('fmt') or 'xlsx').lower()
++            header = (one('header', '1') or '1').lower() not in (
++                '0', 'false', 'no', 'off')
++            fit_all = (one('fitall', '0') or '0').lower() in (
++                '1', 'true', 'yes', 'on')
++            # 指定模型画拟合线：留空走默认（不可采纳→winner），
++            # 指定后该谱没有这条曲线就只导实测点，不偷偷换线。
++            fit_model = str(one('model', '') or '').strip()
++            try:
++                drtL = one('drtL', '0').lower() in ('1', 'true', 'yes', 'on')
++            except Exception:
++                drtL = False
++            try:
++                _order = str(one('order', '1') or '1')
++                _orders = ([1, 2] if _order == 'both'
++                           else [2 if _order == '2' else 1])
++                drt_kw = dict(
++                    mode=one('drtgrid', 'pyDRTtools') or 'pyDRTtools',
++                    lambda_method=(one('drtlmode', 'cv1se') or 'cv1se').lower(),
++                    lam=float(one('drtlambda', '1e-3') or 1e-3),
++                    shape_coeff=float(one('drtshape', '0.5') or 0.5),
++                    include_L=drtL,
++                    fast_dec=float(one('drtfastdec', '2') or 2),
++                    slow_dec=float(one('drtslowdec', '1') or 1),
++                    cv_k=int(float(one('drtcvk', '3') or 3)),
++                    cv_robust=(one('drtcvrobust', '0') or '0').lower() in (
++                        '1', 'true', 'yes', 'on'),
++                    derivative_order=_orders[0],
++                    orders=_orders,
++                )
++            except Exception:
++                drt_kw = dict(mode='pyDRTtools', lambda_method='cv1se',
++                              lam=1e-3, shape_coeff=0.5, include_L=False,
++                              fast_dec=2, slow_dec=1, cv_k=3, cv_robust=False,
++                              derivative_order=1, orders=[1])
++            try:
++                tables = export_data.build_datasets(
++                    items, specs, what, models=MODELS, drt_kw=drt_kw,
++                    kk_fn=_kk_analyze, rpol_fn=_rpol_01hz,
++                    header=header, fit_all=fit_all, fit_model=fit_model)
++            except Exception as e:
++                return self._json({'error': f'导出失败：'
++                                            f'{type(e).__name__}: {e}'}, 500)
++            if not tables:
++                return self._json({'error': '没有选中的导出内容'}, 400)
++            ts = export_data.stamp()
++            meta = {'导出时间': time.strftime('%Y-%m-%d %H:%M:%S'),
++                    '谱数': len(items),
++                    '内容': '、'.join(dict.fromkeys(t['group'] for t in tables)),
++                    '表头': '有' if header else '无（纯数值）',
++                    '拟合线': (f'指定 {fit_model}（没有该模型的谱不导拟合线）'
++                              if fit_model else
++                              ('全部候选' if fit_all else
++                               '默认：可采纳用 chosen，不可采纳用 winner')),
++                    'DRT 参数': f"λ={drt_kw['lam']:g}，"
++                                f"{drt_kw['lambda_method']}，"
++                                f"{drt_kw['mode']}，"
++                                f"阶={drt_kw['derivative_order']}"}
++            try:
++                if fmt == 'zip':
++                    data = export_data.to_zip(tables, meta)
++                    ext, ctype = 'zip', 'application/zip'
++                elif fmt == 'csv' and len(tables) == 1:
++                    data = export_data.to_csv(tables)
++                    ext, ctype = 'csv', 'text/csv; charset=utf-8'
++                else:
++                    data = export_data.to_xlsx(tables, meta)
++                    ext = 'xlsx'
++                    ctype = ('application/vnd.openxmlformats-officedocument'
++                             '.spreadsheetml.sheet')
++            except Exception as e:
++                return self._json({'error': f'打包失败：'
++                                            f'{type(e).__name__}: {e}'}, 500)
++            fn = f'EIS_export_{len(items)}sp_{ts}.{ext}'
++            return self._send(data, ctype, extra={
++                'Content-Disposition': f'attachment; filename="{fn}"'})
+         return self._json({'error': '未知端点'}, 404)
+ 
+     def do_POST(self):
