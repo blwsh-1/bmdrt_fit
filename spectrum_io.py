@@ -38,6 +38,14 @@ EXT_TEXT = (".csv", ".tsv", ".txt", ".dat", ".log", ".exp", ".z",
 EXT_XLSX = (".xlsx", ".xlsm")
 SUPPORTED_EXT = EXT_TEXT + EXT_XLSX
 
+#: xlsx 资源预算（T14）。实测 12 MB 文件 / 解压 50 MB / 30 万单元格要 13.4 s、
+#: 496 MB 堆——能跑完但代价过大，再大就会拖垮服务。这些阈值按"能容忍的上限"
+#: 取，正常 EIS 表（几十 KB、几千行）离得很远，不会误伤。
+XLSX_MAX_ZIP_MB = 64          # 压缩文件本身
+XLSX_MAX_UNZIP_MB = 256       # 全部条目解压后合计
+XLSX_MAX_SHEET_XML_MB = 96    # 所有 worksheet XML 合计（≈ 240 万单元格）
+XLSX_MAX_SHEETS = 64
+
 # xlsx（OOXML）命名空间
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _RNS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -195,6 +203,44 @@ def _shared_strings(z: zipfile.ZipFile) -> list[str]:
             for si in ET.fromstring(z.read(p)).findall(_NS + "si")]
 
 
+def xlsx_budget(path: str | Path) -> list[str]:
+    """读之前先按 zip 中央目录算预算，超了直接拒绝（T14）。
+
+    只读目录、不解压：即使文件里是 300 MB 的全零 sheet，这一步也是毫秒级，
+    不会先把内存吃光再报错。返回人话错误列表，空列表表示通过。
+    """
+    p = Path(path)
+    errs: list[str] = []
+    try:
+        size = p.stat().st_size
+    except OSError as e:
+        return [f'无法读取文件大小：{e}']
+    if size > XLSX_MAX_ZIP_MB * 1024 * 1024:
+        errs.append(f'文件 {size / 1048576:.1f} MB 超过上限 {XLSX_MAX_ZIP_MB} MB')
+        return errs                      # 已经确定拒绝，不必再开 zip
+    try:
+        with zipfile.ZipFile(p) as z:
+            infos = z.infolist()
+            total = sum(i.file_size for i in infos)
+            if total > XLSX_MAX_UNZIP_MB * 1024 * 1024:
+                errs.append(f'解压后合计 {total / 1048576:.1f} MB 超过上限 '
+                            f'{XLSX_MAX_UNZIP_MB} MB（疑似压缩炸弹或超大表）')
+            sheets = [i for i in infos
+                      if re.match(r'xl/worksheets/sheet\d+\.xml$', i.filename)]
+            if len(sheets) > XLSX_MAX_SHEETS:
+                errs.append(f'{len(sheets)} 张工作表超过上限 {XLSX_MAX_SHEETS} 张')
+            xml_bytes = sum(i.file_size for i in sheets)
+            if xml_bytes > XLSX_MAX_SHEET_XML_MB * 1048576:
+                errs.append(f'工作表 XML 合计 {xml_bytes / 1048576:.1f} MB 超过'
+                            f'上限 {XLSX_MAX_SHEET_XML_MB} MB'
+                            f'（约 {xml_bytes // 40 / 1e6:.1f} 百万单元格）')
+    except zipfile.BadZipFile:
+        errs.append('不是有效的 xlsx（zip 结构损坏或被加密）')
+    except OSError as e:
+        errs.append(f'打开 xlsx 失败：{e}')
+    return errs
+
+
 def _xlsx_sheets(path: Path) -> list[tuple[str, list[list[Any]]]]:
     """标准库读 xlsx：返回 [(sheet_name, rows)]，只取值、不读样式。"""
     with zipfile.ZipFile(path) as z:
@@ -288,6 +334,10 @@ def read_rows(path: str | Path, sheet: str | None = None
         raise ValueError(f"不支持的扩展名 {ext!r}；接受 {', '.join(SUPPORTED_EXT)}")
     notes: list[str] = []
     if ext in EXT_XLSX:
+        bad = xlsx_budget(p)
+        if bad:
+            raise ValueError('xlsx 超出资源预算：' + '；'.join(bad)
+                             + '。请先在 Excel 里另存为只含数据表的 CSV 再导入')
         try:
             sheets = _xlsx_sheets(p)
         except Exception:

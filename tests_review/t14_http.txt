@@ -1,0 +1,3 @@
+HTTP 导入压缩炸弹: status=200 ok=False 耗时=0.04s
+  error=ValueError: xlsx 超出资源预算：解压后合计 300.0 MB 超过上限 256 MB（疑似压缩炸弹或超大表）；工作表 XML 合计 300.0 MB 超过上限 96 MB（约 7.9 百万单元格）。请先在 Excel 里另存为只含数据表的 CSV 再导入
+  之后健康检查 status=200
