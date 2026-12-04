@@ -234,6 +234,47 @@ def _xlsx_fallback(path: Path) -> list[tuple[str, list[list[Any]]]]:
     return out
 
 
+def merge_duplicate_freq(f, zre, zim):
+    """重复频率点按 bm_real / fit_store 同口径取平均（组内 mean）。
+
+    三个内核原本就不一致：bm_real:213 与 fit_store:145 都是 ``np.unique`` +
+    组内取平均，面板链路只 ``argsort`` 不去重——同一份文件在面板和命令行会
+    得到不同的点权重，而且界面上看不出这件事（T13）。
+
+    这里**保持首次出现顺序**（不重排，绘图顺序不变），只把同频点的阻抗取平均。
+    返回 ``(f2, zre2, zim2, info)``，``info`` 含：
+      n_in / n_out / dup_groups / merged_points / index_map
+    ``index_map`` 是"原下标 → 新下标"，供 mask 重映射；无重复时是恒等映射。
+    """
+    f = np.asarray(f, float)
+    zre = np.asarray(zre, float)
+    zim = np.asarray(zim, float)
+    n_in = int(f.size)
+    index_map = np.arange(n_in, dtype=int)
+    info = {'n_in': n_in, 'n_out': n_in, 'dup_groups': 0,
+            'merged_points': 0, 'index_map': index_map}
+    if n_in < 2:
+        return f, zre, zim, info
+    groups: dict[float, list[int]] = {}
+    for i, v in enumerate(f.tolist()):
+        groups.setdefault(v, []).append(i)
+    if len(groups) == n_in:
+        return f, zre, zim, info
+    fu, zr, zi = [], [], []
+    index_map = np.empty(n_in, dtype=int)
+    for new_i, (v, idx) in enumerate(groups.items()):
+        fu.append(v)
+        zr.append(float(zre[idx].mean()))
+        zi.append(float(zim[idx].mean()))
+        index_map[idx] = new_i
+    info.update(n_out=len(fu),
+                dup_groups=sum(1 for idx in groups.values() if len(idx) > 1),
+                merged_points=n_in - len(fu),
+                index_map=index_map)
+    return (np.asarray(fu, float), np.asarray(zr, float),
+            np.asarray(zi, float), info)
+
+
 def read_rows(path: str | Path, sheet: str | None = None
              ) -> tuple[list[list[Any]], bool, list[str]]:
     """返回 (rows, pre_split, notes)。文本行未切列；xlsx 行已切好。

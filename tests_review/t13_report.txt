@@ -1,0 +1,15 @@
+T13 重复频率点
+========================================================
+单元：输入 8 点 → 输出 5 点，重复组 2，合并 3 点
+  频率 [np.float64(100.0), np.float64(10.0), np.float64(1.0), np.float64(0.1), np.float64(0.01)]  Zre [np.float64(3.0), np.float64(15.0), np.float64(30.0), np.float64(40.0), np.float64(45.0)]
+  index_map [np.int64(0), np.int64(0), np.int64(0), np.int64(1), np.int64(1), np.int64(2), np.int64(3), np.int64(4)]
+导入 ok=True id=dup_freq n=5 error=None
+  notes 里的重复点说明：['重复频率点 2 组（合并 3 点）已按 bm_real 同口径取平均']
+  存下来的点数 n=5（导入响应 n=5）
+拟合任务 id=cd129d04
+  任务终态=done errors=[]
+  结果行 nmask=0 chosen=V-K1-ZARC rmse=None
+========================================================
+结论：通过
+修复前（p2old）: 导入 n=8 存库 n=8 重复说明=[]
+修复后（p2srv）: 导入 n=5 存库 n=5 重复说明=['重复频率点 2 组（合并 3 点）已按 bm_real 同口径取平均']

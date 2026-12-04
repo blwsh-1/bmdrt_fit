@@ -1199,6 +1199,12 @@ def _apply_mask(f, z, mask):
         f, z = f[keep], z[keep]
         if f.size < 4:
             raise ValueError(f'屏蔽后只剩 {f.size} 个点，至少要留 4 个')
+    # T13 兜底：正常入口（导入 / 快照 / 启动恢复）都已把重复频率点合并并写进
+    # notes。这里若还能看到重复，说明数据绕过了那些入口——直接报错，不能让
+    # 同一个频点按两次权重静默进残差（bm_real / fit_store 都是取平均的）。
+    if np.unique(f).size != f.size:
+        raise ValueError(f'该谱含 {f.size - np.unique(f).size} 个重复频率点，'
+                         f'请重新导入（导入时会按 bm_real 同口径取平均）')
     return f, z
 
 

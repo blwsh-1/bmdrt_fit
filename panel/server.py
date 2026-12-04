@@ -189,6 +189,23 @@ def _snap_check_spectra(sp):
                 break
         if bad:
             continue
+        # T13：旧快照可能带着重复频率点（面板以前不去重）。这里合并掉，
+        # 并把 mask 下标按 index_map 重映射——先合并再校验 mask，否则长度对不上。
+        f2, zre2, zim2, dup = spectrum_io.merge_duplicate_freq(f, zre, zim)
+        if dup['dup_groups']:
+            v = dict(v)
+            v['f'] = [float(x) for x in f2]
+            v['zre'] = [float(x) for x in zre2]
+            v['zim'] = [float(x) for x in zim2]
+            m0 = v.get('mask')
+            if isinstance(m0, list) and all(
+                    isinstance(i, int) and not isinstance(i, bool)
+                    and 0 <= i < len(f) for i in m0):
+                v['mask'] = sorted({int(dup['index_map'][i]) for i in m0})
+            v['notes'] = list(v.get('notes') or []) + [
+                f"载入快照时合并重复频率点 {dup['dup_groups']} 组"
+                f"（{dup['merged_points']} 点），与 bm_real 同口径取平均"]
+            f = v['f']
         m = v.get('mask')
         if m is not None and (not isinstance(m, list)
                               or any(not isinstance(i, int) or isinstance(i, bool)
@@ -205,8 +222,26 @@ def _load_state():
         return
     try:
         data = json.loads(_STATE_FILE.read_text(encoding='utf-8'))
+        sp = data.get('spectra') or {}
+        # T13：旧 state.json 可能是去重前写入的。恢复时合并一次并写进 notes，
+        # 保证"拟合输入里没有重复点"对所有入口都成立。
+        for _k, _v in list(sp.items()):
+            try:
+                _f2, _r2, _i2, _d = spectrum_io.merge_duplicate_freq(
+                    _v.get('f') or [], _v.get('zre') or [], _v.get('zim') or [])
+            except Exception:
+                continue
+            if _d['dup_groups']:
+                _v = dict(_v)
+                _v['f'] = [float(x) for x in _f2]
+                _v['zre'] = [float(x) for x in _r2]
+                _v['zim'] = [float(x) for x in _i2]
+                _v['notes'] = list(_v.get('notes') or []) + [
+                    f"启动恢复时合并重复频率点 {_d['dup_groups']} 组"
+                    f"（{_d['merged_points']} 点），与 bm_real 同口径取平均"]
+                sp[_k] = _v
         with LOCK:
-            STATE['spectra'].update(data.get('spectra') or {})
+            STATE['spectra'].update(sp)
             STATE['results'].update(data.get('results') or {})
             STATE['trash'].update(data.get('trash') or {})
             STATE['trash_dropped'] = int(data.get('trash_dropped') or 0)
@@ -428,6 +463,20 @@ def _parse_upload(payload: dict) -> dict:
         ok = np.isfinite(p.f).all() and np.isfinite(z.real).all() and np.isfinite(z.imag).all()
         if not ok or len(p.f) < 4 or np.any(p.f <= 0):
             return {'ok': False, 'error': '频率/阻抗含非有限值或频点不足 4 个'}
+        # T13：重复频率点在这里合并，和 bm_real / fit_store 同口径（组内取平均）。
+        # 以前面板只 argsort，重复点按两次权重进残差，同一份文件在面板与命令行
+        # 结果不同，且界面上完全看不出来。合并放在原始校验之后：先按文件本身的
+        # 点数判"够不够"，再合并；合并后不够 4 点时单独报，别混成"频点不足"。
+        p.f, zre, zim, _dup = spectrum_io.merge_duplicate_freq(p.f, zre, zim)
+        if _dup['dup_groups']:
+            notes.append(f"重复频率点 {_dup['dup_groups']} 组"
+                         f"（合并 {_dup['merged_points']} 点）已按 bm_real "
+                         f"同口径取平均")
+            if p.f.size < 4:
+                return {'ok': False,
+                        'error': f'合并 {_dup["merged_points"]} 个重复频率点后'
+                                 f'只剩 {p.f.size} 点，至少要 4 个'}
+            z = zre + 1j*zim*sign
         data_hash = hashlib.md5(
             np.ascontiguousarray(p.f, float).tobytes()
             + np.ascontiguousarray(z.real, float).tobytes()
