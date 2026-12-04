@@ -37,6 +37,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import re
 import sys
 import threading
@@ -108,17 +109,35 @@ _STATE_FILE = WS / 'state.json'
 def _save_state():
     """落盘会话状态；T08：返回 (ok, err)，调用方必须把失败透出给前端，
     不能内存改了就当成功。原子替换保证失败时旧档完整。"""
+    tmp = None
     try:
         data = {'spectra': STATE['spectra'], 'results': STATE['results'],
                 'trash': STATE.get('trash') or {},
                 'trash_dropped': int(STATE.get('trash_dropped') or 0)}
-        tmp = _STATE_FILE.with_suffix('.tmp')
+        # 临时文件名必须每次唯一：以前固定叫 state.tmp，两个请求同时保存时
+        # 一个正在写、另一个已经 replace，直接 PermissionError（WinError 32），
+        # 界面就冒出「状态保存失败」的假告警。用 uuid 分开各写各的。
+        tmp = _STATE_FILE.with_name(f'state.{uuid.uuid4().hex[:8]}.tmp')
         tmp.write_text(json.dumps(_finite(data), ensure_ascii=False),
                        encoding='utf-8')
-        tmp.replace(_STATE_FILE)          # 原子替换，写一半不会损坏旧档
-        return True, None
+        # Windows 上 replace 目标被别的句柄占用（并发保存/杀软扫描）会失败，
+        # 短暂重试几次即可；失败也不影响旧档（原子替换）。
+        last = None
+        for i in range(5):
+            try:
+                os.replace(tmp, _STATE_FILE)
+                return True, None
+            except OSError as e:
+                last = e
+                time.sleep(0.05 * (i + 1))
+        raise last
     except Exception as e:                # pragma: no cover
         print(f'[state] 保存失败：{type(e).__name__}: {e}', flush=True)
+        if tmp is not None:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
         return False, f'{type(e).__name__}: {e}'
 
 

@@ -1,0 +1,39 @@
+修复前：20 线程并发保存（D:/Temp/p2old）
+============================================================
+[state] 已恢复 1 条谱、0 条结果、0 条回收站
+[state] 保存失败：PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'D:\\Temp\\tmp_mumk6vh\\state.tmp' -> 'D:\\Temp\\tmp_mumk6vh\\state.json'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+[state] 保存失败：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+目标=D:/Temp/p2old
+20 次并发保存：成功 3，失败 17
+  失败样例：PermissionError: [Errno 13] Permission denied: 'D:\\Temp\\tmp_mumk6vh\\state.tmp'
+  失败样例：PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'D:\\Temp\\tmp_mumk6vh\\state.tmp' -> 'D:\\Temp\\tmp_mumk6vh\\state.json'
+残留临时文件：[]
+落盘可解析：谱 30 条，trash_dropped=None
+结论：失败
+
+
+修复后：20 线程并发保存（D:/Temp/p2srv）
+============================================================
+[state] 已恢复 50 条谱、0 条结果、0 条回收站
+目标=D:/Temp/p2srv
+20 次并发保存：成功 20，失败 0
+残留临时文件：[]
+落盘可解析：谱 30 条，trash_dropped=3
+结论：通过
+
+
