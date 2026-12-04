@@ -446,7 +446,7 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
     # 收敛判据：1e-9 与 1e-11 的 Rwp 差 <1e-5 个百分点（实测），
     # 但 nfev 少一半以上。1e-11 已在双精度极限附近空转。
     nfev_cap = int(min(3000, max(800, 160*m['nparam'])))
-    best = None; costs = []
+    best = None; costs = []; conv_flags = []
     for k in range(n_tot):
         if k < len(starts):
             p0 = starts[k]
@@ -459,11 +459,24 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
         except Exception:
             continue
         costs.append(sol.cost)
+        # T02：逐起点记录收敛状态（scipy 语义：status=0 为 max_nfev 用尽
+        # 且无改进，success=False）。此前只按 sol.cost 选 best，未收敛解
+        # 与收敛解无区别地参与排名和采纳。
+        conv_flags.append(bool(getattr(sol, 'success', True))
+                          and int(getattr(sol, 'status', 1)) != 0)
         if best is None or sol.cost < best.cost:
             best = sol
     if best is None:                    # 全部起点异常：退回初值
         raise RuntimeError(f'{model} 所有起点优化失败')
     costs = np.array(costs)
+    opt = dict(converged=bool(getattr(best, 'success', True))
+               and int(getattr(best, 'status', 1)) != 0,
+               success=bool(getattr(best, 'success', True)),
+               status=int(getattr(best, 'status', 1)),
+               nfev=int(getattr(best, 'nfev', len(costs))),
+               message=str(getattr(best, 'message', '') or '')[:160],
+               n_starts=len(conv_flags),
+               n_unconv=sum(1 for c in conv_flags if not c))
     p = best.x.copy()
     zm = m['z'](w, p)
     r = zm-z
@@ -471,7 +484,11 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
     n = 2*len(z); k = m['nparam']
     bic = float(n*np.log(max(best.cost*2/n, 1e-30))+k*np.log(n))
     out = dict(model=model, params=m['unpack'](p), p=p, rmse=rmse, bic=bic,
-               zmodel=zm)
+               zmodel=zm, opt=opt)
+    if not opt['converged']:
+        # 与 bmdrt 链同一键名（2103 行同款）：decide 的采纳池据此把未收敛
+        # 候选排除在「全池最优」基准外，候选页 verdict 也据此写明剔除原因。
+        out['params']['unconverged'] = True
     if diag:
         pn = m.get('param_names') or []
         # Q 贴界：按该参数**实际**的 lo/hi（V-K* 的 Q 边界是数据相关的），
@@ -706,6 +723,11 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
         hard, warn = [], []
         if dg.get('skipped', False):
             hard.append(dg.get('skip_reason') or 'C4 剪枝跳过')
+        _op = dg.get('opt') or {}
+        if _op and _op.get('converged') is False:
+            hard.append(f"优化未收敛（status={_op.get('status')} "
+                        f"nfev={_op.get('nfev')}：{_op.get('message') or ''}"
+                        f"）｜起点未收敛 {_op.get('n_unconv')}/{_op.get('n_starts')}")
         md_ = MODELS.get(m) or {}
         if md_.get('custom'):
             # 任意拓扑里「第一个 R」不等于高频截距（中间可能还串着别的 R），
@@ -899,7 +921,9 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
     # ---- 候选排序（多输出）----
     def _verdict(m):
         if m == chosen:
-            return '采纳（残差超门槛）' if adopt else '采纳'
+            _unc = bool((fits[m].get('params') or {}).get('unconverged'))
+            _base = '采纳（残差超门槛）' if adopt else '采纳'
+            return _base + ('（未收敛）' if _unc else '')
         if m == fallback:
             return '回退'
         if diag[m]['hard']:

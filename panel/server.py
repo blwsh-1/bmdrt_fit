@@ -440,7 +440,12 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                                        or None),
                                corr_top=(list(r['corr_top'][:2])
                                          + [round(float(r['corr_top'][2]), 4)]
-                                         if r.get('corr_top') else None))
+                                         if r.get('corr_top') else None),
+                               # T02：优化器状态（LS 候选才有）。未收敛候选在
+                               # decide 里已判剔除，这里把 status/nfev/消息一并
+                               # 落盘，界面、快照、导出都能看到终止原因。
+                               opt=(r['opt'] if isinstance(r.get('opt'), dict)
+                                    else None))
                     fit_rows.append(row)
                 cm = out['chosen']
                 zfit = (out['fits'][cm]['zmodel'] if cm else None)

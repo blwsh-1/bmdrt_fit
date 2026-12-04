@@ -164,6 +164,19 @@ def _fit_row(rec, model):
                  if q.get('model') == model), None)
 
 
+def _opt_status(q):
+    """T02：候选行的优化器状态短标签 + 终止原因（LS 才有；贝叶斯行留空）。"""
+    op = (q or {}).get('opt')
+    if not isinstance(op, dict):
+        p = (q or {}).get('params') or {}
+        return ('未收敛' if p.get('unconverged') else '', '')
+    if op.get('converged'):
+        return ('收敛', f"nfev={op.get('nfev')} 起点未收敛"
+                        f"{op.get('n_unconv')}/{op.get('n_starts')}")
+    return ('未收敛', f"status={op.get('status')} nfev={op.get('nfev')} "
+                      f"{op.get('message') or ''}")
+
+
 def _model_at(rec, model, f, models):
     """用已拟合参数在给定频点上正演；参数缺失返回 None。
 
@@ -304,7 +317,8 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
     if 'summary' in want:
         hdr = ['sample', 'condition', 'potential_V', 'chosen_model',
                'winner_model', 'adoptable', 'metric_model', 'fit_model',
-               'n_points', 'n_masked', 'Rs_ohm', 'Rpol_ohm', 'f_peak_Hz',
+               'n_points', 'n_masked', 'opt_status', 'Rs_ohm', 'Rpol_ohm',
+               'f_peak_Hz',
                'Rwp_pct', 'Rwp_w_pct', 'rmse', 'BIC', 'ACF',
                'n_candidates', 'reason']
         rows = []
@@ -319,12 +333,14 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
             # 数值门的候选」、残差已超门槛（fit_engine.ADOPT_RATIO）——这种
             # 模型的 Rct/τ 不能引用，汇总表里必须能一眼筛掉。
             _ad = r.get('adopt') or {}
+            _os = _opt_status(q)
             rows.append([
                 _sample(r), r.get('condition') or '', _pot(r),
                 ch, r.get('winner') or '',
                 0 if (ch == 'NONE' or _unadoptable(r)) else 1, mm or '', fm,
                 len(sp.get('f') or r.get('f') or []),
                 int(r.get('nmask') or len(sp.get('mask') or [])),
+                '｜'.join(x for x in _os if x),
                 _f(r.get('Rs_hf')), _f(r.get('Rpol')), _f(r.get('f_peak')),
                 _f(q.get('rwp')), _f(q.get('rwp_w')), _f(q.get('rmse')),
                 _f(q.get('bic')), _f(q.get('acf')),
@@ -334,7 +350,8 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
 
     if 'params' in want:
         hdr = ['sample', 'potential_V', 'model', 'family', 'is_chosen',
-               'is_winner', 'is_fitline', 'gate', 'rmse', 'BIC', 'Rwp_pct',
+               'is_winner', 'is_fitline', 'gate', 'opt_status', 'opt_msg',
+               'rmse', 'BIC', 'Rwp_pct',
                'Rwp_w_pct', 'ACF'] + pnames
         rows = []
         for r in recs:
@@ -348,12 +365,13 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
             for q in (r.get('fits') or []):
                 pa = q.get('params') or {}
                 mname = q.get('model')
+                _os = _opt_status(q)
                 rows.append([
                     _sample(r), _pot(r), mname, _family(mname),
                     1 if mname == ch else 0,
                     1 if mname == r.get('winner') else 0,
                     1 if mname == fm else 0,
-                    gates.get(mname, ''),
+                    gates.get(mname, ''), _os[0], _os[1],
                     _f(q.get('rmse')), _f(q.get('bic')),
                     _f(q.get('rwp')), _f(q.get('rwp_w')), _f(q.get('acf')),
                 ] + [_f(pa.get(k)) for k in pnames])
