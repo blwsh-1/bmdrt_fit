@@ -12,6 +12,7 @@ NUTS 仍可经 bmdrt.py 原入口跑，面板不替代、不改写它的产物�
 from __future__ import annotations
 
 import re
+import threading
 import numpy as np
 from scipy.optimize import least_squares
 
@@ -1992,6 +1993,14 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     return dict(out_v, fits=fits, dec=dec, chosen=chosen)
 
 
+# T04：bm_real 内核用模块全局（KW/OUT）传配置，redirect_stdout 是进程级，
+# 内核 API 没有逐任务参数入口——两个 bmdrt_auto 并发时后者会改写前者的
+# seed/输出目录（已复现：job0 退出时读到 job1 的 seed）。这里把
+# 「写全局 → 跑内核 → 恢复」整段互斥，**只串行化 bmdrt_auto 之间**；
+# LS 与普通贝叶斯链的配置本来就是逐调用传参，不受这把锁影响。
+_BMDRT_AUTO_LOCK = threading.Lock()
+
+
 def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                             mask=None):
     import io
@@ -2047,38 +2056,40 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
         except Exception:
             k_force, k_hint = None, None
 
-    old_kw, old_out = dict(bm_real.KW), bm_real.OUT
-    try:
-        # 采样预算直接用 bmdrt 代码默认（bm_real.KW：3000/1000/3 链），
-        # 面板不下调、不覆盖——此前下调预算是 K=2/K=3 门禁失败、
-        # 候选曲线不可信的总根源。只有显式传 cfg 才覆盖（不常用）。
-        if cfg:
-            bm_real.KW.update(n_warmup=int(cfg.get('n_warmup', bm_real.KW.get('n_warmup', 3000))),
-                              n_samples=int(cfg.get('n_samples', bm_real.KW.get('n_samples', 1000))),
-                              num_chains=max(int(cfg.get('num_chains', bm_real.KW.get('num_chains', 3))), 1),
-                              seed=int(cfg.get('seed', bm_real.KW.get('seed', 0))))
-        bm_real.OUT = outdir
-        # 只跑一个 K 用 krange='K,K' 而不是 K_force：
-        #   · `ks = list(range(lo, hi+1))` 同样只得到 [K]；
-        #   · K_force 路径会跳过 `skipped_K` 的初始化（bm_real.py 2910 行只在
-        #     非 K_force 分支里赋值），而 3152 行无条件读它 → UnboundLocalError。
-        #   · 传 krange 会让 large_k_opt_in=True，顺带避开 2911 行把 hi 降级的
-        #     "播种前跳过 K"分支（LARGE_K_MIN=4）。
-        if k_force:
-            kr = f'{int(k_force)},{int(k_force)}'
-        else:
-            kr = '1,3'
-        with contextlib.redirect_stdout(io.StringIO()):
-            best = bm_real.run(str(tmp), krange=kr,
-                               auto_mechanism=True, include_L=None,
-                               kk_mode='warn', flip_im=False, quick=False,
-                               seed=int(cfg.get('seed', bm_real.KW.get('seed', 0))),
-                               likelihood=('perpoint' if sig_mode == 'modulus'
-                                           else 'free'),
-                               ref_rwp=False)
-    finally:
-        bm_real.KW.clear(); bm_real.KW.update(old_kw)
-        bm_real.OUT = old_out
+    with _BMDRT_AUTO_LOCK:
+        old_kw, old_out = dict(bm_real.KW), bm_real.OUT
+        try:
+            # 采样预算直接用 bmdrt 代码默认（bm_real.KW：3000/1000/3 链），
+            # 面板不下调、不覆盖——此前下调预算是 K=2/K=3 门禁失败、
+            # 候选曲线不可信的总根源。只有显式传 cfg 才覆盖（不常用）。
+            if cfg:
+                bm_real.KW.update(
+                    n_warmup=int(cfg.get('n_warmup', bm_real.KW.get('n_warmup', 3000))),
+                    n_samples=int(cfg.get('n_samples', bm_real.KW.get('n_samples', 1000))),
+                    num_chains=max(int(cfg.get('num_chains', bm_real.KW.get('num_chains', 3))), 1),
+                    seed=int(cfg.get('seed', bm_real.KW.get('seed', 0))))
+            bm_real.OUT = outdir
+            # 只跑一个 K 用 krange='K,K' 而不是 K_force：
+            #   · `ks = list(range(lo, hi+1))` 同样只得到 [K]；
+            #   · K_force 路径会跳过 `skipped_K` 的初始化（bm_real.py 2910 行只在
+            #     非 K_force 分支里赋值），而 3152 行无条件读它 → UnboundLocalError。
+            #   · 传 krange 会让 large_k_opt_in=True，顺带避开 2911 行把 hi 降级的
+            #     "播种前跳过 K"分支（LARGE_K_MIN=4）。
+            if k_force:
+                kr = f'{int(k_force)},{int(k_force)}'
+            else:
+                kr = '1,3'
+            with contextlib.redirect_stdout(io.StringIO()):
+                best = bm_real.run(str(tmp), krange=kr,
+                                   auto_mechanism=True, include_L=None,
+                                   kk_mode='warn', flip_im=False, quick=False,
+                                   seed=int(cfg.get('seed', bm_real.KW.get('seed', 0))),
+                                   likelihood=('perpoint' if sig_mode == 'modulus'
+                                               else 'free'),
+                                   ref_rwp=False)
+        finally:
+            bm_real.KW.clear(); bm_real.KW.update(old_kw)
+            bm_real.OUT = old_out
         try: tmp.unlink()
         except OSError: pass
 
