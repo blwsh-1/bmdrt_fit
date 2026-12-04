@@ -890,7 +890,7 @@ function renderStyleEditor(){
     $('styleid').innerHTML='<option value="">尚无结果</option>';
     return;
   }
-  $('styleid').innerHTML=results.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+  $('styleid').innerHTML=results.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
   $('styleid').value=results.some(r=>r.id===cur)?cur:results[0].id;
   loadStyleEditor();
 }
@@ -1280,7 +1280,6 @@ $('engine').onchange=()=>{updateEngine();fillFamilies();};
 if($('bayessig'))$('bayessig').addEventListener('change',updateEngine);
 updateEngine();
 let lastSpecSig='', lastResSig='';
-function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
 // 服务端一旦把 inf/nan 写进 JSON（字面量 Infinity/NaN），JSON.parse 会整段拒绝，
 // 界面就静默停在「尚无结果」。这里把解析失败变成一条看得见的错误。
 function jget(url){
@@ -1298,7 +1297,7 @@ function refresh(){
     const sig=JSON.stringify(specs);
     if(sig===lastSpecSig)return;
     lastSpecSig=sig;
-    $('slist').innerHTML=specs.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.n}</td><td>${s.fmin.toFixed(2)}–${s.fmax.toFixed(0)}</td><td><input class="condinp" data-id="${esc(s.id)}" value="${esc(s.condition||'')}" style="width:74px" title="OER / 环氧化；改完按 Enter 或失焦生效"></td><td style="font-size:12px" title="${esc((s.notes||[]).join('\n'))}">${esc((s.notes||[]).filter(x=>x.includes('号')).join('; '))}</td><td><button class="delspek" data-id="${s.id}" title="删除该谱">×</button></td></tr>`).join('')||'<tr><td colspan=6>尚未导入</td></tr>';
+    $('slist').innerHTML=specs.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.n}</td><td>${s.fmin.toFixed(2)}–${s.fmax.toFixed(0)}</td><td><input class="condinp" data-id="${esc(s.id)}" value="${esc(s.condition||'')}" style="width:74px" title="OER / 环氧化；改完按 Enter 或失焦生效"></td><td style="font-size:12px" title="${esc((s.notes||[]).join('\n'))}">${esc((s.notes||[]).filter(x=>x.includes('号')).join('; '))}</td><td><button class="delspek" data-id="${esc(s.id)}" title="删除该谱">×</button></td></tr>`).join('')||'<tr><td colspan=6>尚未导入</td></tr>';
     // 02 页的谱下拉与 01 谱表同步（保持当前选中项）
     const ckcur=$('ckid')?$('ckid').value:'';
     if($('ckid')){
@@ -1334,7 +1333,7 @@ function refresh(){
         // T05-T07：拟合期间谱被删/替换/改坏点时服务端标 stale，结果行必须
         // 显式过期，不能长得像当前输入的可信结果。
         const stale=r.stale?`<span class="tag r" title="${esc('过期结果：'+r.stale+'。请重新拟合')}">⏳过期</span> `:'';
-        return `<tr data-id="${r.id}"><td><input type="checkbox" class="pickres" value="${r.id}" aria-label="勾选 ${esc(r.name)} 用于出图"${checkedIds.has(r.id)?' checked':''}></td><td>${r.name}</td><td class="num">${r.potential_V??'—'}</td><td class="num">${r.current_mA??'—'}</td><td>${stale}<span class="tag${ad?' r':''}" title="${esc(adTip||modelTip(r.chosen))}">${ad?'⚠ ':''}${NAME_LABEL[r.chosen]||r.chosen}</span></td><td>${rankCell(r)}</td><td class="num">${r.Rs_hf}</td><td class="num">${r.Rpol}</td><td class="num">${r.f_peak}</td><td class="num">${f.rwp!=null?f.rwp+' / '+(f.rwp_w??'—'):'—'}</td><td class="reason"><div class="resreason${resExpanded.has(r.id)?' expanded':''}" title="${esc(r.reason||'')}">${r.reason}</div><button type="button" class="reason-toggle" aria-label="展开或收起理由全文" aria-expanded="${resExpanded.has(r.id)?'true':'false'}">${resExpanded.has(r.id)?'收起':'展开'}</button></td><td style="text-align:center"><button class="mini exone" data-id="${r.id}" title="只导出这一条谱（汇总/参数/数据点/拟合曲线，xlsx）">↓</button></td></tr>`;
+        return `<tr data-id="${esc(r.id)}"><td><input type="checkbox" class="pickres" value="${esc(r.id)}" aria-label="勾选 ${esc(r.name)} 用于出图"${checkedIds.has(r.id)?' checked':''}></td><td>${esc(r.name)}</td><td class="num">${esc(r.potential_V??'—')}</td><td class="num">${esc(r.current_mA??'—')}</td><td>${stale}<span class="tag${ad?' r':''}" title="${esc(adTip||modelTip(r.chosen))}">${ad?'⚠ ':''}${esc(NAME_LABEL[r.chosen]||r.chosen)}</span></td><td>${rankCell(r)}</td><td class="num">${esc(r.Rs_hf)}</td><td class="num">${esc(r.Rpol)}</td><td class="num">${esc(r.f_peak)}</td><td class="num">${f.rwp!=null?f.rwp+' / '+(f.rwp_w??'—'):'—'}</td><td class="reason"><div class="resreason${resExpanded.has(r.id)?' expanded':''}" title="${esc(r.reason||'')}">${esc(r.reason)}</div><button type="button" class="reason-toggle" aria-label="展开或收起理由全文" aria-expanded="${resExpanded.has(r.id)?'true':'false'}">${resExpanded.has(r.id)?'收起':'展开'}</button></td><td style="text-align:center"><button class="mini exone" data-id="${esc(r.id)}" title="只导出这一条谱（汇总/参数/数据点/拟合曲线，xlsx）">↓</button></td></tr>`;
       }).join('')||'<tr><td colspan=12>尚无结果，先导入并拟合</td></tr>';      renderStyleEditor();
       uniModelOptions();
       renderPlotPick();
@@ -2084,7 +2083,9 @@ function fmtSci(v){
   if(v!==0&&(Math.abs(v)<1e-3||Math.abs(v)>=1e4))return v.toExponential(2);
   return Number(v.toPrecision(4)).toString();
 }
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// T16：全页唯一的转义实现。以前有两份（1283 那份漏了 > 和 '），靠函数提升
+// 后者覆盖前者，改错一处就会静默降级。null/undefined 统一成空串。
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 // 点图形按钮后把预览滚到眼前；自动重绘不滚动，避免改参数时页面乱跳
 function switchPlot(kind){
   if(kind==='drt'&&$('drtsec'))$('drtsec').open=true;
@@ -2296,7 +2297,7 @@ function candPaint(){
     const dtag=(d===null||d===undefined)?'—'
       :(d<2?`<span class="tag">${d}</span>`
         :(d<10?`<span class="tag b">${d}</span>`:`<span class="tag g">${d}</span>`));
-    const wse=r.worst_se?`${r.worst_se.name} ±${r.worst_se.pct}%`:'—';
+    const wse=r.worst_se?`${esc(r.worst_se.name)} ±${esc(r.worst_se.pct)}%`:'—';
     const wcls=r.worst_se&&r.worst_se.pct>50?'style="color:var(--err-2);font-weight:600"':'';
     const bt=r.at_bound&&r.at_bound.length?`<span class="tag r" title="参数顶在优化边界上：${esc(r.at_bound.join('、'))}">贴界</span>`:'';
     const same=r.same_as?`<span class="tag g" title="与第 ${r.same_as} 名残差逐位相同：不同拓扑在这里是同一个解">≡#${r.same_as}</span>`:'';

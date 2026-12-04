@@ -1,0 +1,61 @@
+T16 动态 HTML 特殊字符：修复前 vs 修复后
+============================================================
+
+[修复前 panel.html（HEAD 之前版本，D:/Temp/p2old）]
+目标文件：D:/Temp/p2old/panel/panel.html
+静态检查：function esc 定义了 2 份（应为 1）
+[结果行] 长度=945 含可执行 <img>=true
+  片段：<tr data-id="<img src=x onerror=alert(1)>"><td><input type="checkbox" class="pickres" value="<img src=x onerror=alert(1)>" aria-label="勾选 &lt;img src=x onerror=alert(1)&gt; 用于出图"></td><td><img src=x o
+[样式下拉] 定位不到模板（标记都不存在）
+
+未转义的 HTML 插值：[
+ {
+  "lineNo": 893,
+  "expr": "r.id"
+ },
+ {
+  "lineNo": 893,
+  "expr": "r.name"
+ },
+ {
+  "lineNo": 1301,
+  "expr": "s.id"
+ },
+ {
+  "lineNo": 1337,
+  "expr": "r.id"
+ },
+ {
+  "lineNo": 1337,
+  "expr": "r.id"
+ },
+ {
+  "lineNo": 1337,
+  "expr": "r.name"
+ },
+ {
+  "lineNo": 1337,
+  "expr": "NAME_LABEL[r.chosen]||r.chosen"
+ },
+ {
+  "lineNo": 1337,
+  "expr": "r.reason"
+ },
+ {
+  "lineNo": 1337,
+  "expr": "r.id"
+ }
+]
+
+结论：失败
+
+[修复后 panel.html（当前仓库）]
+目标文件：D:\bmdrt_fit\panel\panel.html
+[结果行] 长度=1011 含可执行 <img>=false
+  片段：<tr data-id="&lt;img src=x onerror=alert(1)&gt;"><td><input type="checkbox" class="pickres" value="&lt;img src=x onerror=alert(1)&gt;" aria-label="勾选 &lt;img src=x onerror=alert(1)&gt; 用于出图"></td><td>
+[样式下拉] 长度=94 含可执行 <img>=false
+  片段：<option value="&lt;img src=x onerror=alert(1)&gt;">&lt;img src=x onerror=alert(1)&gt;</option>
+
+未转义的 HTML 插值：无
+
+结论：通过
