@@ -89,6 +89,9 @@ CUSTOM_LOCK = threading.Lock()
 #: 请求体上限。导入是 base64 后的 xlsx，单个 12 MB 的文件 base64 后约 16 MB；
 #: 一次拖三个已到极限。64 MB 足够，超出在读之前就拒（T15）。
 MAX_BODY = 64 * 1024 * 1024
+#: 任务历史保留上限（只算已结束的）。运行中/排队的一条都不删（T17）。
+MAX_JOBS = 200
+_JOB_LIVE = ('queued', 'running')
 SAFE = re.compile(r'^[A-Za-z0-9_\-\u4e00-\u9fff\.,\s\(\)\[\]]+$')
 
 # --------------------------------------------------------------------------
@@ -224,6 +227,25 @@ def _snap_rows():
                          f'{ts[9:11]}:{ts[11:13]}:{ts[13:15]}'),
             'n_spectra': int(m.group(2)), 'n_results': int(m.group(3))})
     return rows
+
+
+def _prune_jobs():
+    """丢掉最老的已结束任务，只留 MAX_JOBS 条历史。调用方必须已持 LOCK。
+
+    T17：旧实现从不清理，STATE['jobs'] 单调增长（jobs 不落盘，重启才清空）。
+    只在新建任务时触发一次，代价可忽略。state 不是 queued/running 的一律视为
+    已结束；运行中/排队的一条都不动，避免「刚提交就查不到」。
+    """
+    done = [(j.get('started') or 0.0, jid)
+            for jid, j in STATE['jobs'].items()
+            if j.get('state') not in _JOB_LIVE]
+    if len(done) <= MAX_JOBS:
+        return 0
+    done.sort()
+    drop = done[:len(done) - MAX_JOBS]
+    for _, jid in drop:
+        STATE['jobs'].pop(jid, None)
+    return len(drop)
 
 
 def _trash_put(sid, spec, result):
@@ -2670,6 +2692,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE['jobs'][job_id] = dict(id=job_id, state='queued', total=len(ids),
                                              done=0, current='', errors=[],
                                              started=time.time())
+                _prune_jobs()
             th = threading.Thread(target=_run_fit,
                                   args=(job_id, ids, models, n_starts, auto,
                                         engine, bayes, allow_extrapolate,
