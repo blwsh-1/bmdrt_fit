@@ -338,7 +338,7 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
 
     if 'summary' in want:
         hdr = ['sample', 'condition', 'potential_V', 'chosen_model',
-               'winner_model', 'adoptable', 'metric_model', 'fit_model',
+               'winner_model', 'adoptable', 'stale', 'metric_model', 'fit_model',
                'n_points', 'n_masked', 'opt_status', 'Rs_ohm', 'Rpol_ohm',
                'f_peak_Hz',
                'Rwp_pct', 'Rwp_w_pct', 'rmse', 'BIC', 'ACF',
@@ -359,7 +359,8 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
             rows.append([
                 _sample(r), r.get('condition') or '', _pot(r),
                 ch, r.get('winner') or '',
-                0 if (ch == 'NONE' or _unadoptable(r)) else 1, mm or '', fm,
+                0 if (ch == 'NONE' or _unadoptable(r)) else 1,
+                str(r.get('stale') or ''), mm or '', fm,
                 len(sp.get('f') or r.get('f') or []),
                 int(r.get('nmask') or len(sp.get('mask') or [])),
                 '｜'.join(x for x in _os if x),

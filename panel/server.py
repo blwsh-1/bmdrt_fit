@@ -385,6 +385,10 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                 continue
             try:
                 _mask = rec.get('mask') or []
+                # T05–T07：记录启动时的输入版本（数据 hash + mask）。完成时
+                # 谱已删 → 丢弃不写回；输入变了 → 写回但标过期，不伪装成
+                # 当前谱的结果。
+                _dh0 = rec.get('data_hash') or ''
                 out = fit_spectrum(np.array(rec['f']), np.array(rec['zre']),
                                    np.array(rec['zim']), models=models,
                                    n_starts=n_starts, auto=auto,
@@ -474,8 +478,27 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                 if pot_use is None or not np.isfinite(pot_use):
                     pot_use = pot_inf
                 with LOCK:
+                    # T05–T07：完成时先对版本。谱已被删除/清空 → 直接丢弃
+                    # （不重建孤立结果）；数据或 mask 变了 → 结果仍落盘但
+                    # 标 stale，不伪装成当前输入算出的结果。
+                    _cur = STATE['spectra'].get(sid)
+                    if _cur is None:
+                        STATE['jobs'][job_id]['errors'].append(
+                            f'{sid}: 结果已丢弃（谱在拟合期间被删除）')
+                        continue
+                    _stale = ''
+                    if (_cur.get('data_hash') or '') != _dh0:
+                        _stale = '谱数据在拟合期间被替换（快照加载/重新导入）'
+                    _mask_now = list(_cur.get('mask') or [])
+                    if not _stale and _mask_now != list(_mask):
+                        _n = len(_mask_now)
+                        _stale = (f'坏点在拟合期间已改为 {_n} 个'
+                                  f'（本结果按 {len(_mask)} 个坏点计算）')
                     STATE['results'][sid] = dict(
-                        id=sid, name=rec['name'], chosen=cm or 'NONE',
+                        id=sid, name=_cur.get('name', rec['name']),
+                        chosen=cm or 'NONE',
+                        stale=_stale or None,
+                        stale_mask=list(_mask_now),
                         condition=cond_use,
                         current_mA=(None if rec.get('current_mA') is None
                                     else round(float(rec['current_mA']), 4)),
