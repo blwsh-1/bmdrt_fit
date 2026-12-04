@@ -103,7 +103,29 @@ def load_spectrum_csv(path, fscale: float | None = None, zscale: float = 1.0):
     elif i_mag is not None and i_ph is not None \
             and i_mag < A.shape[1] and i_ph < A.shape[1]:
         mag, ph = A[:, i_mag], A[:, i_ph].astype(float)
-        if not any("rad" in h for h in names) and np.nanmax(np.abs(ph)) > 7.0:
+        # T01 修复：单位判定与 bm_real / spectrum_io.phase_unit 同口径，
+        # 只看相位列名（旧实现扫全部列名，"radius" 都会误触发弧度分支），
+        # 判不出时报错而不是猜（旧实现 ">7 才转"会把近纯阻谱的 3° 当 3 rad）。
+        try:
+            from spectrum_io import phase_unit
+        except ImportError:          # 本模块可独立分发时的同式回退
+            def phase_unit(ph, ph_name=""):
+                nm = str(ph_name or '').lower()
+                if 'deg' in nm or '°' in nm or 'degree' in nm:
+                    return 'deg'
+                if 'rad' in nm:
+                    return 'rad'
+                arr = np.asarray(ph, float)
+                mx = float(np.nanmax(np.abs(arr))) if arr.size else 0.0
+                return 'deg' if mx > np.pi else None
+        ph_raw = head[i_ph] if i_ph < len(head) else ""
+        unit = phase_unit(ph, ph_raw)
+        if unit is None:
+            raise SystemExit(
+                f"相位列 {ph_raw!r} 单位判不出来（表头无 deg/rad，"
+                f"max|phase| ≤ π，度/弧度皆可能）："
+                f"请把表头改成 phase_deg / phase_rad 之一")
+        if unit == 'deg':
             ph = np.radians(ph)
         Z = mag * np.exp(1j * ph)
     else:

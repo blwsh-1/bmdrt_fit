@@ -107,6 +107,27 @@ _PH_CANDS = ("phase", "theta", "angle", "ang", "phz")
 _PH_CONTAINS = ("phase",)
 
 
+def phase_unit(ph, ph_name: str = "") -> str | None:
+    """判相位列单位：全项目唯一口径（bm_real 主链路同规则），面板导入与
+    fit_store 共用。此前 server 用 `max|ph|<=360 即度制`、fit_store 用 `>7
+    才转`，弧度谱会被误当角度再转一遍（审查 T01，实测 Zre 偏差 6.6 Ω）。
+
+    返回 'deg' / 'rad' / None（判不出）。优先级：列名标记 > 值域硬规则；
+    判不出必须返回 None 让调用方提示用户，禁止静默猜——近纯阻谱的 3°
+    和任何弧度值都 ≤ π，猜错会把 3° 变成 172°。
+    """
+    nm = str(ph_name or '').lower()
+    if 'deg' in nm or '°' in nm or 'degree' in nm:
+        return 'deg'
+    if 'rad' in nm:
+        return 'rad'
+    arr = np.asarray(ph, float)
+    mx = float(np.nanmax(np.abs(arr))) if arr.size else 0.0
+    if mx > np.pi:      # 弧度制 |phase| 不可能超过 π → 只能是度
+        return 'deg'
+    return None
+
+
 def cell_number(value: Any) -> float | None:
     """从单元格抽数字；不是纯数字（可带单位）就返回 None。"""
     if value is None:

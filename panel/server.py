@@ -270,10 +270,24 @@ def _parse_upload(payload: dict) -> dict:
         notes = list(p.notes)
         if p.kind == '|Z|/phase':
             mag, ph = p.v1, p.v2
-            deg = np.nanmax(np.abs(ph)) <= 360
-            rad = np.deg2rad(ph) if deg else ph
+            # T01 修复：单位判定统一走 spectrum_io.phase_unit（列名标记 >
+            # 值域硬规则，判不出报错不猜）。旧判据 `max|ph|<=360 即度制`
+            # 把弧度谱（max|ph|≤π）误当角度再 deg2rad 一遍，Zre 偏差可达
+            # 数欧姆。payload 可选 phase_unit='deg'/'rad' 显式指定。
+            forced = str(payload.get('phase_unit') or '').lower().strip()
+            if forced not in ('deg', 'rad'):
+                forced = ''
+            unit = forced or spectrum_io.phase_unit(ph, p.phase_name)
+            if unit is None:
+                return {'ok': False,
+                        'error': f'相位单位判不出来（列名 {p.phase_name!r} 无 '
+                                 f'deg/rad，数值又都 ≤π，度/弧度皆可能）。'
+                                 f'请重导并在界面选择相位单位（度/弧度），'
+                                 f'或把表头改成 phase_deg / phase_rad。'}
+            rad = np.deg2rad(ph) if unit == 'deg' else ph
             zre, zim = mag*np.cos(rad), mag*np.sin(rad)
-            notes.append(f'|Z|/phase → Zre/Zim（相位按{"度" if deg else "弧度"}）')
+            src = '（手动指定）' if forced else '（按列名/值域判定）'
+            notes.append(f'|Z|/phase → Zre/Zim（相位按{"度" if unit == "deg" else "弧度"}）{src}')
         else:
             zre, zim = p.v1, p.v2
         # 自动判号与 dmdrt/bm_real.load_spectrum 同口径：
