@@ -192,17 +192,22 @@ D:/dmdrt/env/Scripts/python.exe panel/server.py
      `原名=新名`（如 `OER_0.9V=OER 0.9V 参比`），也可改完整图例项
      `OER_0.9V 拟合(M3_arc_W)=电荷转移拟合`。
    - **DRT**：纯线段图（无散点标记），可选一阶 / 二阶 / 一阶+二阶。
-     唯一模型为 **DRTtools 同款（Gaussian-RBF）**（旧的 Re-only "快速 DRT"
-     已于 2026-12-01 下线：只用实部会在高电位小极化时把主峰判到边界，
+     模型为 **DRTtools 同款**，两种基函数（2026-12-05 新增 PWL）：
+     Gaussian-RBF（默认）与分段线性 PWL（旧的 Re-only "快速 DRT" 已于
+     2026-12-01 下线：只用实部会在高电位小极化时把主峰判到边界，
      且弱正则下噪声小峰多；底层函数 `_drt_curve` 保留但不接入口径）。
      - *DRTtools 同款*：移植自 `Mycroft2333/DRTtools-Lite` 的离线 DRT 核心，
-       `Z(ω)=Rs+jωL+∫γ(lnτ)/(1+jωτ)dlnτ`，Gaussian RBF 基、非负约束、
-       Re+Im 复数联合拟合、Rs(/L) 不罚、精确 Gaussian 导数内积惩罚。
-       Python 实现在 `drt_gaussian.py`，已用 node 版逐项对齐（Rs/Rp/γ 曲线
-       误差 <1e-9）。参数：τ 网格 `pyDRTtools`（τ=1/f，每频点一中心）/
-       `padded`（两端补中心）/ `extended`（81 点 log 网格）；λ 三种选法：
-       **三折交叉验证 1-SE（默认/推荐）**、手动、GCV；
-       FWHM 系数（默认 0.5）；可勾选串联电感 L。
+       `Z(ω)=Rs+jωL+∫γ(lnτ)/(1+jωτ)dlnτ`，非负约束、Re+Im 复数联合拟合、
+       Rs(/L) 不罚。两种基：Gaussian RBF（精确导数内积惩罚）与 PWL
+       （三角帽基、差分矩阵惩罚，对应 DRTtools `basis_type='piecewise_linear'`）。
+       Python 实现在 `drt_gaussian.py`，Gaussian 已用 node 版逐项对齐
+       （Rs/Rp/γ 曲线误差 <1e-9）。参数：τ 网格 `pyDRTtools`（τ=1/f，每频点
+       一中心）/ `padded`（两端补中心）/ `extended`（81 点 log 网格，仅 Gaussian）；
+       λ 三种选法：**三折交叉验证 1-SE（默认/推荐）**、手动、GCV；
+       FWHM 系数（默认 0.5，仅 Gaussian）；可勾选串联电感 L。
+       PWL 的 λ 尺度与 Gaussian 不同（同一数据可差 1–2 个量级），
+       手动 λ 不要跨基函数照搬，优先用 CV1SE；PWL 的端点只有半个 hat，
+       低频端比 Gaussian 更容易堆边缘峰，峰表的 `window_edge` 会标出。
        - **CV1SE**：复数谱点交错三折，先找 CV 误差最小的 λ_min，再在误差
          ≤ 最小+1 个标准误的 λ 中取最大（最简模型）。MoO3 OER 1.0V 实测
          CV-min=1e-5（长 τ≈10 s 边界伪峰成主峰），1-SE 自动选到 **1e-2**、
@@ -431,9 +436,10 @@ Rwp 大 + acf 低 = 误差是白噪声，多半是数据噪声或接触问题，
   面板可切换到贝叶斯 NUTS（调用 `bm_top` / `bm_core`；`bm_core` 仅为逐点噪声
   增加 `'modulus'` 分支，默认路径不变）。
   `spectrum_io` 导入层与 `bm_top.z_nested/z_adr` 正演对照也来自 bmdrt。
-  面板 DRT 提供两条**模型无关诊断**路径：默认 DRTtools 同款 Gaussian-RBF
-  （复数联合、非负、精确导数惩罚），可切回旧 Tikhonov NNLS（一/二阶差分 + α）；
-  两者都不是 bmdrt 的 HN 后验 DRT，也不是主流程 `drt.py` 的三角基复数 DRT，
+  面板 DRT 提供两条**模型无关诊断**路径：DRTtools 同款 Gaussian-RBF 或
+  PWL（复数联合、非负；Gaussian 用精确导数惩罚，PWL 用差分惩罚），
+  可切回旧 Tikhonov NNLS（一/二阶差分 + α）；
+  三者都不是 bmdrt 的 HN 后验 DRT，也不是主流程 `drt.py` 的三角基复数 DRT，
   要身份契约仍走 `bmdrt.py` 原入口。
 - **两个画图模块的分工**：`bm_circuit.py`（bmdrt 自带）是 **BM-DRT 专用**绘图器，
   只画 `Z=R∞+jωL+Σ w_k/[1+(jωτ_k)^φ_k]^ζ_k` 这一张图，并负责把后验的

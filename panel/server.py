@@ -56,11 +56,15 @@ from matplotlib.transforms import Bbox
 
 PANEL = Path(__file__).resolve().parent
 ROOT = PANEL.parent
-WS = PANEL / 'workspace'
-WS.mkdir(exist_ok=True)
-# 会话快照默认写项目 results/，和拟合结果放一起；目录不存在时自动建。
-SNAP_DIR = ROOT / 'results'
-SNAP_DIR.mkdir(exist_ok=True)
+# P0（打包）：冻结后 __file__ 在只读的 _MEIPASS 里，可写数据必须落 launcher
+# 注入的 BMDRT_FIT_HOME（便携=exe 同级 data\，安装=%LOCALAPPDATA%\bmdrt_fit）。
+# 不设该变量（直接 python panel/server.py）→ WS/SNAP_DIR 与改动前逐位一致。
+_HOME = os.environ.get('BMDRT_FIT_HOME')
+WS = (Path(_HOME) / 'workspace') if _HOME else PANEL / 'workspace'
+WS.mkdir(parents=True, exist_ok=True)
+# 会话快照默认写数据根 results/，和拟合结果放一起；目录不存在时自动建。
+SNAP_DIR = (Path(_HOME) / 'results') if _HOME else ROOT / 'results'
+SNAP_DIR.mkdir(parents=True, exist_ok=True)
 SNAP_PREFIX = 'session_'
 SNAP_RE = re.compile(r'^session_(\d{8}_\d{6})_(\d+)sp_(\d+)res(?:_(.+))?\.json$')
 sys.path.insert(0, str(ROOT))
@@ -216,6 +220,20 @@ def _snap_check_spectra(sp):
     return clean, errs
 
 
+def _normalize_diffusion_bmd(results: dict) -> int:
+    """旧数据兼容：2026-12 前快照的 params.diffusion_bmd 用内核旧名 "Ws"
+    表示半无限（与拓扑层 Ws=透射撞名）。载入时统一改写成 "Winf"，只动内存
+    不改写已存文件。返回改写的候选条数。params.diffusion 是面板口径，不动。"""
+    n = 0
+    for rec in results.values():
+        for fit in (rec.get('fits') or []):
+            p = fit.get('params') if isinstance(fit, dict) else None
+            if isinstance(p, dict) and p.get('diffusion_bmd') == 'Ws':
+                p['diffusion_bmd'] = 'Winf'
+                n += 1
+    return n
+
+
 def _load_state():
     """启动时恢复上次会话。坏文件直接忽略，面板照常空启动。"""
     if not _STATE_FILE.exists():
@@ -242,7 +260,12 @@ def _load_state():
                 sp[_k] = _v
         with LOCK:
             STATE['spectra'].update(sp)
-            STATE['results'].update(data.get('results') or {})
+            rs_nd = data.get('results') or {}
+            _n = _normalize_diffusion_bmd(rs_nd)
+            if _n:
+                print(f'[state] 旧扩散名归一化：{_n} 个候选 diffusion_bmd Ws→Winf',
+                      flush=True)
+            STATE['results'].update(rs_nd)
             STATE['trash'].update(data.get('trash') or {})
             STATE['trash_dropped'] = int(data.get('trash_dropped') or 0)
         print(f'[state] 已恢复 {len(STATE["spectra"])} 条谱、'
@@ -794,20 +817,21 @@ def _rpol_01hz(rec):
 
 def _drt_gauss_curve(f, z, order=1, mode='pyDRTtools', lambda_method='manual',
                      lam=1e-3, shape_coeff=0.5, include_L=False,
-                     fast_dec=2, slow_dec=1, cv_k=3, cv_robust=False):
-    """DRTtools-Lite / pyDRTtools 同款 Gaussian-RBF DRT。
+                     fast_dec=2, slow_dec=1, cv_k=3, cv_robust=False,
+                     basis='gaussian'):
+    """DRTtools-Lite / pyDRTtools 同款 DRT。
 
-    与旧面板的 Re-only 差分正则 DRT 口径完全不同：这里 Re+Im 复数联合
-    拟合、Gaussian RBF 基、精确导数内积惩罚、Rs(/L) 列不罚。Python 移植在
-    `panel/drt_gaussian.py`，已用 node 版 DRTtools-Lite 逐项对齐至 1e-10。
-    τ 中心取 1/f（DRTtools 口径，不是 1/(2πf)），峰位需按此解释。
+    basis='gaussian'：Gaussian-RBF 基 + 精确导数内积惩罚（默认）。
+    basis='pwl'：三角帽（piecewise-linear）基 + 差分惩罚，对应 DRTtools
+    的 `basis_type='piecewise_linear'`。两者都是 Re+Im 复数联合拟合、
+    Rs(/L) 列不罚；τ 中心取 1/f（DRTtools 口径，不是 1/(2πf)）。
     """
     from drt_gaussian import drt_gaussian
     return drt_gaussian(f, z, mode=mode, lam=lam,
                         lambda_method=lambda_method, derivative_order=order,
                         shape_coeff=shape_coeff, include_L=include_L,
                         fast_dec=fast_dec, slow_dec=slow_dec,
-                        cv_k=cv_k, cv_robust=cv_robust)
+                        cv_k=cv_k, cv_robust=cv_robust, basis=basis)
 
 
 def _result(rec_id):
@@ -2100,7 +2124,13 @@ def _draw(kind, ids, opts, meta=None):
                   fast_dec=float(opts.get('drtfastdec', 2)),
                   slow_dec=float(opts.get('drtslowdec', 1)),
                   cv_k=int(opts.get('drtcvk', 3)),
-                  cv_robust=bool(opts.get('drtcvrobust', False)))
+                  cv_robust=bool(opts.get('drtcvrobust', False)),
+                  basis=('pwl' if str(opts.get('drtmodel', 'gauss')).lower()
+                         in ('pwl', 'piecewise', 'piecewise_linear')
+                         else 'gaussian'))
+        if gk['basis'] == 'pwl' and gk['mode'] not in ('padded',):
+            # PWL 支持 τ=1/f 与 padded；extended 是 RBF 的固定 81 点网格
+            gk['mode'] = 'pyDRTtools'
         # 所有谱共用一个 log τ 显示网格（pyDRTtools 两端多留 0.5 dec）
         pad = 0.5*np.log(10) if gk['mode'] == 'pyDRTtools' else 0.0
         lo = min(np.log(1.0/np.max(np.asarray(r['f'], float))) - pad
@@ -2164,7 +2194,8 @@ def _draw(kind, ids, opts, meta=None):
         otxt = '1+2阶' if len(orders) > 1 else f'{orders[0]}阶'
         if opts.get('drtsmooth'):
             otxt += ' · 平滑显示'
-        ax.set_title(f"DRTtools DRT · {lt} · {otxt}")
+        btxt = 'PWL' if gk['basis'] == 'pwl' else 'Gaussian'
+        ax.set_title(f"DRTtools DRT · {btxt} · {lt} · {otxt}")
         ax.set_xlabel('τ (s)')
         _legend(ax, opts, ncol=2)
     elif kind in ('tafel', 'rpol'):
@@ -2544,9 +2575,14 @@ class Handler(BaseHTTPRequestHandler):
                        fast_dec=_num2('drtfastdec', 2),
                        slow_dec=_num2('drtslowdec', 1),
                        cv_k=int(_num2('drtcvk', 3)),
-                       cv_robust=one('drtcvrobust', '0').lower() in ('1', 'true', 'yes', 'on'))
+                       cv_robust=one('drtcvrobust', '0').lower() in ('1', 'true', 'yes', 'on'),
+                       basis=('pwl' if str(one('drtmodel', 'gauss')).lower()
+                              in ('pwl', 'piecewise', 'piecewise_linear')
+                              else 'gaussian'))
             if pkw['derivative_order'] not in (1, 2):
                 pkw['derivative_order'] = 1
+            if pkw['basis'] == 'pwl' and pkw['mode'] not in ('padded',):
+                pkw['mode'] = 'pyDRTtools'
             from drt_gaussian import analyze_peaks
             rows = []
             for sid in ids:
@@ -2621,13 +2657,19 @@ class Handler(BaseHTTPRequestHandler):
                     cv_k=int(float(one('drtcvk', '3') or 3)),
                     cv_robust=(one('drtcvrobust', '0') or '0').lower() in (
                         '1', 'true', 'yes', 'on'),
+                    basis=('pwl' if str(one('drtmodel', 'gauss')).lower()
+                           in ('pwl', 'piecewise', 'piecewise_linear')
+                           else 'gaussian'),
                     derivative_order=_orders[0],
                     orders=_orders,
                 )
+                if drt_kw['basis'] == 'pwl' and drt_kw['mode'] not in ('padded',):
+                    drt_kw['mode'] = 'pyDRTtools'
             except Exception:
                 drt_kw = dict(mode='pyDRTtools', lambda_method='cv1se',
                               lam=1e-3, shape_coeff=0.5, include_L=False,
                               fast_dec=2, slow_dec=1, cv_k=3, cv_robust=False,
+                              basis='gaussian',
                               derivative_order=1, orders=[1])
             try:
                 tables = export_data.build_datasets(
@@ -3080,6 +3122,10 @@ class Handler(BaseHTTPRequestHandler):
                     'ok': False, 'error': '快照校验失败，未做任何改动',
                     'details': errs[:12], 'n_errors': len(errs)}, 400)
             mode = str(body.get('mode') or 'merge').lower()
+            _nd = _normalize_diffusion_bmd(rs_ok)
+            if _nd:
+                print(f'[session/load] 旧扩散名归一化：{_nd} 个候选 '
+                      f'diffusion_bmd Ws→Winf', flush=True)
             with LOCK:
                 pre_s = set(STATE['spectra'])
                 if mode == 'replace':

@@ -99,42 +99,109 @@ def _kernel(log_alpha):
     return out
 
 
+def _hat_basis(x, centers):
+    """三角帽（PWL）基矩阵 (len(x), m)：中心取 1、相邻中心取 0。
+
+    与 Gaussian 的 exp(-(εΔ)²) 不同，PWL 是 DRTtools
+    `basis_type='piecewise_linear'` 的 nodal 口径：节点上取 1，相邻节点
+    取 0，节点间线性插值。**支撑按相邻节点的实际间距**，不假设等距——
+    真实 EIS 频率常不是严格 log 等距（实测 log f 间距可差 ±20%），
+    用平均间距会让 hat 在疏处重叠不足、密处过度重叠。
+    """
+    x = np.asarray(x, float)
+    c = np.asarray(centers, float)
+    m = len(c)
+    H = np.zeros((len(x), m), float)
+    for j in range(m):
+        lo = c[j - 1] if j > 0 else c[0] - (c[1] - c[0])
+        hi = c[j + 1] if j < m - 1 else c[-1] + (c[-1] - c[-2])
+        H[:, j] = np.clip(np.minimum((x - lo) / (c[j] - lo),
+                                     (hi - x) / (hi - c[j])), 0.0, 1.0)
+    return H
+
+
 def build_system(f, Z, mode='pyDRTtools', shape_coeff=0.5,
                  derivative_order=1, include_L=False,
-                 fast_dec=2, slow_dec=1):
+                 fast_dec=2, slow_dec=1, basis='gaussian'):
+    """构造 DRT 线性系统。
+
+    basis='gaussian'：Gaussian-RBF 基 + 精确导数内积惩罚（DRTtools 默认）。
+    basis='pwl'：三角帽（piecewise-linear）基 + 差分矩阵惩罚，对应
+    DRTtools 的 `basis_type='piecewise_linear'`；中心仍取 τ=1/f 的节点。
+    """
     f, Z = _validate(f, Z)
     n = len(f)
-    log_c, epsilon = _grid(f, mode, shape_coeff, fast_dec, slow_dec)
-    m = len(log_c)
     offset = 2 if include_L else 1
-    p = m + offset
-    offs, weights = _quadrature(epsilon)
 
+    if str(basis).lower() in ('pwl', 'piecewise', 'piecewise_linear'):
+        basis = 'pwl'
+        log_c = -np.log(f)                    # f 降序 → log_c 升序
+        # padded：两端各补若干节点，吸收窗外的弛豫，减少端点堆积。
+        # PWL 的端点只有半个 hat，不补点会把拟合不掉的尾巴堆成边缘伪峰。
+        if str(mode).lower() == 'padded' and len(log_c) > 1:
+            spacing = (log_c[-1] - log_c[0]) / (len(log_c) - 1)
+            nf = int(np.ceil(fast_dec * np.log(10) / spacing))
+            ns = int(np.ceil(slow_dec * np.log(10) / spacing))
+            before = log_c[0] - np.arange(nf, 0, -1) * spacing
+            after = log_c[-1] + np.arange(1, ns + 1) * spacing
+            log_c = np.concatenate([before, log_c, after])
+        m = len(log_c)
+        epsilon = float('nan')                # PWL 无 FWHM 参数
+        d = (log_c[-1] - log_c[0]) / (m - 1) if m > 1 else 1.0
+        ln_fine = np.linspace(log_c[0] - d, log_c[-1] + d, 8 * m + 1)
+        dx = ln_fine[1] - ln_fine[0]
+        H = _hat_basis(ln_fine, log_c) * dx   # 细网格积分权重 = dx
+        K = _kernel(LOG2PI + np.log(f)[:, None] + ln_fine[None, :])
+        A_re = K[..., 0] @ H
+        A_im = K[..., 1] @ H
+    else:
+        basis = 'gaussian'
+        log_c, epsilon = _grid(f, mode, shape_coeff, fast_dec, slow_dec)
+        m = len(log_c)
+        offs, weights = _quadrature(epsilon)
+        log_w = LOG2PI + np.log(f)
+        A_re = np.zeros((n, m), float)
+        A_im = np.zeros((n, m), float)
+        for j in range(m):
+            # (n, nq) → kernel → 按权重积分
+            la = log_w[:, None] + log_c[j] + offs[None, :]
+            K = _kernel(la)
+            A_re[:, j] = K[..., 0] @ weights
+            A_im[:, j] = K[..., 1] @ weights
+
+    p = m + offset
     A = np.zeros((2 * n, p), float)
     A[:n, 0] = 1.0
     if include_L:
         A[n:2*n, 1] = 2 * np.pi * f
-    log_w = LOG2PI + np.log(f)
-    for j in range(m):
-        # (n, nq) → kernel → 按权重积分
-        la = log_w[:, None] + log_c[j] + offs[None, :]
-        K = _kernel(la)
-        A[:n, j + offset] = K[..., 0] @ weights
-        A[n:2*n, j + offset] = K[..., 1] @ weights
+    A[:n, offset:] = A_re
+    A[n:2*n, offset:] = A_im
     b = np.concatenate([Z.real, Z.imag])
 
-    # M：Gaussian 导数内积（精确），factor = ε^(2d-1) √(π/2)
-    factor = epsilon ** (1 if derivative_order == 1 else 3) * np.sqrt(np.pi / 2)
     M = np.zeros((p, p), float)
-    for j in range(m):
-        for k in range(j + 1):
-            a = epsilon * (log_c[j] - log_c[k])
-            a2 = a * a
-            poly = (1 - a2) if derivative_order == 1 else (3 - 6 * a2 + a2 * a2)
-            value = factor * poly * np.exp(-a2 / 2)
-            M[j + offset, k + offset] = M[k + offset, j + offset] = value
+    if basis == 'pwl':
+        # DRTtools PWL：差分矩阵的 Tikhonov 惩罚（不是 Gaussian 导数内积）
+        if derivative_order == 1:
+            D = np.zeros((m - 1, m), float)
+            for i in range(m - 1):
+                D[i, i], D[i, i + 1] = -1.0, 1.0
+        else:
+            D = np.zeros((m - 2, m), float)
+            for i in range(m - 2):
+                D[i, i:i + 3] = [1.0, -2.0, 1.0]
+        M[offset:, offset:] = D.T @ D
+    else:
+        # M：Gaussian 导数内积（精确），factor = ε^(2d-1) √(π/2)
+        factor = epsilon ** (1 if derivative_order == 1 else 3) * np.sqrt(np.pi / 2)
+        for j in range(m):
+            for k in range(j + 1):
+                a = epsilon * (log_c[j] - log_c[k])
+                a2 = a * a
+                poly = (1 - a2) if derivative_order == 1 else (3 - 6 * a2 + a2 * a2)
+                value = factor * poly * np.exp(-a2 / 2)
+                M[j + offset, k + offset] = M[k + offset, j + offset] = value
     return dict(A=A, b=b, M=M, f=f, Z=Z, log_c=log_c, epsilon=epsilon,
-                offset=offset, m=m, p=p, n=n, mode=mode,
+                offset=offset, m=m, p=p, n=n, mode=mode, basis=basis,
                 derivative_order=derivative_order, include_L=include_L)
 
 
@@ -278,12 +345,16 @@ def drt_gaussian(f, Z, mode='pyDRTtools', lam=1e-3,
                  lambda_method='manual', derivative_order=1,
                  shape_coeff=0.5, include_L=False,
                  fast_dec=2, slow_dec=1,
-                 curve_size=None, cv_k=3, cv_robust=False):
-    """返回与 DRTtools-Lite.fit() 同字段的车曲线结果。"""
+                 curve_size=None, cv_k=3, cv_robust=False,
+                 basis='gaussian'):
+    """返回与 DRTtools-Lite.fit() 同字段的车曲线结果。
+
+    basis='gaussian'（默认）/ 'pwl'：对应 DRTtools 的两个 basis_type。
+    """
     system = build_system(f, Z, mode=mode, shape_coeff=shape_coeff,
                           derivative_order=derivative_order,
                           include_L=include_L, fast_dec=fast_dec,
-                          slow_dec=slow_dec)
+                          slow_dec=slow_dec, basis=basis)
     A, M, b = system['A'], system['M'], system['b']
     chosen, sel = select_lambda(system, lambda_method, lam,
                                 cv_k=cv_k, cv_robust=cv_robust)
@@ -309,15 +380,22 @@ def drt_gaussian(f, Z, mode='pyDRTtools', lam=1e-3,
     else:
         lo, hi = log_c[0], log_c[-1]
     lg = np.linspace(lo, hi, curve_size)
-    # (nc, m) → γ
-    gamma = np.exp(-((eps * (lg[:, None] - log_c[None, :])) ** 2)) @ coefficients
+    if system['basis'] == 'pwl':
+        lo = np.r_[log_c[0] - (log_c[1] - log_c[0]), log_c[:-1]]
+        hi = np.r_[log_c[1:], log_c[-1] + (log_c[-1] - log_c[-2])]
+        gamma = _hat_basis(lg, log_c) @ coefficients
+        rp = float(np.sum(coefficients * 0.5 * (hi - lo)))
+    else:
+        # (nc, m) → γ
+        gamma = np.exp(-((eps * (lg[:, None] - log_c[None, :])) ** 2)) @ coefficients
+        rp = float(np.sum(coefficients) * np.sqrt(np.pi) / eps)
     tau = np.exp(lg)
-    rp = float(np.sum(coefficients) * np.sqrt(np.pi) / eps)
     return dict(tau=tau, gamma=gamma, coefficients=coefficients,
                 solution=x, rs=rs, inductance=L, rp=rp, rmse=rmse,
                 relative_rmse=relative, lambda_=chosen,
                 lambda_selection=sel, epsilon=eps, centers=np.exp(log_c),
-                log_centers=log_c, mode=mode, derivative_order=derivative_order,
+                log_centers=log_c, mode=mode, basis=system['basis'],
+                derivative_order=derivative_order,
                 f=system['f'], Z=system['Z'], fitted=fitted,
                 warnings=[])
 
@@ -327,7 +405,8 @@ def analyze_peaks(f, Z, lam=1e-3, mode='pyDRTtools',
                   shape_coeff=0.5, include_L=False,
                   fast_dec=2, slow_dec=1,
                   rel_prom=0.03, edge_dex=0.35,
-                  sens_factors=(0.5, 2.0), cv_k=3, cv_robust=False):
+                  sens_factors=(0.5, 2.0), cv_k=3, cv_robust=False,
+                  basis='gaussian'):
     """DRT 逐峰分析：峰位 / 积分电阻 / λ 敏感性 / 窗口边缘 / 是否为内部峰。
 
     判据口径（对齐截图软件的峰表）：
@@ -346,7 +425,7 @@ def analyze_peaks(f, Z, lam=1e-3, mode='pyDRTtools',
                   derivative_order=derivative_order,
                   shape_coeff=shape_coeff, include_L=include_L,
                   fast_dec=fast_dec, slow_dec=slow_dec,
-                  cv_k=cv_k, cv_robust=cv_robust)
+                  cv_k=cv_k, cv_robust=cv_robust, basis=basis)
     res = drt_gaussian(f, Z, lam=lam, **common)
     lam_used = float(res['lambda_'])
     lg = np.log(res['tau'])

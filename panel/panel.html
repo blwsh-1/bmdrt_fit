@@ -660,8 +660,9 @@ table.candtbl td:nth-child(14).num{font-size:12px}
             <summary class="sect-h">DRT 参数 <small>模型 / 网格 / 正则化</small></summary>
             <div class="grid2">
               <div class="f-inline wide"><label for="drtmodel">DRT 模型</label>
-                <select id="drtmodel" title="DRTtools 同款：Gaussian-RBF + Re/Im 复数联合，CV1SE 自动选 λ">
+                <select id="drtmodel" title="DRTtools 同款：Gaussian-RBF 或分段线性（PWL）基，Re/Im 复数联合，CV1SE 自动选 λ">
                   <option value="gauss" selected>DRTtools 同款（Gaussian-RBF）</option>
+                  <option value="pwl">DRTtools 同款（分段线性 PWL）</option>
                 </select>
               </div>
               <div class="f-inline"><label for="drtorder" title="Tikhonov 正则的导数阶数：一阶惩罚斜率，二阶惩罚曲率">正则阶数</label>
@@ -693,7 +694,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
               <div class="f-inline"><label><input type="checkbox" id="drtnoclip" checked title="只显示实测频窗 τ=1/f 内的曲线，隐藏两端外推段。注意：这是纯显示裁剪，不会消除窗内的端点堆积峰"> 隐藏窗外 τ</label></div>
               <div class="f-inline"><label><input type="checkbox" id="drtsmooth" title="仅对显示曲线做 Savitzky–Golay 平滑；不影响拟合、λ 选择和逐峰表，导出也不带"> 平滑显示</label></div>
             </div>
-            <div class="msg note" style="margin:6px 0 0">τ=1/f 是基函数中心放置规则；峰位即物理时间常数，与主流程 drt.py 一致，无需乘除 2π</div>
+            <div class="msg note" style="margin:6px 0 0">τ=1/f 是基函数中心放置规则；峰位即物理时间常数，与主流程 drt.py 一致，无需乘除 2π。PWL 的 λ 尺度与 Gaussian 不同，建议用 CV1SE 自动选。</div>
           </details>
         </aside>
       </div>
@@ -1680,7 +1681,7 @@ function exQuery(){
   // 指定模型与「全部候选」互斥：填了模型就只导这一条
   p.set('fitall',(!fm&&$('exfitall').checked)?'1':'0');
   // DRT 与 03 页同一组参数：导出的曲线就是屏幕上那条
-  ['drtgrid','drtlmode','drtlambda','drtshape','drtfastdec','drtslowdec','drtcvk'].forEach(k=>{
+  ['drtmodel','drtgrid','drtlmode','drtlambda','drtshape','drtfastdec','drtslowdec','drtcvk'].forEach(k=>{
     if($(k))p.set(k,$(k).value);
   });
   if($('drtorder'))p.set('order',$('drtorder').value);
@@ -1828,9 +1829,20 @@ const redrawSoon=DEBOUNCE(()=>{if(lastKind&&!$('plot').classList.contains('hide'
 // 前端不再下发 style JSON，也不再往 localStorage 存这套参数。
 // λ 方法切换：仅手动档启用 λ 输入框
 function syncDrtControls(){
+  const pwl=$('drtmodel').value==='pwl';
   $('drtlambda').disabled=$('drtlmode').value!=='manual';
+  // PWL 无 FWHM 系数；节点支持 pyDRTtools / padded，extended 是 RBF 专用
+  $('drtshape').disabled=pwl;
+  const ex=$('drtgrid').querySelector('option[value=extended]');
+  if(ex)ex.disabled=pwl;
+  if(pwl&&$('drtgrid').value==='extended')$('drtgrid').value='pyDRTtools';
+  $('drtshape').title=pwl?'分段线性基没有 FWHM 系数（Gaussian 专用）'
+                        :'Gaussian RBF 的 FWHM = 系数 × 2Δlnτ';
+  $('drtgrid').title=pwl?'PWL 支持 pyDRTtools（τ=1/f）与 padded（两端补点）；extended 仅 Gaussian'
+                       :'pyDRTtools：每个频点一个 RBF 中心（τ=1/f）；padded：两端补中心；extended：固定 81 点 log 网格';
 }
 $('drtlmode').addEventListener('change',syncDrtControls);
+$('drtmodel').addEventListener('change',syncDrtControls);
 syncDrtControls();
 $('style_apply_all').onclick=()=>{
   // 只统一形态，不写颜色：以前这里连 color 一起写，结果所有谱都被钉成同一色，
@@ -2252,7 +2264,7 @@ function updateBackToPlot(){
 // 为什么单开一页：结果明细只放得下「采纳了谁」，可「为什么不是 K4」需要
 // 一整张表——残差、参数个数、贴界、± 值、|r1| 全摆在一起才说得清。
 let candId=null,candRows=[],candPicked=new Set(),candExpanded=new Set();
-const CAND_VC={'采纳':'','不可引用':'r','不可用':'r','候选':'b','回退':'b'};
+const CAND_VC={'采纳':'','采纳（采样未过门禁，仅相对最优）':'r','不可引用':'r','不可用':'r','候选':'b','回退':'b'};
 function candFmt(v,d){return (v===null||v===undefined||v==='')?'—':Number(v).toFixed(d)}
 function candFillSel(){
   const sel=$('candsel');if(!sel)return '';

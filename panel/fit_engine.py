@@ -1374,14 +1374,17 @@ def _ensure_bmd_root():
 #       Ws = 有限长透射  Z = R_W tanh(√(jωτ_D))/√(jωτ_D)
 #       Wo = 有限长阻挡  Z = R_W coth(√(jωτ_D))/√(jωτ_D)
 #   bmdrt（bm_core.make_model / bm_top）：
-#       "Ws"     = 半无限（调 bm_diff.j_z_winf），**不是** impedance.py 的 Ws
+#       "Winf"   = 半无限（调 bm_diff.j_z_winf）——旧名 "Ws"，2026-12 起统一，
+#                  与 impedance.py / bm_topo 的 Ws（透射）不再撞名
 #       "Wo"     = 有限长阻挡（j_z_wopen）
-#       "Wshort" = 有限长透射（j_z_wshort），CLI 未暴露，内核可用
-# 所以面板 W → bmdrt Ws、面板 Ws → bmdrt Wshort、面板 Wo → bmdrt Wo。
+#       "Wshort" = 有限长透射（j_z_wshort）
+# 所以面板 W → bmdrt Winf、面板 Ws → bmdrt Wshort、面板 Wo → bmdrt Wo。
 # 早先面板把 'Ws' 原样传给 bm_core，物理上是半无限、名字按透射讲，是错的。
 # ---------------------------------------------------------------------------
-_DIFF_TO_BMD = {None: None, 'W': 'Ws', 'Ws': 'Wshort', 'Wo': 'Wo'}
-_DIFF_FROM_BMD = {None: None, 'Ws': 'W', 'Wshort': 'Ws', 'Wo': 'Wo'}
+_DIFF_TO_BMD = {None: None, 'W': 'Winf', 'Ws': 'Wshort', 'Wo': 'Wo'}
+_DIFF_FROM_BMD = {None: None, 'Winf': 'W', 'Ws': 'W', 'Wshort': 'Ws', 'Wo': 'Wo'}
+# 注：_DIFF_FROM_BMD 里 'Ws'→'W' 是给**旧持久化数据**用的——2026-12 之前
+# 快照 params.diffusion_bmd 存的是内核旧名 "Ws"（半无限）；新数据一律写 "Winf"。
 
 
 def _to_bmd_diff(d):
@@ -1484,7 +1487,7 @@ def _diff_label(d):
 def _diff_candidates(raw):
     """面板扩散下拉值 → (要逐档跑的扩散列表, 档位模式)。
 
-    面板默认值就是 'auto'，而 bmdrt 内核只认 ['Wo','Ws','Wshort'] 或 None：
+    面板默认值就是 'auto'，而 bmdrt 内核只认 ['Wo','Winf','Wshort'] 或 None：
     'auto' 若原样透传，内核直接 ValueError，三个 n/a 模型会一起失败。
     自动档口径与 V 族一致——只比 无 vs W(半无限)，Ws(透射) 必须显式选；
     'auto_wo' 额外把 Wo 拉进来一起按 RMSE 比。
@@ -1812,7 +1815,23 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
 
     # 显式选了“自动含 Wo”就把 Wo 一起排进去；判据只作警示，不偷偷剔除。
     rank_pool = fits
-    chosen = min(rank_pool, key=lambda m: rank_pool[m]['rmse'])
+    # 采样门禁与 bmdrt 对齐：R̂>1.01 / ESS<400 / 有发散 → 不参与胜出。
+    # 以前 chosen 只看 RMSE，NA 支没被同等检查，跨族比较不对称：
+    # 0005mA 上 V 支被 R̂/ESS/div 拒绝，T16 却以 0.3% RMSE 优势“胜出”。
+    def _samp_state(r):
+        rh, ess, dv = r.get('rhat_max'), r.get('ess_min'), r.get('divergences')
+        if rh is None and ess is None and dv is None:
+            return None
+        if ((rh is not None and float(rh) > 1.01) or
+                (ess is not None and float(ess) < 400) or
+                (dv is not None and int(dv) > 0)):
+            return False
+        return True
+    ok = [m for m in rank_pool if _samp_state(rank_pool[m]) is True]
+    unk = [m for m in rank_pool if _samp_state(rank_pool[m]) is None]
+    pool = ok or unk or list(rank_pool)
+    chosen = min(pool, key=lambda m: rank_pool[m]['rmse'])
+    samp_status = 'converged' if ok else ('degraded' if unk else 'rejected')
     for r in fits.values():
         zm = r.get('zmodel')
         if zm is not None:
@@ -1829,10 +1848,10 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
         if rh is None and ess is None and dv is None and not bn:
             return '采样诊断未获得'
         bad = []
-        if rh is not None and rh > 1.05:
-            bad.append(f'R̂max={rh:.3f}>1.05')
-        if ess is not None and ess < 100:
-            bad.append(f'ESSmin={ess:.0f}<100')
+        if rh is not None and rh > 1.01:
+            bad.append(f'R̂max={rh:.3f}>1.01')
+        if ess is not None and ess < 400:
+            bad.append(f'ESSmin={ess:.0f}<400')
         if dv:
             bad.append(f'{dv} 个发散')
         if not bad and bn:
@@ -1862,6 +1881,9 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
     _sv = _samp_verdict(chosen) if chosen in fits else '采样诊断未获得'
     if _sv != '采样可用':
         note = f'【{_sv}】' + note
+    if samp_status != 'converged':
+        note += (f'；采样门禁（与 bmdrt 同线 R̂≤1.01/ESS≥400/div=0）：'
+                 f'{samp_status}')
     if na_models and v_has:
         note += ('；跨族混池：V 族（voigt K 分量）与 n/a 族（adr/nested）同池比'
                  ' RMSE，两族参数口径不同，胜出不等于机制证据')
@@ -1898,7 +1920,20 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
         note += '；L 由 detect_L 自动判定'
     if errors:
         note += '；失败：'+' | '.join(errors)
+    # 与 bmdrt 同构的状态字段：_merge_bmdrt_families 的 eligible 靠它排除
+    # 采样不可用的 NA 候选，避免“V 被严格门禁踢掉、NA 无门禁捡漏”。
+    for _m, _r in fits.items():
+        _st = _samp_state(_r)
+        _sm = ('converged' if _st is True else
+               'degraded' if _st is None else 'rejected')
+        _p = _r.get('params')
+        if not isinstance(_p, dict):
+            _p = {}
+            _r['params'] = _p
+        _p['selection_status'] = _sm
+        _p['grade'] = {'converged': 2, 'degraded': 1, 'rejected': 0}[_sm]
     dec = dict(chosen=chosen, reason=note, winner=chosen, dbic=None,
+               selection_status=samp_status,
                ranking=ranking, keep=keep, diffusion_resolution=wo_dres)
     return dict(f=f, fplot=fplot, z=z, fits=fits, dec=dec, chosen=chosen,
                 Rs_hf=float(np.median(z.real[-3:])),
@@ -1942,9 +1977,15 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     eligible = [m for m in fits
                 if not (fits[m].get('params') or {}).get('unconverged')
                 and str((fits[m].get('params') or {}).get('selection_status') or '')
-                not in ('rejected',)]
-    if not eligible:
-        eligible = list(fits)          # 全被门禁拒绝时退回落盘，但 note 已声明"不是最优"
+                not in ('rejected',)
+                and (fits[m].get('params') or {}).get('grade') != 0]
+    _all_rejected = not eligible
+    if _all_rejected:
+        # 全部未过门禁：沿用 V 支原生 chosen（ELPD + 简约优先），
+        # 不用 RMSE 重排——否则 merge 会用“曲线更贴”的 K3 推翻
+        # bmdrt 自己选的 K2，两套口径打架。
+        _vch = str(out_v.get('chosen') or '')
+        eligible = [_vch] if _vch in fits else list(fits)
     order = sorted(fits, key=lambda m: fits[m]['rmse'])
     elig_order = [m for m in order if m in eligible]
     chosen = elig_order[0] if elig_order else order[0]
@@ -1994,6 +2035,9 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
                   ' n/a 支（T15–T17 后验 RMSE）已同时跑，上表按后验中位曲线 RMSE'
                   ' 同池排序；两族判据与参数口径不同，胜出只说明曲线贴数据，'
                   '不等于机制证据')
+    if _all_rejected:
+        note += ('；**V 支与 n/a 支均未过采样门禁**（R̂≤1.01/ESS≥400/div=0），'
+                 f'chosen 沿用 bmdrt 原生 K（{chosen}），只是相对排序，不能当结论')
     dec = dict(chosen=chosen, reason=note, winner=chosen, dbic=None,
                ranking=ranking, keep=keep)
     return dict(out_v, fits=fits, dec=dec, chosen=chosen)
@@ -2010,6 +2054,7 @@ _BMDRT_AUTO_LOCK = threading.Lock()
 def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                             mask=None):
     import io
+    import os
     import time
     import contextlib
     from pathlib import Path
@@ -2039,7 +2084,12 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                                 + out['dec']['reason'])
         return out
 
-    outdir = Path(__file__).resolve().parent / 'workspace' / 'results' / 'bmdrt_auto'
+    # P0（打包）：冻结后 __file__ 在只读 _MEIPASS；有 BMDRT_FIT_HOME 时
+    # 写数据根，源码跑法（不设该变量）路径与改动前逐位一致。
+    _home = os.environ.get('BMDRT_FIT_HOME')
+    outdir = ((Path(_home) / 'workspace' / 'results' / 'bmdrt_auto')
+              if _home else
+              Path(__file__).resolve().parent / 'workspace' / 'results' / 'bmdrt_auto')
     outdir.mkdir(parents=True, exist_ok=True)
     tmp = outdir / f'auto_{time.time_ns()}.csv'
     pd.DataFrame({'freq_Hz': f, 'Zre_ohm': z.real,
@@ -2160,6 +2210,12 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
               'selection_tier': best.get('selection_tier'),
               'grade': str(gr_use if gr_use is not None else ''),
               'elpd': elpd_use,
+              # 必须和 BMDRT_K* 对照条目同口径：以前这里漏了 unconverged，
+              # 于是 bmdrt 原生选的 K 无论 grade 多少都显示"采纳"，而其它
+              # K 一旦 grade=0 就标"未收敛对照（不引用）"——0005mA 上就是
+              # 最差的 K2（R̂=1.669/ESS=5）被采纳、较好的 K3（R̂=1.031）
+              # 被标不引用，判定完全反了。
+              'unconverged': int(gr_use or 0) == 0,
               'sigma_mode': str(best.get('likelihood') or sig_mode),
               'ls_k_hint': k_hint,
               'k_forced': bool(k_force is not None),
@@ -2300,9 +2356,13 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                             acf=(round(float(fd['acf']), 3)
                                  if np.isfinite(fd.get('acf', np.nan)) else None),
                             alarm=_acf_note(fd.get('acf')),
-                            verdict=('未收敛对照（不引用）'
+                            verdict=('采纳（采样未过门禁，仅相对最优）'
+                                     if (nm == name
+                                         and fd['params'].get('unconverged'))
+                                     else '采纳' if nm == name
+                                     else '未收敛对照（不引用）'
                                      if fd['params'].get('unconverged')
-                                     else '采纳' if nm == name else '候选')))
+                                     else '候选')))
     note = 'bmdrt 全自动（K 扫描 + W/扩散门 + detect_L，选 K/门禁与 bmdrt 原版一致）'
     if sig_mode == 'modulus':
         note += ('；噪声口径=逐点固定 2%·|Z|（bm_real perpoint，σ 不采样；'
