@@ -227,7 +227,7 @@ def z_chain_diag(ch, f, n_samp: int = 200):
     phi = np.asarray(ch["phi"], float)
     zeta = np.asarray(ch["zeta"], float)
     # 扩散项：链级样本里是 Rw（Ω）与 Rwo/tauD，model_z 要的是 Aw 或 Rwo+tauD。
-    # 不补进来，diffusion="Ws"/"Wo" 时 Z(f) 诊断衡量的是不含扩散的曲线，
+    # 不补进来，diffusion="Winf"/"Wo" 时 Z(f) 诊断衡量的是不含扩散的曲线，
     # 扩散参数慢混合会被"严格通过"掩盖（审查 P2-7）。
     has_rw = "Rw" in ch
     has_rwo = "Rwo" in ch and "tauD" in ch

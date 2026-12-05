@@ -17,14 +17,16 @@ fit_models.decide_topology 的门判据保持一致（R{i}/Q{i}/n{i}）。
   nested: Rs, R1..RL, Q1..QL, n1..nL, 支路分支参数, 可选扩散参数, 可选 L
   adr   : Rs, Q, n, Rct, R_ad, tau_ad, 可选扩散参数, 可选 L
   branch=parallel → R_ad/tau_ad；series → R_L/L_ad；capacitive → Q_b/n_b
-  diffusion: None / Ws(Aw) / Wo(Rwo,tauD) / Wshort(Rws,tauD)
+  diffusion: None / Winf(Aw) / Wo(Rwo,tauD) / Wshort(Rws,tauD)
+             （"Ws" 是 Winf 的旧名别名，与 impedance 层的 Ws=透射无关）
 
 所有阻抗用**角频率 ω**，与 fit_models.MODELS 一致；调用 bm_top 时除以 2π。
 """
 import numpy as np
 
 BRANCHES = ('parallel', 'series', 'capacitive')
-DIFFUSION_KEYS = {'Ws': ('Aw',), 'Wo': ('Rwo', 'tauD'), 'Wshort': ('Rws', 'tauD')}
+DIFFUSION_KEYS = {'Winf': ('Aw',), 'Wo': ('Rwo', 'tauD'),
+                  'Wshort': ('Rws', 'tauD'), 'Ws': ('Aw',)}
 
 
 # ---------- 统一原语（递归、任意支路数） ----------
@@ -53,7 +55,7 @@ def z_diffusion(w, pm, diffusion):
     """Warburg 三项，与 bm_top._diffusion_np 同式；None → 标量 0。"""
     if diffusion is None:
         return 0.0
-    if diffusion == 'Ws':
+    if diffusion in ('Winf', 'Ws'):
         return pm['Aw'] / np.sqrt(1j * np.asarray(w, float))
     if diffusion in ('Wo', 'Wshort'):
         rkey = 'Rwo' if diffusion == 'Wo' else 'Rws'
@@ -185,7 +187,7 @@ def build_na_model(kind='nested', layers=2, branch='parallel', diffusion=None,
         return d
 
     btag = {'parallel': 'RL', 'series': 'RS', 'capacitive': 'Qw'}[branch]
-    dtags = {'Ws': '+W', 'Wo': '+Wo', 'Wshort': '+Wshort'}.get(diffusion, '')
+    dtags = {'Winf': '+W', 'Ws': '+W', 'Wo': '+Wo', 'Wshort': '+Wshort'}.get(diffusion, '')
     ltag = '+L' if include_L else ''
     if kind == 'adr':
         spec = f'R + (Qw | Rct{dtags} | RL{ltag})'

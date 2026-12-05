@@ -62,7 +62,7 @@ try:                                    # 扩散诊断是可选的；缺了只�
 except Exception:                       # pragma: no cover
     DIFF = None
 
-try:                                    # Ws 数据侧判据（端点走向 / 份额）；缺了只少证据
+try:                                    # Winf 数据侧判据（端点走向 / 份额）；缺了只少证据
     import bm_ws as WS
 except Exception:                       # pragma: no cover
     WS = None
@@ -785,7 +785,7 @@ def compare_models(res_list):
 
 # ---- 采用补跑家族结果时的字段保留（审查 P2-5，二轮） ----
 def _adopt_family_result(best, cand, note_cand, note_prev):
-    """Ws / ad 补跑家族被采用时，**只替换模型结果字段**，K 选择状态与 note
+    """Winf / ad 补跑家族被采用时，**只替换模型结果字段**，K 选择状态与 note
     必须继承 none 家族的完整 K 扫描。
 
     旧实现 `best, note = cand, note_cand` 整体替换：补跑只固定 K 跑了
@@ -1134,7 +1134,7 @@ def fit_one(f, Z, K, include_L, zeta, init=None, seed=None, kw=None, diffusion=N
                           medium=float(diag.get("corr_medium", CORR.MEDIUM)))
           if CORR is not None else None)
 
-    # ---- 扩散项可分辨性：Ws 与 Wo 在 ωτ_D≫1 时同形，先判能不能分 ----
+    # ---- 扩散项可分辨性：Winf 与 Wo 在 ωτ_D≫1 时同形，先判能不能分 ----
     dres = (DIFF.diffusion_resolution(
                 f, s, diffusion,
                 tol=float(diag.get("diff_resolution_tol", 0.02)))
@@ -1381,8 +1381,8 @@ def select_k(res_list, exploratory: bool = False):
 # 设计边界（2026-11-06）：
 #   · `select_k()` 只做「给定 diffusion 配置下的 K 选择」，语义与规则不动；
 #   · 「要不要加 W」是**外层**决策，由下面的 `diffusion_gate` +
-#     `select_mechanism` 完成，输出 none / Ws / uncertain；
-#   · 默认只比 none vs Ws；Wo 保留手动对照（频窗不足时 Ws/Wo 不可分辨）。
+#     `select_mechanism` 完成，输出 none / Winf / uncertain；
+#   · 默认只比 none vs Winf；Wo 保留手动对照（频窗不足时 Winf/Wo 不可分辨）。
 
 def _finite(x):
     """None / NaN / inf 都返回 False；避免 np.isfinite(None) 抛 TypeError。"""
@@ -1440,10 +1440,10 @@ def _none_needs_ws(res, acf_thr: float = 0.8, low_snr_thr: float = 1.5):
 
     比 45° 指纹可靠，且**零额外拟合成本**——用的都是 none 已经算出来的量：
       · 残差 lag-1 自相关（`acf`）：平滑系统性偏差 → 高；
-      · 最低频段 rms/σ：低频偏离超过噪声 1.5 倍 → 值得补跑 Ws。
+      · 最低频段 rms/σ：低频偏离超过噪声 1.5 倍 → 值得补跑 Winf。
 
     标定（117 条 2E）：acf>0.8 占 3%、低频 rms/σ>1.5 占 25%，组合 28%。
-    目标谱（无 W）acf=0.38、低频 1.05 → 跳过；模拟 Ws 谱 acf=0.86 → 触发。
+    目标谱（无 W）acf=0.38、低频 1.05 → 跳过；模拟 Winf 谱 acf=0.86 → 触发。
     """
     acf = abs(float(res.get("acf") or 0.0))
     # 兼容两种来源：`fit_one` 内部用 s_re/s_im，落盘 JSON 用 sigma_re/sigma_im。
@@ -1462,7 +1462,7 @@ def _none_needs_ws(res, acf_thr: float = 0.8, low_snr_thr: float = 1.5):
 
 
 def diffusion_gate(kk, none_best, pres=None, pk=None, f=None, Z=None):
-    """门控：只决定「要不要补跑 Ws」，不做模型比较、不改 K。
+    """门控：只决定「要不要补跑 Winf」，不做模型比较、不改 K。
 
     证据顺序（弱 → 强）：
       1. KK 低频尾 45° 候选（`bm_kk.diffusion_tail_candidate`，必要不充分）；
@@ -1472,7 +1472,7 @@ def diffusion_gate(kk, none_best, pres=None, pk=None, f=None, Z=None):
       3. none 拟合后的 `n_warburg_like`（HN 分量是否已在替扩散）。
 
     `n_warburg_like > 0` 时**不进入**比较：这是「简并」警告，不是加 W 的
-    理由——加 Ws 只会和宽 HN 抢同一段自由度，Δelpd 通常很小甚至为负。
+    理由——加 Winf 只会和宽 HN 抢同一段自由度，Δelpd 通常很小甚至为负。
     自动层应输出 uncertain，建议人工对照。
 
     `f` / `Z` 缺省时跳过第 2 条，行为与 2026-11-09 之前逐位一致。
@@ -1495,7 +1495,7 @@ def diffusion_gate(kk, none_best, pres=None, pk=None, f=None, Z=None):
     if nw > 0:
         g.update(status="degenerate",
                  reason=f"none 的 HN 已有 {nw} 个分量呈 Warburg 退化指纹；"
-                        f"加 Ws 与宽 HN 不可分辨，不自动切换，建议人工对照")
+                        f"加 Winf 与宽 HN 不可分辨，不自动切换，建议人工对照")
         return g
     if ws_diag and ws_diag.get("term") == "to_inductive":
         g.update(status="inductive_tail",
@@ -1505,15 +1505,15 @@ def diffusion_gate(kk, none_best, pres=None, pk=None, f=None, Z=None):
         return g
     if not tail.get("is_candidate"):
         g.update(status="no_candidate",
-                 reason="KK 低频尾不是 45° 候选（必要不充分），不触发 Ws")
+                 reason="KK 低频尾不是 45° 候选（必要不充分），不触发 Winf")
         return g
     g.update(enter=True, status="candidate",
-             reason="KK 低频尾 45° 候选，进入 none vs Ws 比较")
+             reason="KK 低频尾 45° 候选，进入 none vs Winf 比较")
     return g
 
 
 def select_mechanism(none_res, ws_res, gate, exploratory=False, share=None):
-    """外层选择器（公开入口）：none vs Ws。
+    """外层选择器（公开入口）：none vs Winf。
 
     只包一层 `bm_grade.annotate`——给结果贴**证据资格档**（A/B/C），
     不改任何判据、不改 `status` / `reason` / `guards` / `choice` / `delta`。
@@ -1525,40 +1525,40 @@ def select_mechanism(none_res, ws_res, gate, exploratory=False, share=None):
 
 
 def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None):
-    """外层选择器：none vs Ws。**不修改 `select_k()` 的语义**。
+    """外层选择器：none vs Winf。**不修改 `select_k()` 的语义**。
 
     规则（取严，全部可复核）：
       · 切换门槛 `Δ ≥ max(2, 1.5·dse)`；
-      · 物理护栏（Ws 采样 / Pareto-k / 幅值不可辨识 / HN 简并）触发 → 不切换；
-      · `Δ < 0`（Ws 更差）→ none；
+      · 物理护栏（Winf 采样 / Pareto-k / 幅值不可辨识 / HN 简并）触发 → 不切换；
+      · `Δ < 0`（Winf 更差）→ none；
       · `0 ≤ Δ < 门槛` → uncertain（**合法输出**，不硬选）。
 
     护栏：
-      · Ws 采样分级 0 / Pareto-k>0.7 超 10% / LOO 不可用；
+      · Winf 采样分级 0 / Pareto-k>0.7 超 10% / LOO 不可用；
       · `p_diff_small > 0.5`（扩散幅值大量 <1e-3·|Z|max，不可辨识）。
 
     `diffusion_resolution.resolvable=False` **只记录、不降级**：它判的是
-    Ws 与 Wo 的可分辨性，不是「加不加 W」。默认只选 Ws 时用它一票否决，
+    Winf 与 Wo 的可分辨性，不是「加不加 W」。默认只选 Winf 时用它一票否决，
     会把大量本来能加扩散的谱打成 uncertain；要判 Wo 时才需要这条。
 
     `share`（`bm_ws.ws_share_low` 的结果）里有两个量，分工不同：
 
       · `cv_aw = sd(A_W)/median(A_W)` **参与决策**（guard
         `ws_amp_unidentified`）：超过 `bm_ws.CV_MAX` 说明扩散幅值没被数据
-        定住，加 Ws 也说不清 `A_W`，不切换；
+        定住，加 Winf 也说不清 `A_W`，不切换；
       · `share_med`（`Re Z_Ws(f_min)` 占份额）**只报表**：它随窗口下限
         漂移（同一条 `A_W=2` 的谱 0.01 Hz 窗 0.161、0.1 Hz 窗 0.057），
-        而且真 Ws（`A_W=0.5`、0.01 Hz 窗）只有 0.048 —— 5% 阈值会误杀。
+        而且真 Winf（`A_W=0.5`、0.01 Hz 窗）只有 0.048 —— 5% 阈值会误杀。
 
     标定见 `evidence/ws_crit/L3_CALIB.md`。`cv` 只挡"定不住"，不挡
-    "元件选错"：真 Wo 用 Ws 拟合时 `cv` 只有 0.010–0.038，那种情况归
+    "元件选错"：真 Wo 用 Winf 拟合时 `cv` 只有 0.010–0.038，那种情况归
     `Δ` 与 `diffusion_resolution.resolvable`。
     """
     out = dict(choice="none", status="not_tested", reason="", gate=gate,
                delta=None, dse=None, threshold=None, guards={}, note=[],
                share=share)
     if ws_res is None:
-        out.update(status="fit_missing", reason="Ws 未拟合，保持 none")
+        out.update(status="fit_missing", reason="Winf 未拟合，保持 none")
         return out
 
     guards = {
@@ -1568,7 +1568,7 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
         "diff_amp_unidentifiable": (_finite(ws_res.get("p_diff_small"))
                                     and float(ws_res["p_diff_small"]) > 0.5),
         # 简并：none 的 HN 已经在替扩散。即使 Δ 显著也不自动切，
-        # 因为这是「Ws 与宽 HN 抢同一段自由度」的结构问题，应人工对照。
+        # 因为这是「Winf 与宽 HN 抢同一段自由度」的结构问题，应人工对照。
         "hn_degenerate": gate.get("status") == "degenerate",
         # L3 简约闸（2026-11-09 标定）：A_W 后验相对不确定度超线 → 幅值没被
         # 数据定住。与 diff_amp_unidentifiable 覆盖不同侧面：那条比的是
@@ -1589,13 +1589,13 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
                  f"（cv={share['cv_aw']:.3f}，判据线 {WS.CV_MAX:.2f}）")
     if share and np.isfinite(share.get("share_med", float("nan"))):
         out["note"].append(
-            f"份额诊断（只报表，不作闸门）：Ws 在 f_min={share['f_min']:.3g} Hz "
+            f"份额诊断（只报表，不作闸门）：Winf 在 f_min={share['f_min']:.3g} Hz "
             f"的 Re 份额中位 {share['share_med']:.3f}（90% CI "
             f"[{share['share_lo']:.3f}, {share['share_hi']:.3f}]）。"
-            f"该量随窗口下限漂移，且真 Ws 在弱幅值窄窗可低至 0.048 → "
+            f"该量随窗口下限漂移，且真 Winf 在弱幅值窄窗可低至 0.048 → "
             f"5% 阈值会误杀，故不参与决策")
     if dres and dres.get("resolvable") is False:
-        out["note"].append("Ws/Wo 在当前频窗不可分辨：可以加 Ws，但不能据此"
+        out["note"].append("Winf/Wo 在当前频窗不可分辨：可以加 Winf，但不能据此"
                            "宣称有限长扩散（Wo）；要判 Wo 需更宽频窗")
 
     cmp = _paired_loo_diff(none_res, ws_res)
@@ -1609,14 +1609,14 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
 
     if guards.get("hn_degenerate"):
         out.update(choice="none", status="degenerate",
-                   reason="none 的 HN 已呈 Warburg 退化指纹，Ws 与宽 HN 不可分辨；"
+                   reason="none 的 HN 已呈 Warburg 退化指纹，Winf 与宽 HN 不可分辨；"
                           "即使 Δ 显著也建议人工对照，不自动切换")
         return out
     if any(guards.values()):
         bad = [k for k, v in guards.items() if v]
         why = []
         if guards.get("diff_amp_unidentifiable"):
-            why.append("Ws 幅值大量 <1e-3·|Z|max（谱图无 45° 拖尾 / 扩散被抑制），"
+            why.append("Winf 幅值大量 <1e-3·|Z|max（谱图无 45° 拖尾 / 扩散被抑制），"
                        "强行加 W 只会让 Aw 不可辨识、参数失去物理意义")
         if guards.get("ws_amp_unidentified"):
             cv = float(share.get("cv_aw")) if share else float("nan")
@@ -1625,20 +1625,20 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
                        f"扩散幅值没被当前窗口/噪声定住，加了也说不清 A_W")
         if guards.get("ws_grade0") or guards.get("ws_bad_k") \
                 or guards.get("ws_loo_unavailable"):
-            why.append("Ws 采样/LOO 不健康")
+            why.append("Winf 采样/LOO 不健康")
         out.update(choice="none", status="guard_degraded",
                    reason="不加 W：" + "；".join(why or ["未过物理/采样护栏"])
                           + f"（guards: {'、'.join(bad)}）")
         return out
     if cmp["delta"] < 0:
         out.update(choice="none", status="ws_worse",
-                   reason=f"Δelpd(Ws−none)={cmp['delta']:.2f} < 0，保持 none")
+                   reason=f"Δelpd(Winf−none)={cmp['delta']:.2f} < 0，保持 none")
         return out
     if cmp["delta"] >= thr:
-        out.update(choice="Ws", status="switched",
-                   reason=f"Δelpd(Ws−none)={cmp['delta']:.2f} ≥ "
+        out.update(choice="Winf", status="switched",
+                   reason=f"Δelpd(Winf−none)={cmp['delta']:.2f} ≥ "
                           f"max(2, 1.5·dse)={thr:.2f}（dse={cmp['dse']:.2f}），"
-                          f"切换到 Ws")
+                          f"切换到 Winf")
         # P3（二轮审查）：exploratory 入参此前从未使用——quick 档的采样
         # 预算（800/400）不足以支撑正式的机制切换结论，与吸附支路
         # （select_k 的 exploratory 标注）不对称。补上。
@@ -1648,7 +1648,7 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
                 "才能作为机制结论引用（exploratory）")
         return out
     out.update(choice="none", status="uncertain",
-               reason=f"Δelpd(Ws−none)={cmp['delta']:.2f} 为正但未达 "
+               reason=f"Δelpd(Winf−none)={cmp['delta']:.2f} 为正但未达 "
                       f"{thr:.2f}（dse={cmp['dse']:.2f}）；证据不足，"
                       f"保持 none，报告保留手动对照建议")
     return out
@@ -2159,7 +2159,7 @@ def report(res, include_L, zeta, f):
             tag = (f"{ns} 强 / {nw} 弱" if nw else f"{ns} 个")
             tail = ("** 已有显式扩散项，仍有分量被挤到窗口外并沿脊线简并——"
                     "扩散项没吃干净，或数据里不止一种扩散 **" if r.get("diffusion")
-                    else "** 先加 --diffusion Ws 做对照，再判断 K **")
+                    else "** 先加 --diffusion Winf 做对照，再判断 K **")
             print(f"  {tag}分量符合「在代替扩散尾」。{tail}")
         else:
             print("  没有分量符合扩散尾指纹。")
@@ -2167,7 +2167,7 @@ def report(res, include_L, zeta, f):
     # ---- 扩散项可分辨性：这是模型比较的**前提**，不是事后补充 ----
     dres = r.get("diffusion_resolution")
     if dres and dres.get("level") in ("resolvable", "indistinguishable"):
-        print("\n=== 扩散项可分辨性（Ws/Wo 能不能分） ===")
+        print("\n=== 扩散项可分辨性（Winf/Wo 能不能分） ===")
         print(f"  {dres['note']}")
         if dres["level"] == "indistinguishable":
             print("  ** 本频段两个模型同形：elpd 差不能当「有限长扩散」的证据，"
@@ -2255,12 +2255,12 @@ def judge(res, f, include_L):
     wm = r.get("warburg_multi") or {}
     if wm.get("level") == "weak":
         msg.append("**可能是扩散尾被拆成多个分量**：" + "；".join(wm.get("why") or [])
-                   + "。弱识别，不改 K；若要确认，用 --diffusion Ws 跑一次对比。")
+                   + "。弱识别，不改 K；若要确认，用 --diffusion Winf 跑一次对比。")
 
     # 扩散项：先确认能不能分，再谈比较结果。
     dres = r.get("diffusion_resolution") or {}
     if dres.get("level") == "indistinguishable":
-        msg.append("**Ws/Wo 在本频段不可分**：" + dres.get("note", "")
+        msg.append("**Winf/Wo 在本频段不可分**：" + dres.get("note", "")
                    + " 不要用 elpd 差宣称「存在有限长扩散」。")
     elif dres.get("level") == "resolvable":
         msg.append("扩散项可分辨：" + dres.get("note", ""))
@@ -2747,7 +2747,7 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
     auto_adsorption：True 时在 none 家族跑完后过 detect_ad 门控，三闸全过才
     补跑 (K, adsorption='RL') 并配对比较（M4，§6.3 一期屏蔽 both，R8）。
     seed：sampler 随机流。`None`（默认）= 不动 `KW["seed"]`(=0)，旧命令逐位不变；
-    传整数则本次所有拟合（none 家族 + 补跑的 Ws / ad）都用这个 seed。
+    传整数则本次所有拟合（none 家族 + 补跑的 Winf / ad）都用这个 seed。
     ref_rwp：True 时额外落一份 `reference_rwp` 参考指标（独立 LS + 逐点相对
     权重重拟合的 Rwp）。**只读对照**：不进 kk 门禁、不参与选 K、不改参数推断，
     默认 False（默认输出的 json 逐位不变）。见 bm_ref_rwp.py。
@@ -2942,7 +2942,7 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
                 ad_init=None):
         """给定扩散/吸附家族，跑 K 扫描 + select_k。select_k 的语义不动。
 
-        `k_list` 非空时只跑这些 K（跨家族补跑 Ws / ad 用：固定 none 选出的
+        `k_list` 非空时只跑这些 K（跨家族补跑 Winf / ad 用：固定 none 选出的
         K，不重扫，成本约 +1 次拟合）。
         `ad_init` 是 `bm_ad.inv_from_lowfreq` 的粗估，仅在吸附家族且
         init_reliable 时并入播种（见 init_values）。
@@ -3017,15 +3017,15 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
                                    ad_init=ad_init)
 
 
-    # ---- ③c 外层机制选择：none vs Ws（独立于 select_k）----
-    # 只有默认 none 且显式 --auto-mechanism 才触发；手动 --diffusion Ws/Wo
+    # ---- ③c 外层机制选择：none vs Winf（独立于 select_k）----
+    # 只有默认 none 且显式 --auto-mechanism 才触发；手动 --diffusion Winf/Wo
     # 时保持原行为，不叠加自动层。
     auto_mech = None
     if auto_mechanism and diffusion is None:
         gate = diffusion_gate(kk, best, pres=pres, pk=pk, f=f, Z=Z)
         need, ev = _none_needs_ws(best)
         gate_enter = gate.get("status") == "candidate"
-        print("\n=== ③c 机制比较（none vs Ws，独立于 select_k） ===")
+        print("\n=== ③c 机制比较（none vs Winf，独立于 select_k） ===")
         print(f"  门控证据：{gate['status']} — {gate['reason']}")
         wd = gate.get("ws_diag") or {}
         if wd:
@@ -3040,34 +3040,34 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
               f"{'；低频尾是 45° 候选（门控）' if gate_enter else ''}"
               f"{'；感抗尾 → 不补跑' if gate.get('status') == 'inductive_tail' and not auto_mechanism_full else ''}")
         if gate.get("status") == "inductive_tail" and not auto_mechanism_full:
-            # L1' 的价值就在这里：数据侧已否证「窗内容性扩散尾」，补跑 Ws
+            # L1' 的价值就在这里：数据侧已否证「窗内容性扩散尾」，补跑 Winf
             # 只会让 Aw 不可辨识（实测 18/18 真实谱都被 diff_amp_unidentifiable
             # 挡回），白花一次拟合。`--auto-mechanism-full` 时不短路，保留验证路径。
             auto_mech = dict(choice="none", status="skipped_inductive",
                              reason="低频 -Im<0（感抗尾，数据侧判据）：三类扩散尾"
                                     "都要求 -Im>0 且按 f^(-1/2)~f^(-1) 增长，"
-                                    "符号不符即否证；不进入 none vs Ws 比较，"
+                                    "符号不符即否证；不进入 none vs Winf 比较，"
                                     "该特征走吸附支路（R∥L）",
                              gate=gate, residual=ev, delta=None, dse=None,
                              threshold=None, guards={}, note=[])
             auto_mech = GRADE.annotate(auto_mech)   # 资格档 B（数据侧否证）
-            print(f"  → 跳过 Ws：{auto_mech['reason']}")
+            print(f"  → 跳过 Winf：{auto_mech['reason']}")
         elif not need and not gate_enter and not auto_mechanism_full:
             auto_mech = dict(choice="none", status="skipped_by_residual",
                              reason="none 已拟合到噪声水平（残差无系统性），"
-                                    "补跑 Ws 不可能显著改善，跳过",
+                                    "补跑 Winf 不可能显著改善，跳过",
                              gate=gate, residual=ev, delta=None, dse=None,
                              threshold=None, guards={}, note=[])
             auto_mech = GRADE.annotate(auto_mech)   # 资格档 B（残差已到噪声）
-            print(f"  → 跳过 Ws：{auto_mech['reason']}")
+            print(f"  → 跳过 Winf：{auto_mech['reason']}")
         else:
             k_fixed = int(best["K"])
             why = ("强制全量" if auto_mechanism_full else
                    ("低频尾 45° 候选（门控）" if gate_enter and not need
                     else "残差有系统性"))
-            print(f"  补跑 Ws：固定 K={k_fixed}（{why}；不重扫 K，"
+            print(f"  补跑 Winf：固定 K={k_fixed}（{why}；不重扫 K，"
                   f"成本约 +1 次拟合）")
-            best_ws, note_ws, _ = _fit_ks("Ws", tag=f"Ws/K={k_fixed}",
+            best_ws, note_ws, _ = _fit_ks("Winf", tag=f"Winf/K={k_fixed}",
                                           k_list=[k_fixed])
             share = None
             if WS is not None and isinstance(best_ws.get("s"), dict):
@@ -3083,8 +3083,8 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
                   f"{auto_mech['reason']}")
             for t in auto_mech.get("note", []):
                 print(f"    · {t}")
-            if auto_mech["choice"] == "Ws":
-                print("  → 采用 Ws 家族结果（K 固定为 none 选出的 K）")
+            if auto_mech["choice"] == "Winf":
+                print("  → 采用 Winf 家族结果（K 固定为 none 选出的 K）")
                 best, note = _adopt_family_result(best, best_ws, note_ws, note)
     best["auto_mechanism"] = auto_mech
 
@@ -3092,10 +3092,10 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
     ad_gate, ad_sel = None, None
     if auto_adsorption and adsorption is None and diffusion is None:
         print("\n=== ③d 吸附判定（none vs ad(RL)，独立于 select_k） ===")
-        if auto_mech and auto_mech.get("choice") == "Ws":
-            # 机制已判扩散：一期不做 Ws+ad 组合（R_ad 与 R_W 低频不可分辨，R8）
+        if auto_mech and auto_mech.get("choice") == "Winf":
+            # 机制已判扩散：一期不做 Winf+ad 组合（R_ad 与 R_W 低频不可分辨，R8）
             ad_sel = dict(choice="none", status="ws_taken",
-                          reason="机制选择已判定 Ws（容性尾）；一期屏蔽 Ws+ad 组合，"
+                          reason="机制选择已判定 Winf（容性尾）；一期屏蔽 Winf+ad 组合，"
                                  "不再评估吸附环",
                           gate=None, delta=None, dse=None, threshold=None,
                           guards={}, note=[])
@@ -3284,10 +3284,12 @@ def main():
                     help="ζ 固定值，或 free 让它自由（默认 1.0 = 纯 ZARC）")
     ap.add_argument("--dry", action="store_true", help="只做 DRT 预判断")
     ap.add_argument("--diffusion", default="none",
-                    choices=["none", "Ws", "Wo", "both"],
-                    help="加扩散项：none(默认) / Ws=半无限 / Wo=有限长阻挡 / both。"
-                         "注意 Ws 与 Wo 的高频尾完全相同，both 只适合做"
-                         "'是否真的存在有限长度'的对照，不适合当最终模型")
+                    choices=["none", "Winf", "Wo", "both", "Ws"],
+                    help="加扩散项：none(默认) / Winf=半无限 / Wo=有限长阻挡 / both。"
+                         "注意 Winf 与 Wo 的高频尾完全相同，both 只适合做"
+                         "'是否真的存在有限长度'的对照，不适合当最终模型。"
+                         "Ws=Winf 的旧名别名（历史上内核用 Ws 指半无限，"
+                         "与拓扑层 Ws=透射撞名，2026-12 起统一叫 Winf）")
     ap.add_argument("--kk", default="gate", choices=["gate", "warn", "off"],
                     help="拟合前 Lin-KK 门禁：gate=判 fail 就拒绝定 K（默认）/ "
                          "warn=只报告仍拟合 / off=完全跳过。"
@@ -3309,7 +3311,8 @@ def main():
     if a.zeta == "free":
         print("** --zeta free：HN 的解析 DRT 在 ζφ>1 时会出负值，"
               "后验曲线只作可视化；峰位/面积的解释要先做可辨识性检查 **")
-    diff = None if a.diffusion == "none" else a.diffusion
+    diff = None if a.diffusion == "none" else \
+        ("Winf" if a.diffusion == "Ws" else a.diffusion)
     ads = None if a.adsorption == "none" else a.adsorption
     run(a.csv, K_force=a.K, krange=a.krange, wide=a.wide, kmax=a.kmax,
         include_L=a.L, zeta=a.zeta, dry=a.dry, quick=a.quick, ta=a.ta,

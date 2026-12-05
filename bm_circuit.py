@@ -32,9 +32,9 @@ Q 的量纲是 `S·s^φ`（不是法拉），所以图上只在 φ=1 时才写�
 | CPE（R_k ∥ CPE_k） | 是（ζ=1 时精确等价） | 是 |
 | C（理想电容） | 是（CPE 的 φ=1 特例） | 是，φ≈1 时改画电容、标 C |
 | HN（ζ≠1） | 是（唯象） | 是，虚线框 |
-| 半无限 Warburg（Ws） | 是（`diffusion="Ws"`） | 是，三道斜线 |
+| 半无限 Warburg（Winf，旧名 Ws） | 是（`diffusion="Winf"`） | 是，三道斜线 |
 | 有限长阻挡 Warburg（Wo） | 是（`diffusion="Wo"`） | 是，三道斜线 + 端墙 |
-| 有限长透射 Warburg（tanh） | **否**（`bm_diff` 有实现，未接入采样器） | **否** |
+| 有限长透射 Warburg（tanh） | 是（`bm_core` 有 `Wshort` 分支，CLI 未暴露） | **否** |
 | Gerischer / G | **否** | **否** |
 
 最后两种在 `bm_core.make_model` 里根本不存在，所以不画——图必须跟着方程走，
@@ -241,7 +241,7 @@ def draw(res: dict, include_L: bool, path, name: str = "") -> str:
     # 扩散项：只有拟合时真的加了才画（图跟着方程走，不跟着选项走）
     s = res.get("s") or {}
     diff = str(res.get("diffusion") or "none")
-    show_ws = diff in ("Ws", "both") and "Aw" in s
+    show_ws = diff in ("Winf", "Ws", "both") and "Aw" in s
     show_wo = diff in ("Wo", "both") and "Rwo" in s and "tauD" in s
     W_W = 1.30
 
@@ -383,7 +383,7 @@ def draw(res: dict, include_L: bool, path, name: str = "") -> str:
     any_hn = any(abs(p["zeta"] - 1.0) > 1e-6 for p in pars)
     tag = ""
     if show_ws or show_wo:
-        tag = "    + " + "+".join(n for n, f in (("Ws", show_ws), ("Wo", show_wo)) if f)
+        tag = "    + " + "+".join(n for n, f in (("Winf", show_ws), ("Wo", show_wo)) if f)
     ax.set_title(f"{head}    K = {K}"
                  + ("    ζ free" if any_hn else "") + tag,
                  fontsize=10.5, pad=12)

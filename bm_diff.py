@@ -2,8 +2,9 @@
 """扩散阻抗元件（Warburg 族）与 HN↔Warburg 退化诊断。
 
 **这个模块是加法，不改 `bm_core.py` 的既有模型。** `bm_core.make_model` 只有
-显式传 `diffusion="Ws"/"Wo"/"both"` 时才会调用这里的元件；不传则行为与改动前
-逐位一致。
+显式传 `diffusion="Winf"/"Wo"/"Wshort"/"both"` 时才会调用这里的元件；不传则行为与改动前
+逐位一致。（"Winf" 旧名 "Ws"，2026-12 起内核统一叫 Winf，避免与本表 impedance 列
+的 `Ws`=透射撞名。）
 
 为什么需要单独一层
 ------------------

@@ -175,13 +175,13 @@ def _diffusion_np(f, p: dict, diffusion: str | None, f_ref: float | None = None)
         return 0.0
     if DF is None:                       # pragma: no cover
         raise ImportError("需要扩散项但 bm_diff 不可用")
-    if diffusion == "Ws":
+    if diffusion in ("Winf", "Ws"):
         return DF.z_winf(f, float(p["Aw"]))
     if diffusion == "Wo":
         return DF.z_wopen(f, float(p["Rwo"]), float(p["tauD"]))
     if diffusion == "Wshort":
         return DF.z_wshort(f, float(p["Rws"]), float(p["tauD"]))
-    raise ValueError(f"未知 diffusion={diffusion!r}（可用 Ws/Wo/Wshort）")
+    raise ValueError(f"未知 diffusion={diffusion!r}（可用 Winf/Wo/Wshort）")
 
 
 def _diffusion_jax(omega, p: dict, diffusion: str | None):
@@ -190,17 +190,20 @@ def _diffusion_jax(omega, p: dict, diffusion: str | None):
         return 0.0
     if DF is None:                       # pragma: no cover
         raise ImportError("需要扩散项但 bm_diff 不可用")
-    if diffusion == "Ws":
+    if diffusion in ("Winf", "Ws"):
         return DF.j_z_winf(omega, p["Aw"])
     if diffusion == "Wo":
         return DF.j_z_wopen(omega, p["Rwo"], p["tauD"])
     if diffusion == "Wshort":
         return DF.j_z_wshort(omega, p["Rws"], p["tauD"])
-    raise ValueError(f"未知 diffusion={diffusion!r}（可用 Ws/Wo/Wshort）")
+    raise ValueError(f"未知 diffusion={diffusion!r}（可用 Winf/Wo/Wshort）")
 
 
 #: 三种扩散接法各自要采样的键（与 `bm_core.model_z` 的键名一致）。
-DIFFUSION_KEYS = {"Ws": ("Aw",), "Wo": ("Rwo", "tauD"), "Wshort": ("Rws", "tauD")}
+#: "Ws" 是 "Winf" 的旧名别名（历史上内核用 Ws 指半无限，与拓扑层
+#: impedance 的 Ws=透射冲突，2026-12 起统一叫 Winf）。
+DIFFUSION_KEYS = {"Winf": ("Aw",), "Wo": ("Rwo", "tauD"),
+                  "Wshort": ("Rws", "tauD"), "Ws": ("Aw",)}
 
 
 # --------------------------------------------------------------------------
@@ -226,8 +229,8 @@ def sampled_keys(branch: str = "parallel", layers: int = 2,
     - `layers=1` 没有第二个并联节点 → 不采 `R2` / `Q2` / `n2`；
     - `branch="parallel"` 不采 `R_L` / `tau_L`，反之不采 `R_ad` / `tau_ad`；
     - `L_ad` 永远是派生量（`R_L·tau_L`），不采样。
-    - `diffusion`（2026-11-20）：`Ws`→`Aw`；`Wo`→`Rwo,tauD`；`Wshort`→`Rws,tauD`。
-      None（默认）不采任何扩散键，与改动前逐位一致。
+    - `diffusion`（2026-11-20）：`Winf`→`Aw`；`Wo`→`Rwo,tauD`；`Wshort`→`Rws,tauD`。
+      `Ws` 是 `Winf` 的旧名别名。None（默认）不采任何扩散键，与改动前逐位一致。
     - `include_L`（2026-11-20）：True 时追加顶层串联 `L`；False（默认）不采，
       与改动前逐位一致。
 
@@ -264,11 +267,12 @@ def sampled_keys(branch: str = "parallel", layers: int = 2,
 # （Rs/R1/Q1/n1…），所以先验表、似然表、上层门判据一行都不用改。
 #
 # 扩散命名有两套口径，这里是对接缝：
-#   本模块  "Ws"     = 半无限（Aw）      bm_topo 元件 "W"
+#   本模块  "Winf"   = 半无限（Aw）      bm_topo 元件 "W"   （旧名 "Ws"，别名保留）
 #   本模块  "Wshort" = tanh 透射（Rws）  bm_topo 元件 "Ws"
 #   本模块  "Wo"     = coth 阻挡         bm_topo 元件 "Wo"
 _BRANCH_ELEM = {"parallel": " + RL", "series": " + R + L", "capacitive": " + Qw"}
-_DIFF_ELEM = {None: "", "Ws": " + W", "Wo": " + Wo", "Wshort": " + Ws"}
+_DIFF_ELEM = {None: "", "Winf": " + W", "Wo": " + Wo", "Wshort": " + Ws",
+              "Ws": " + W"}
 _BRANCH_KEYS = {"parallel": ("R_ad", "tau_ad"),
                 "series": ("R_L", "L_ad"),
                 "capacitive": ("Q_b", "n_b")}
@@ -366,7 +370,7 @@ def z_nested(f, p: dict, f_ref: float | None = None,
     branch="series"  ：`R_L`、`L_ad`
 
     `diffusion`（2026-11-20，research 候选，**默认 None 逐位不变**）
-        `'Ws'`/`'Wo'`/`'Wshort'` 时在最内层并联节点内、与 `R2+Z_b`（layers=2）
+        `'Winf'`（旧名 `'Ws'`）/`'Wo'`/`'Wshort'` 时在最内层并联节点内、与 `R2+Z_b`（layers=2）
         或 `R1+Z_b`（layers=1）**串联**——即 Randles 的 A 型接法
         `Cdl ∥ (Rct + Z_W)`，扩散阻抗与电荷转移电阻串在同一条支路上，
         电容跨接在串联组合外。参数键 `Aw` / `Rwo+tauD` / `Rws+tauD`。
@@ -1010,7 +1014,7 @@ def _prior_table(zmax, w_ref, branch: str, layers: int,
     if diffusion is not None:
         # 与 bm_core.make_model 扩散段同尺度：Rw/Rwo/Rws ~ LogNormal(0.1·zmax, 2)，
         # tauD 中心放窗口几何中心、σ=2（不放到窗口外很远）。
-        if diffusion == "Ws":
+        if diffusion in ("Winf", "Ws"):
             t["Aw"] = dist.LogNormal(jnp.log(0.1 * zmax), 2.0)
         elif diffusion == "Wo":
             t["Rwo"] = dist.LogNormal(jnp.log(0.1 * zmax), 2.0)
@@ -1488,7 +1492,7 @@ def adr_prior_table(zmax, w_ref, diffusion: str | None = None,
         "tau_ad": dist.LogNormal(jnp.log(1.0 / w_ref), 2.0),
     }
     if diffusion is not None:
-        if diffusion == "Ws":
+        if diffusion in ("Winf", "Ws"):
             t["Aw"] = dist.LogNormal(jnp.log(0.1 * zmax), 2.0)
         elif diffusion == "Wo":
             t["Rwo"] = dist.LogNormal(jnp.log(0.1 * zmax), 2.0)

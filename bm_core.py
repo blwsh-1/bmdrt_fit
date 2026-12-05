@@ -291,9 +291,10 @@ def make_model(K: int = 10, alpha: float | None = 1.0,
 
     diffusion：扩散项，**默认 None = 与改动前逐位一致**。
       · None   基础模型
-      · "Ws"   加半无限 Warburg      Z = A_W (jω)^(-1/2)
+      · "Winf" 加半无限 Warburg      Z = A_W (jω)^(-1/2)   （旧名 "Ws" 仍接受）
       · "Wo"   加有限长阻挡 Warburg  Z = R_W coth(√(jωτ_D))/√(jωτ_D)
-      · "both" 两项都加（注意：两者高频尾完全相同，同时放会强简并，见 DIFFUSION_PLAN.md）
+      · "Wshort" 加有限长透射 Warburg Z = R_W tanh(√(jωτ_D))/√(jωτ_D)
+      · "both" 半无限+阻挡两项都加（注意：两者高频尾完全相同，同时放会强简并，见 DIFFUSION_PLAN.md）
 
     参数化说明（为什么要换算）
     --------------------------
@@ -377,9 +378,11 @@ def make_model(K: int = 10, alpha: float | None = 1.0,
         # ---- 扩散项（默认不加，行为与旧版一致）----
         # 先验刻意放宽到 σ=2.0：A_W 在窗口中心处的幅值可以从 zmax 的千分之一
         # 到几倍，事先不该替数据做主。窄先验会把"没有扩散"硬推成"有一点扩散"。
-        if diffusion in ("Ws", "both"):
+        # 命名：半无限=Winf（对齐 bm_diff.z_winf）；旧名 "Ws" 仍作别名接受，
+        # 但语义是半无限，与拓扑层 impedance 的 Ws（透射）无关。
+        if diffusion in ("Winf", "Ws", "both"):
             if D is None:               # pragma: no cover
-                raise ImportError("diffusion='Ws' 但 bm_diff 不可用")
+                raise ImportError("diffusion='Winf' 但 bm_diff 不可用")
             Rw = numpyro.sample("Rw", dist.LogNormal(jnp.log(0.1 * zmax), 2.0))
             Zt = Zt + D.j_z_winf(omega, Rw * jnp.sqrt(omega_ref))
         if diffusion in ("Wo", "both"):
