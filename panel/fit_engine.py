@@ -67,6 +67,51 @@ def name_family(name):
     return ''
 
 
+def _samp_brief(p):
+    """把采样越线项压成一句：R̂=1.669/ESS=5/div=63。无诊断则返回空串。
+
+    展示层专用：两条判族路径（bmdrt_auto 与 merge）都要把“未过门禁”说清，
+    只写“未收敛”用户看不出差多少——0005mA 上 K2 的 R̂=1.669 与 K3 的
+    1.031 在旧文案里长得一模一样。
+    """
+    def _f(x):
+        try:
+            x = float(x)
+            return x if np.isfinite(x) else None
+        except (TypeError, ValueError):
+            return None
+    bits = []
+    r, b, t = _f(p.get('rhat_max')), _f(p.get('bulk_min')), _f(p.get('tail_min'))
+    d = _f(p.get('divergences'))
+    if r is not None and r > 1.01:
+        bits.append('R̂=%.3f' % r)
+    if b is not None and b < 400:
+        bits.append('ESS=%.0f' % b)
+    elif t is not None and t < 400:
+        bits.append('ESS=%.0f' % t)
+    if d:
+        bits.append('div=%d' % int(d))
+    return '/'.join(bits)
+
+
+def _row_verdict(nm, p, winner, compare_label='未参与 K 比较（对照）'):
+    """候选行标签：采样未过时把越线项写进去，别只给一句“未收敛”。"""
+    unc = (bool(p.get('unconverged'))
+           or str(p.get('selection_status') or '') == 'rejected')
+    brief = _samp_brief(p)
+    if nm == winner:
+        if not unc:
+            return '采纳'
+        return (('采纳（采样未过：%s，仅相对最优）' % brief) if brief
+                else '采纳（采样未过门禁，仅相对最优）')
+    if str(p.get('selection_status') or '') == 'not_compared':
+        return compare_label
+    if unc:
+        return (('未收敛对照（%s，不引用）' % brief) if brief
+                else '未收敛对照（不引用）')
+    return '候选'
+
+
 def gate_candidate_rows(fits, ranking, chosen, na_error='', fam=None):
     """给 ranking 的每个候选行补 family/alt_k 与族级提示，返回新列表。
 
@@ -1932,6 +1977,13 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
             _r['params'] = _p
         _p['selection_status'] = _sm
         _p['grade'] = {'converged': 2, 'degraded': 1, 'rejected': 0}[_sm]
+        # 诊断数值也写进 params：merge 路径的候选行标签要靠它报出越线项，
+        # 只写在 fit 层（rhat_max 等）时那边取不到，只能退回一句“未收敛”。
+        _p['rhat_max'] = _r.get('rhat_max')
+        _p['bulk_min'] = _r.get('ess_min')
+        _p['tail_min'] = _r.get('ess_min')
+        _p['divergences'] = _r.get('divergences')
+        _p['n_draw'] = _r.get('n_draw')
     dec = dict(chosen=chosen, reason=note, winner=chosen, dbic=None,
                selection_status=samp_status,
                ranking=ranking, keep=keep, diffusion_resolution=wo_dres)
@@ -2014,12 +2066,8 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
                             acf=(round(float(fd['acf']), 3)
                                  if np.isfinite(fd.get('acf', np.nan)) else None),
                             alarm=_acf_note(fd.get('acf')),
-                            verdict=('采纳' if m == chosen
-                                     else '未参与 K 比较（对照）'
-                                     if str((fd.get('params') or {})
-                                            .get('selection_status') or '')
-                                     == 'not_compared'
-                                     else '候选')))
+                            verdict=_row_verdict(m, fd.get('params') or {},
+                                                  chosen)))
     na_note = _na_failure_note(na_models, na_error)
     fam = detect_spectrum_family(f, z)
     ranking = gate_candidate_rows(fits, ranking, chosen, na_error, fam)
@@ -2216,6 +2264,13 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
               # 最差的 K2（R̂=1.669/ESS=5）被采纳、较好的 K3（R̂=1.031）
               # 被标不引用，判定完全反了。
               'unconverged': int(gr_use or 0) == 0,
+              # 采样诊断：既用于“都不可信”档内按健康度排序，也让 verdict
+              # 能报出具体越线项（以前只说“未收敛”，用户不知道差多少）。
+              'rhat_max': best.get('rhat_max'),
+              'bulk_min': best.get('bulk_min'),
+              'tail_min': best.get('tail_min'),
+              'divergences': best.get('ndiv'),
+              'n_draw': best.get('n_draw'),
               'sigma_mode': str(best.get('likelihood') or sig_mode),
               'ls_k_hint': k_hint,
               'k_forced': bool(k_force is not None),
@@ -2249,7 +2304,13 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                         k=int(c.get('K') or k), zmodel=zp, zmodel_plot=zc_plot,
                         params={'K': k, 'include_L': include_L,
                                 'include_L_source': 'detect_L',
-                                'selection_status': str(c.get('status') or ''),
+                                'selection_status': (
+                                    str(c.get('status') or '')
+                                    # 内核只给 select_k 的 best 写 status，候选条目
+                                    # 是 None → 落成空串，前端“状态”列空白。
+                                    # 按 grade 补一个同义值，不新增语义。
+                                    or {2: 'converged', 1: 'degraded'}
+                                    .get(int(c.get('grade') or 0), 'rejected')),
                                 'grade': str(c.get('grade') if c.get('grade') is not None else ''),
                                 'elpd': c.get('elpd'),
                                 'elpd_diff': c.get('elpd_diff'),
@@ -2262,7 +2323,13 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                                 'compared': c.get('comparison_performed'),
                                 'selection_tier': c.get('selection_tier'),
                                 'candidate': True,
-                                'unconverged': int(c.get('grade') or 0) == 0})
+                                'unconverged': int(c.get('grade') or 0) == 0,
+                                # 与 k_use 条目同口径的采样诊断
+                                'rhat_max': c.get('rhat_max'),
+                                'bulk_min': c.get('bulk_min'),
+                                'tail_min': c.get('tail_min'),
+                                'divergences': c.get('ndiv'),
+                                'n_draw': c.get('n_draw')})
         fits[nm]['rwp'], fits[nm]['rwp_w'], fits[nm]['acf'] = _resid_quality(zp, z)
 
     # delta 的基准：全局最好 elpd（az.compare rank=1 那个）。
@@ -2297,6 +2364,35 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
         ed = p.get('elpd_diff')
         return abs(float(ed)) if ed is not None and np.isfinite(ed) else np.inf
 
+    def _samp_health(p):
+        """采样健康度，越小越好；只用于“都不可信”档内的排序。
+
+        grade=0 意味着后验不可靠，而 elpd / dse 正是从这份后验算出来的
+        （PSIS-LOO 依赖样本）。此时再按 elpd 排就是把不可信的量的输出
+        当成可信的输入——0005mA 上最差的 K2（R̂=1.669/ESS=5）因此置顶。
+        这里改成看 R̂ 偏离、ESS 缺口、div 占比三项，量纲归一到同一量级。
+        """
+        def _f(x):
+            try:
+                x = float(x)
+                return x if np.isfinite(x) else None
+            except (TypeError, ValueError):
+                return None
+        r, b, t = _f(p.get('rhat_max')), _f(p.get('bulk_min')), _f(p.get('tail_min'))
+        d, nd = _f(p.get('divergences')), _f(p.get('n_draw'))
+        pen = 0.0
+        if r is not None:
+            pen += max(0.0, r - 1.0) * 100.0          # R̂ 1.669 → 66.9
+        if b is not None:
+            pen += 400.0 / max(b, 1.0)                # ESS 5 → 80
+        if t is not None:
+            pen += 400.0 / max(t, 1.0)                # ESS 38 → 10.5
+        if d is not None and nd:
+            pen += 100.0 * d / nd                     # div 占比
+        return pen
+
+    # _samp_brief 在模块级定义（merge 路径也用它），此处直接引用。
+
     def _cmp_key(kv):
         nm, fd = kv
         p = fd['params']
@@ -2312,7 +2408,10 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                   and bool(p.get('compared'))
                   and p.get('dse') is not None
                   and _deficit(p) < max(2.0, float(p['dse'])))
-        return (grade0, ti,
+        # 不可信档（grade0）内先按采样健康度排，可信档内该键恒为 0，
+        # 排序仍完全由 tier / cmp_rank / 简约规则决定——不改变合格候选的名次。
+        health = _samp_health(p) if grade0 else 0.0
+        return (grade0, health, ti,
                 rk is None,
                 0 if simple else 1,
                 int(fd.get('k') or 0) if simple else 0,
@@ -2338,6 +2437,11 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
         if len(keep) >= 5:
             break
     keep = list(dict.fromkeys([name] + keep))[:6]
+
+    def _verdict_of(nm, p):
+        """候选表标签（委托模块级 _row_verdict，与 merge 路径同口径）。"""
+        return _row_verdict(nm, p, name)
+
     ranking = []
     for nm in keep:
         fd = fits[nm]
@@ -2356,13 +2460,7 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                             acf=(round(float(fd['acf']), 3)
                                  if np.isfinite(fd.get('acf', np.nan)) else None),
                             alarm=_acf_note(fd.get('acf')),
-                            verdict=('采纳（采样未过门禁，仅相对最优）'
-                                     if (nm == name
-                                         and fd['params'].get('unconverged'))
-                                     else '采纳' if nm == name
-                                     else '未收敛对照（不引用）'
-                                     if fd['params'].get('unconverged')
-                                     else '候选')))
+                            verdict=_verdict_of(nm, fd['params'])))
     note = 'bmdrt 全自动（K 扫描 + W/扩散门 + detect_L，选 K/门禁与 bmdrt 原版一致）'
     if sig_mode == 'modulus':
         note += ('；噪声口径=逐点固定 2%·|Z|（bm_real perpoint，σ 不采样；'

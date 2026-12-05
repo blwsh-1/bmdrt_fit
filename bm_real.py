@@ -3176,6 +3176,15 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
                  rank=(int(r["rank"]) if r.get("rank") is not None else None),
                  grade=int(r.get("grade") or 0),
                  status=r.get("selection_status"),
+                 # 采样诊断透传（2026-12-06）：以前只给 grade，下游在
+                 # “所有 K 都 grade=0”时无法按健康度排序，只能退回 elpd——
+                 # 而 elpd 恰恰依赖这些量（0005mA 上最差的 K2 因此被置顶）。
+                 # 只新增字段，不参与 select_k / 门禁。
+                 rhat_max=_num(r.get("rhat_max")),
+                 bulk_min=_num(r.get("bulk_min")),
+                 tail_min=_num(r.get("tail_min")),
+                 ndiv=(int(r["ndiv"]) if r.get("ndiv") is not None else None),
+                 n_draw=_num(r.get("n_draw")),
                  rms_re=_num(r.get("rms_re")),
                  rms_im=_num(r.get("rms_im")),
                  acf=_num(r.get("acf")),

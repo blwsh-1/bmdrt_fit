@@ -2264,7 +2264,16 @@ function updateBackToPlot(){
 // 为什么单开一页：结果明细只放得下「采纳了谁」，可「为什么不是 K4」需要
 // 一整张表——残差、参数个数、贴界、± 值、|r1| 全摆在一起才说得清。
 let candId=null,candRows=[],candPicked=new Set(),candExpanded=new Set();
-const CAND_VC={'采纳':'','采纳（采样未过门禁，仅相对最优）':'r','不可引用':'r','不可用':'r','候选':'b','回退':'b'};
+// 标签颜色按前缀判：verdict 现在会带上越线项（"未收敛对照（R̂=1.669/ESS=5，不引用）"），
+// 精确匹配会漏掉，于是全落到默认绿色，等于把不可信的候选涂成安全色。
+function candVc(v){
+  v=String(v||'');
+  if(v==='采纳')return '';
+  if(v.indexOf('采纳')===0)return 'r';          // 采纳（采样未过：…）
+  if(v.indexOf('未收敛')===0||v.indexOf('不可')===0)return 'r';
+  if(v.indexOf('候选')===0||v.indexOf('回退')===0)return 'b';
+  return 'g';
+}
 function candFmt(v,d){return (v===null||v===undefined||v==='')?'—':Number(v).toFixed(d)}
 function candFillSel(){
   const sel=$('candsel');if(!sel)return '';
@@ -2304,7 +2313,7 @@ function candPaint(){
     return (a.rank??1e9)-(b.rank??1e9);
   });
   tb.innerHTML=sorted.map((r,ii)=>{
-    const vc=CAND_VC[r.verdict]||'g';
+    const vc=candVc(r.verdict);
     const d=r.dbic;
     const dtag=(d===null||d===undefined)?'—'
       :(d<2?`<span class="tag">${d}</span>`

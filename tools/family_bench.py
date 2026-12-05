@@ -83,6 +83,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--smoke', action='store_true', help='LS 快筛，每族 1 条')
     ap.add_argument('--bmdrt', action='store_true', help='bmdrt_auto（慢）')
+    ap.add_argument('--autol', action='store_true',
+                    help='允许 V 族自动补 L（默认关）。开着测的是“真实链路谁更贴'
+                         '数据”，关着测的是“纯拓扑能不能分开族”——'
+                         'V 带 L 后会把 adr 的 R∥L 感抗特征学走，'
+                         '默认关才看得出族间差异。')
     ap.add_argument('--reps', type=int, default=1)
     args = ap.parse_args()
 
@@ -109,7 +114,8 @@ def main():
                     fits = list(fits.values())
             else:
                 out = fit_spectrum(f, Z.real, Z.imag,
-                                   models=['V'] + list(NA_ALL), auto=True)
+                                   models=['V'] + list(NA_ALL), auto=True,
+                                   auto_L=bool(args.autol))
                 chosen = (out.get('dec') or {}).get('chosen')
                 fits = list((out.get('fits') or {}).values())
         except Exception as e:                       # noqa: BLE001
