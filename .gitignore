@@ -44,3 +44,12 @@ EISmeasurements/**/*.xlsx
 # --- 快照/临时文件（_panel_check.js 是 panel.html 的 95 KB 快照）---
 panel/_panel_check.js
 .workbuddy-ai/
+
+# --- 打包产物与临时环境（不入库）---
+packaging/
+build/
+dist/
+build_spike/
+.buildenv/
+_tmp_eiskit/
+*.spec.bak
