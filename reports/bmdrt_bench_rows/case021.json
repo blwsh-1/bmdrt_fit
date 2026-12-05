@@ -1,0 +1,1 @@
+{"case": 21, "K_true": 2, "diff_true": "none", "layout": "close", "noise": 0.003, "seed": 262, "secs": 649.1, "status": "converged", "K_got": 2, "diff_got": "none", "grade": 2, "elpd": 96.62139056943782, "err": null, "mech_status": "guard_degraded", "K_ok": true, "diff_ok": true}
