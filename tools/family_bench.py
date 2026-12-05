@@ -41,9 +41,25 @@ FAMILIES = ('V', 'T15', 'T16', 'T17')
 
 
 def make_spectrum(family, seed, noise=3e-3):
-    """真值族合成谱。参数取 OER 量级（Rs~10 Ω、R~15–30 Ω），便于数值稳定。"""
+    """真值族合成谱。参数取 OER 量级（Rs~10 Ω、R~15–30 Ω），便于数值稳定。
+
+    注意 Q 的两套口径（2026-12-06 修正）：
+      · V 族这里手写 ZARC，用**电容**口径 R·Q = τ^n；
+      · n/a 族走 `na_family.z_qw`，用**阻抗**口径 `Q·(wr/w)^n`，Q 是参考
+        频率处的阻抗幅值。
+    以前两处都按电容口径传 Q=1e-4，而 z_qw 收到 1e-4 时阻抗近乎 0，整个
+    网络被短路成 Rs —— 造出来的 T15/T16/T17 全是“纯电阻直线”，极化只有
+    0.03 Ω。所有判族数字（25%、RMSE 差 1e-5）都建立在假谱上，已作废。
+    用 `_q_imp` 把 τ 换成阻抗口径。
+    """
     rng = np.random.default_rng(seed)
     Rs = float(rng.uniform(8.0, 12.0))
+    wr = float(np.sqrt(W.min() * W.max()))
+
+    def _q_imp(R, tau, n):
+        """阻抗口径 Q：使 |Z_CPE| 在 ω=1/τ 处等于 R。"""
+        return R * (wr * tau) ** (-n)
+
     if family == 'V':
         taus = np.array([1.6e-3, 0.16]) * np.exp(rng.uniform(-0.1, 0.1, 2))
         Rs_ = np.array([30.0, 15.0]) * np.exp(rng.uniform(-0.1, 0.1, 2))
@@ -53,19 +69,21 @@ def make_spectrum(family, seed, noise=3e-3):
             Q = tau ** n / R
             Z = Z + R / (1 + (1j * W * R * Q) ** n)
     elif family == 'T15':
-        # τ_ct≈0.8 ms、τ_ad=0.5 s，两个时间常数隔 ~2.8 dec，避免“挤在一起
-        # 谁都拟合得上”把判族测成不可分辨。
-        pm = dict(Rs=Rs, Q=1.0e-4, n=0.85, Rct=22.0, R_ad=30.0, tau_ad=0.5)
+        # τ_ct≈0.8 ms。tau_ad 必须让 ωτ≫1 覆盖整个频窗，R∥L 才停在高频区
+        # （≈R_ad，不短路）；取 1e-6 会让 ωτ≪1，整条支路短路、三支路并联
+        # 后节点被吃掉，谱退化成 Rs 直线（极化 0.02 Ω）。
+        pm = dict(Rs=Rs, Q=_q_imp(22.0, 8e-4, 0.85), n=0.85,
+                  Rct=22.0, R_ad=30.0, tau_ad=1e3)
         Z = z_adr_any(W, pm)
     elif family == 'T16':
         # 三层：0.8 ms / 0.1 s / 1 s，比 T15/T17 多一个中间弧。
-        pm = dict(Rs=Rs, R1=22.0, Q1=1.0e-4, n1=0.85,
-                  R2=16.0, Q2=1.0e-2, n2=0.80,
-                  R_ad=30.0, tau_ad=1.0)
+        pm = dict(Rs=Rs, R1=22.0, Q1=_q_imp(22.0, 8e-4, 0.85), n1=0.85,
+                  R2=16.0, Q2=_q_imp(16.0, 0.1, 0.80), n2=0.80,
+                  R_ad=30.0, tau_ad=1e3)
         Z = z_nested_any(W, pm, layers=2, branch='parallel')
     elif family == 'T17':
-        pm = dict(Rs=Rs, R1=22.0, Q1=1.0e-4, n1=0.85,
-                  R_ad=30.0, tau_ad=0.5)
+        pm = dict(Rs=Rs, R1=22.0, Q1=_q_imp(22.0, 8e-4, 0.85), n1=0.85,
+                  R_ad=30.0, tau_ad=1e3)
         Z = z_nested_any(W, pm, layers=1, branch='parallel')
     else:
         raise ValueError(family)
