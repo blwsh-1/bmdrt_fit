@@ -1816,6 +1816,46 @@ def _bayes_topo(f, z, spec, cfg, f_plot=None):
                 divergences=res.get('divergences'))
 
 
+
+def _bayes_context_notes(f, z, cfg, ks, na_models, v_has):
+    """贝叶斯手动档的只读标注：结构预检 / DRT 峰数 / KK 自洽性。
+
+    全部只写 reason，不改 chosen、不设门禁——手动档的价值就是让用户
+    自己指定假设；这里只把"已知但此前没摆出来"的信息补到说明里。
+    """
+    notes = []
+    try:
+        fam = detect_spectrum_family(f, z)
+        if fam.get('family') == 'NA' and v_has:
+            notes.append('结构预检：低频感抗 %s Hz（%s 点）⇒ V 族纯串联结构上'
+                         '造不出低频 R∥L 环；V 曲线只作对照，参数不宜引用'
+                         % (fam['stats'].get('f_ind_lo'),
+                            fam['stats'].get('n_ind_lo')))
+        elif fam.get('family') == 'V+L':
+            notes.append('结构预检：只有高频感抗，V 挂 include_L 即可表达')
+    except Exception:
+        pass
+    if v_has and ks:
+        try:
+            pk = _drt_peaks(f, z)
+            if pk:
+                notes.append('DRT 峰数=%d（λ=1e-3，对 λ 敏感，只作参考）；'
+                             '当前手动 K=%s' % (len(pk), ','.join(str(k) for k in ks)))
+        except Exception:
+            pass
+    try:
+        import bm_kk
+        kk = bm_kk.kk_check(f, z)
+        st = str(kk.get('status') or '').lower()
+        # unavailable（如本机没装 impedance）不写进每条 reason，避免刷屏；
+        # 真有 warn/fail 才提示，且把长原因截短。
+        if st in ('warn', 'fail'):
+            notes.append('Lin-KK=%s%s' % (st, ('（%s）' % str(kk.get('reason'))[:40])
+                                          if kk.get('reason') else ''))
+    except Exception:
+        pass
+    return notes
+
 def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
                        custom=None, mask=None):
     """一条谱的贝叶斯拟合；与最小二乘返回同构，便于面板结果表/绘图复用。"""
@@ -1959,6 +1999,9 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
     _bn = str(cfg.get('budget_note') or '').strip()
     if _bn:
         note += '；采样预算=' + _bn[:80]
+    for _ctx in _bayes_context_notes(f, z, cfg, ks, na_models,
+                                     any(m not in NA_ALL for m in base)):
+        note += '；' + _ctx
     # T03：采纳候选的采样可信度直接写进结论行——RMSE 排名与链质量是两回事，
     # 低预算任务不能只凭「RMSE 最低」看起来像可信采纳。
     _sv = _samp_verdict(chosen) if chosen in fits else '采样诊断未获得'
@@ -2113,6 +2156,26 @@ def _route_family(f, z, cfg, na_models):
                   f'{abs(d):.1%}（<{margin:.0%}）判不出 → 两族都跑')
 
 
+
+def _rank_diag(fd):
+    """候选行可核对的采样/比较诊断，供结果表「判定 / 诊断」展开列显示。
+
+    只放数值与状态，不放结论性形容词；判定列另行计算。
+    """
+    p = fd.get('params') or {}
+    out = {}
+    for src, dst in (('rhat_max', 'rhat_max'), ('bulk_min', 'ess_min'),
+                     ('tail_min', 'ess_tail'), ('divergences', 'divergences'),
+                     ('n_draw', 'n_draw'), ('elpd', 'elpd'),
+                     ('dse', 'dse'), ('elpd_diff', 'elpd_diff'),
+                     ('cmp_weight', 'cmp_weight'), ('cmp_rank', 'cmp_rank'),
+                     ('selection_status', 'selection_status'), ('grade', 'grade'),
+                     ('selection_tier', 'selection_tier')):
+        v = p.get(src)
+        if v is not None:
+            out[dst] = round(float(v), 4) if isinstance(v, (int, float, np.floating)) else v
+    return out
+
 def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     """跨族：V 支（bm_real 全自动）+ n/a 支（T15–T17 后验）按 RMSE 同池比较。
 
@@ -2209,7 +2272,8 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
                                  if np.isfinite(fd.get('acf', np.nan)) else None),
                             alarm=_acf_note(fd.get('acf')),
                             verdict=_row_verdict(m, fd.get('params') or {},
-                                                  chosen)))
+                                                  chosen),
+                            **_rank_diag(fd)))
     na_note = _na_failure_note(na_models, na_error)
     fam = detect_spectrum_family(f, z)
     # 结构预检与最终 chosen 冲突时**必须显式写出来**，不能让一个采样失败的
@@ -2629,9 +2693,6 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                             value=(round(e, 1) if e is not None else None),
                             delta=(round(e-top, 1)
                                    if (e is not None and top is not None) else None),
-                            elpd_diff=fd['params'].get('elpd_diff'),
-                            dse=fd['params'].get('dse'),
-                            cmp_weight=fd['params'].get('cmp_weight'),
                             k=fd.get('k'),
                             rmse=round(fd['rmse'], 5),
                             rwp=(round(float(fd['rwp']), 3)
@@ -2639,7 +2700,8 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                             acf=(round(float(fd['acf']), 3)
                                  if np.isfinite(fd.get('acf', np.nan)) else None),
                             alarm=_acf_note(fd.get('acf')),
-                            verdict=_verdict_of(nm, fd['params'])))
+                            verdict=_verdict_of(nm, fd['params']),
+                            **_rank_diag(fd)))
     note = 'bmdrt 全自动（K 扫描 + W/扩散门 + detect_L，选 K/门禁与 bmdrt 原版一致）'
     if sig_mode == 'modulus':
         note += ('；噪声口径=逐点固定 2%·|Z|（bm_real perpoint，σ 不采样；'

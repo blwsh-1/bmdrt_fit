@@ -61,6 +61,17 @@ V 支和 n/a 支同口径；reason 里写明 `采样预算=...`，门禁失败�
 
 低预算下门禁会拒绝更多候选，这是预期行为；恢复默认预算即可回到 3000/1000/3。
 
+## 判据显示增强
+
+- 候选表「判定 / 诊断」展开列此前只有一句"未收敛对照"，展开与收起看到的一样多。
+  现在 `ranking` 行透传 `rhat_max / ess_min / ess_tail / divergences / n_draw /
+  selection_status / grade / cmp_rank`，`server._cand_rows` 把它们拼进 note。
+  实测（0050mA，800/400/2）：`R̂max=1.0437；ESS=85.2425；ESS尾=85.3211；
+  div=0；draw=800；门禁=rejected/grade=0；LOO配对#0`。
+- 贝叶斯手动档 reason 补三条只读标注（不改 chosen）：结构预检冲突
+  （低频感抗但选了 V）、DRT 峰数 vs 手动 K、Lin-KK 的 warn/fail。
+  `unavailable`（本机未装 impedance）不写进每条 reason，避免刷屏。
+
 ## 已知边界
 
 - T18 三层拓扑不支持贝叶斯/全自动，n/a only 路径会把它记进 `errors`，不影响其余候选。

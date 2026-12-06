@@ -1048,6 +1048,32 @@ def _cand_rows(rec):
         _sv = (rk.get(m) or {}).get('sample_verdict')
         if _sv and _sv not in ('采样可用',):
             notes.append(_sv)
+        # bmdrt / 贝叶斯候选：把可核对的采样数字展开给用户，
+        # 之前只有一句「未收敛对照」，展开和收起看到的一样多。
+        _rk = rk.get(m) or {}
+        for _key, _label in (('rhat_max', 'R̂max'), ('ess_min', 'ESS'),
+                             ('ess_tail', 'ESS尾'), ('divergences', 'div'),
+                             ('n_draw', 'draw')):
+            _v = _rk.get(_key)
+            if _v is None:
+                continue
+            if isinstance(_v, (int, float, np.floating)) and not np.isfinite(_v):
+                continue
+            notes.append('%s=%s' % (_label,
+                         ('%g' % _v) if isinstance(_v, (int, float, np.floating))
+                         else str(_v)))
+        _stt = _rk.get('selection_status')
+        if _stt:
+            _gr = _rk.get('grade')
+            notes.append('门禁=%s%s' % (_stt, ('/grade=%s' % _gr)
+                                        if _gr is not None else ''))
+        _cr = _rk.get('cmp_rank')
+        if _cr is not None:
+            try:
+                _cr = int(_cr)
+            except (TypeError, ValueError):
+                pass
+            notes.append('LOO配对#%s' % _cr)
         if vfull and not vfull.startswith('采纳'):
             notes.append(vfull)
         al = (rk.get(m) or {}).get('alarm')
