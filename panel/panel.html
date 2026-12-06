@@ -515,7 +515,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
                 <div class="msg note">n/a 族贝叶斯支持 T15/T16/T17（T18 三层仅最小二乘）；V 族贝叶斯用 bmdrt voigt K 分量，与最小二乘模板不是逐一同构。</div>
               </div>
               <div id="autobox" class="hide">
-                <div class="msg note">bmdrt 全自动：<b>族与候选电路都不用选</b>——默认先做族预判：无低频感抗直接只跑 V 族；有低频感抗再用 LS 快筛两族，差距够大才只跑判到的族，判不出才两族都跑（V 的 K1–3 + T15–T17）。被跳过的族不采样、不进候选表，理由写在结果说明里。面板不下调采样预算，固定为 bmdrt 默认 3000/1000/3 链；perpoint 用 bmdrt 原版固定 2%·|Z|。要强制两族都跑，取消下方「LS 预判族」；要只跑某一族或指定候选，请切到「最小二乘」或「贝叶斯 NUTS」。</div>
+                <div class="msg note">bmdrt 全自动：<b>族与候选电路都不用选</b>——默认先做族预判：无低频感抗直接只跑 V 族；有低频感抗再用 LS 快筛两族，差距够大才只跑判到的族，判不出才两族都跑（V 的 K1–3 + T15–T17）。被跳过的族不采样、不进候选表，理由写在结果说明里。面板不下调采样预算，固定为 bmdrt 默认 3000/1000/3 链；perpoint 用 bmdrt 原版固定 2%·|Z|。要强制两族都跑，取消下方「LS 预判族」（左侧选「仅 V 族」或「仅 n/a 族」时该开关自动置灰——单族没有另一族可跳过，预判不生效）；要只跑某一族或指定候选，请切到「最小二乘」或「贝叶斯 NUTS」。</div>
                 <div class="row">
                   <label title="先做确定性结构预检（无低频感抗⇒只跑 V），有低频感抗再用最小二乘秒级快筛两族 rmse，差距超过 10% 才只跑判到的那族；判不出仍两族全扫。取消勾选则强制两族都跑"><input type="checkbox" id="familyroute" checked> LS 预判族（只跑判到的族，省另一族采样）</label>
                   <label title="先用最小二乘（DRT 引导初值，秒级）定 K，再让 bmdrt 只跑这一个 K。省掉 K 扫描的 2/3 采样时间。默认关闭：LS 用 BIC+可辨识性门禁，bmdrt 用 PSIS-LOO，两者口径不同，建议先在目标数据上确认 K 一致"><input type="checkbox" id="fastk"> LS 预判 K（省 K 扫描）</label>
@@ -1139,6 +1139,14 @@ function fillFamilies(){
   $('family').disabled=(list.length<2);
   fillModels();
 }
+function syncFamilyRouteControl(){
+  const cb=$('familyroute'); if(!cb)return;
+  const cross=$('engine').value==='bmdrt_auto' && $('family').value==='BMD_MIX';
+  cb.disabled=!cross;
+  cb.title=cross
+    ? '先做确定性结构预检（无低频感抗⇒只跑 V），有低频感抗再用最小二乘秒级快筛两族 rmse，差距超过 10% 才只跑判到的那族；判不出仍两族全扫。取消勾选则强制两族都跑'
+    : '当前只选了单一族，没有另一族可跳过——内核只在 V + n/a 同时入选时才做族预判，这里勾选不生效';
+}
 function fillModels(){
   const key=$('family').value;
   if(isBmdEngine()){
@@ -1149,6 +1157,7 @@ function fillModels(){
       return `<option value="${v}"${off?' disabled':' selected'}>${t}</option>`;
     }).join('');
     $('familynote').textContent=BMD_NOTES[fam.key]||'';
+    syncFamilyRouteControl();
     updateModelNote();updateRunSummary();
     return;
   }
@@ -1448,7 +1457,8 @@ function submitFit(idsOverride){
     n_samples:+$('bayessamp').value,num_chains:+$('bayeschains').value,
     seed:+$('bayesseed').value};
   if($('fastk')) bayes.fast_k=$('fastk').checked;
-  if($('familyroute')) bayes.family_route=$('familyroute').checked;
+  if($('familyroute') && !$('familyroute').disabled)
+    bayes.family_route=$('familyroute').checked;
   if($('autobudget') && $('autowarm')){
     ['autowarm','autosamp','autochains'].forEach(id=>{
       if($(id)) $(id).disabled=$('autobudget').checked;
