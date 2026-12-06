@@ -499,7 +499,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
               </div>
               <div id="bayesbox" class="hide">
                 <div class="row">
-                  <label>V 族 K</label><select id="bayesk" title="自动 = 依次跑 K=1/2/3，按后验中位曲线 RMSE 取优"><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="auto">自动</option></select>
+                  <label>V 族 K</label><select id="bayesk" title="手动选 K=1/2/3/4；自动 = 依次跑 K=1/2/3，按后验中位曲线 RMSE 取优。K=4 只在这里手动可选，不进自动扫描和 bmdrt 全自动档——上游 K≥4 历史 0/69 被选中、61% 分级 0，且单条慢得多"><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="4">4（探索）</option><option value="auto">自动</option></select>
                   <label>扩散</label><select id="bayesdiff" title="W=半无限 A_W/√(jω)；Ws=有限长透射 tanh；Wo=有限长阻挡 coth"><option value="auto" selected>自动（无 vs W 半无限）</option><option value="auto_wo">自动（含 Wo，判可分辨）</option><option value="">无</option><option value="W">W 半无限</option><option value="Ws">Ws 透射 tanh</option><option value="Wo">Wo 阻挡 coth</option></select>
                   <label><input type="checkbox" id="bayesautoL" checked> 自动判 L</label>
                   <label><input type="checkbox" id="bayesL"> 含 L（手动）</label>
