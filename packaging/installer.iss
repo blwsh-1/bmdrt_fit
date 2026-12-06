@@ -32,18 +32,16 @@ AllowNoIcons=yes
 
 OutputDir=..\dist
 OutputBaseFilename=bmdrt_fit_setup
-; 放好图标后取消注释（ISCC 找不到文件会直接编译失败）：
-; SetupIconFile=bmdrt_fit.ico
-UninstallDisplayIcon={app}\runtime\pythonw.exe
+SetupIconFile=bmdrt_fit.ico
+UninstallDisplayIcon={app}\bmdrt_fit.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 MinVersion=10.0
 
 [Languages]
-; Inno 6 默认不带简体中文 .isl；把 ChineseSimplified.isl 放进 Inno 的
-; Languages\ 目录后再取消注释，并保留 english 作兜底。
-; Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+; 官方简体中文翻译（6.5.0+），与脚本同目录，不依赖改 Inno 安装目录。
+Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
@@ -55,9 +53,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\dist\bmdrt_fit_sidecar\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "portable.flag,data\*,installed.flag"
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\{#AppLauncher}"""; WorkingDir: "{app}"
+Name: "{group}\{#AppName}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\{#AppLauncher}"""; WorkingDir: "{app}"; IconFilename: "{app}\bmdrt_fit.ico"
 Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\{#AppLauncher}"""; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\{#AppLauncher}"""; WorkingDir: "{app}"; Tasks: desktopicon; IconFilename: "{app}\bmdrt_fit.ico"
 
 [Run]
 Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\{#AppLauncher}"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

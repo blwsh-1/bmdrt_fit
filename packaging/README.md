@@ -126,12 +126,26 @@ packaging\build_installer.bat
 - 安装版冷启动 1 s（`/api/health` 200）；
 - 静默卸载后安装目录与快捷方式均清除，用户数据目录未动。
 
-图标（`bmdrt_fit.ico`）和简体中文语言包仍是注释状态，放好文件再取消注释。
+图标与中文界面（2026-12-07）：
+
+- `packaging/make_icon.py` 生成 `bmdrt_fit.ico`（256/128/64/48/32/16 六种尺寸）：
+  深蓝圆角底 + Nyquist 弧 + 频点 + `EIS` 字样；弧在横轴上方、
+  低频 45° 尾巴在右侧（高频在左、低频在右）；
+- `packaging/ChineseSimplified.isl`（Inno 官方 6.5.0+ 翻译）与脚本同目录，
+  `[Languages]` 里简体中文排第一，安装/卸载界面显示中文；
+- setup 图标、开始菜单与桌面快捷方式图标都指向 `bmdrt_fit.ico`。
+
+重新生成：
+
+```bat
+.buildenv\Scripts\python.exe packaging\make_icon.py
+packaging\build_sidecar.bat
+packaging\build_installer.bat
+```
 
 ## 仍需完成
 
 - 干净机验收：无 Python、断网、中文用户名/含空格路径、非管理员、Defender 扫描
   （本机已覆盖“无 Python PATH”“中文+空格路径”“安装/卸载”，还差真正干净机）。
-- 图标：需要一张 256×256 的 `.ico`，放进 `packaging/` 后取消 iss 注释。
 - 代码签名（可选，需要证书；能明显降低 SmartScreen/杀软误报）。
-- 中文安装界面：把 `ChineseSimplified.isl` 放进 Inno 的 `Languages\` 后取消注释。
+- 对外分发方式：未签名时可直接发文件；若走 GitHub Releases，需单独确认后再上传。

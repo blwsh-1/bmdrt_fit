@@ -243,6 +243,9 @@ def build(reuse_runtime: bool) -> None:
         src = ROOT / name
         if src.exists():
             shutil.copy2(src, DIST / name)
+    ico = PKG / "bmdrt_fit.ico"
+    if ico.exists():
+        shutil.copy2(ico, DIST / "bmdrt_fit.ico")   # 安装包与快捷方式图标
     (DIST / "使用说明.txt").write_text(START_HERE, encoding="utf-8")
     write_notices(DIST)
     (DIST / "portable.flag").write_text("", encoding="ascii")
