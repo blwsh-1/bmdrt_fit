@@ -94,6 +94,78 @@ def _samp_brief(p):
     return '/'.join(bits)
 
 
+#: bm_real.select_k 在「没做过 K 比较」时写这个状态（单 K 单跑、K_force
+#: 固定 K、ls_fastk 指定 K 都会走到）。它不是门禁结论，只是「没比过」。
+_NO_COMPARE = 'not_compared'
+
+
+def _gate_attribution(st, gr):
+    """bmdrt 的 selection_status / grade → 一句话归因（原因 + 要不要补预算）。
+
+    为什么不能一句「门禁未过、采样预算不足」包打天下：`selection_status`
+    有四种来源，只有一种是预算问题，其余三种说「加 warmup/samples」是把
+    用户往错的方向推。
+
+      · not_compared  ← len(res_list)==1，压根没跑 compare_models / select_k。
+                        全自动档传 krange='K,K' 时**每条谱都是这个状态**，
+                        旧文案把它写成「门禁未过（rejected/grade=2）」，
+                        而 grade=2 恰恰是严格通过——状态与分级直接打架。
+      · rejected      ← 分两种情况：grade≥1 说明被硬筛掉的不是采样而是物理/
+                        LOO 规则（φζ>1、Pareto-k、LOO 不可用），加预算没用；
+                        grade=0 才是采样真的没过。按 grade 分开说。
+      · degraded      ← 只到「可用」档（grade=1）。差点没到严格线，补预算
+                        有救，但也可能只是模型本身不合格——两种都说。
+      · exploratory   ← quick 档（800/400/2）。预算与严格线不在同一尺度，
+                        这不是「模型被否证」，就是预算不足，只能重跑正式档。
+
+    返回 (tag, why, remedy)，三者都可能是空串。tag 是给候选行/说明用的
+    短归类词，why 是原因，remedy 是建议动作。
+    """
+    st = str(st or '')
+    try:
+        g = int(gr) if gr is not None and str(gr) != '' else None
+    except (TypeError, ValueError):
+        g = None
+    if st == _NO_COMPARE:
+        return ('未做 K 比较',
+                '本次只跑了一个 K（krange 固定或 fast_k 指定），'
+                '没跑 compare_models / select_k，'
+                + ('该 K 采样已达严格线' if g == 2 else
+                   '该 K 采样只到「可用」档' if g == 1 else
+                   '该 K 采样未过门禁' if g == 0 else '采样分级未知'),
+                '这不是模型选择结论：要比较 K 请放开 K 扫描')
+    if st == 'exploratory':
+        return ('quick 档探索性结果',
+                '采样预算 800/400/2，与严格收敛线（R̂≤1.01/ESS≥400/div=0）'
+                '不在同一尺度，因此判 rejected/degraded **不代表模型被否证**',
+                '要引用 K 请用正式档（3000/1000/3）重跑，别加大当前的 quick 档')
+    if st == 'converged' and g == 2:
+        # 正常通过：调用方通常在进本函数前就跳过这一档，但状态是
+        # converged 而 grade 落后于 tier（版本差异）时也会走到这里。
+        # 不能落到下面的「严格档但仍被规则剔除」——那会把一次成功说成剔除。
+        return '', '', ''
+    if g == 0:
+        # grade=0 有两种成因，bm_real.grade() 的 grade_loose 已写明越线项，
+        # 这里只把两类列出来，不去猜是哪一类（猜错就是新的错误归因）。
+        return ('采样未过门禁',
+                '采样分级 0：R̂/ESS/div 主观上越线（R̂≥1.05 / ESS≤100 / '
+                'div>0.5%），或 φζ>1 超容忍、Pareto-k>0.7 超 10%、LOO 不可用',
+                '先补 warmup/samples 重跑；若预算已足仍 grade=0，'
+                '问题在模型基底或噪声水平，加预算救不回来')
+    if g == 1:
+        return ('只到「可用」档',
+                '有 K 只到「可用」档（R̂<1.05/ESS>100），未达严格线'
+                '（R̂≤1.01/ESS≥400/div=0）',
+                '可试加大 warmup/samples；若补预算仍如此，说明该 K 本身欠拟合')
+    if g == 2:
+        return ('严格档但仍被规则剔除',
+                '采样已达严格线（R̂/ESS/div 全部通过），被剔除的原因是'
+                '物理有效性或 LOO 规则（φζ>1 超容忍 / Pareto-k>0.7 超 10% / '
+                'LOO 不可用），**不是采样预算**',
+                '加预算没用：要动的是模型基底、频窗或噪声口径')
+    return ('状态未明', 'bmdrt 未给出可解释的状态/分级', '查看 bmdrt 六联图与 k_selection')
+
+
 def _row_verdict(nm, p, winner, compare_label='未参与 K 比较（对照）'):
     """候选行标签：采样未过时把越线项写进去，别只给一句“未收敛”。"""
     unc = (bool(p.get('unconverged'))
@@ -1561,7 +1633,25 @@ _DIFF_LABEL = {None: '无', 'W': 'W 半无限', 'Ws': 'Ws 透射', 'Wo': 'Wo 阻
 
 
 def _diff_label(d):
-    return _DIFF_LABEL.get(d or None, str(d))
+    """面板口径的扩散名。
+
+    必须把内核名一起认掉：`_bayes_na` 的逐档循环传下来的是面板名
+    （None/'W'/'Ws'/'Wo'），但 `_bayes_na_one` 的失败信息、以及
+    `bm_top`/`bm_core` 抛出的异常文本里出现的是**内核名**
+    （None/'Winf'/'Wshort'/'Wo'）。以前只认面板名，`_DIFF_LABEL.get('Winf')`
+    落到默认分支，于是 reason 里冒出「Winf: ValueError: ...」——用户按面板
+    的「W 半无限 / Ws 透射 / Wo 阻挡」根本对不上号。两套名字都映射到同一个
+    中文标签，异常原文本仍原样保留在冒号后面，不丢信息。
+    """
+    if d is None or str(d).strip() == '':
+        return _DIFF_LABEL[None]
+    k = str(d).strip()
+    # 注意 'Ws' 和 'Wshort' 是两个不同口径下的**同一个模型**（tanh 透射）：
+    # 面板叫 Ws、bm_top/bm_core 叫 Wshort，两者都要映到「Ws 透射」。
+    # 'Winf' 才是半无限（面板 'W'）。这里不能写成 {'Ws':'W'} 那种简写，
+    # 否则面板选 Ws 会被显示成 W 半无限——正好把两个模型对调。
+    alias = {'Winf': 'W', 'Wshort': 'Ws', 'Ws': 'Ws', 'Wo': 'Wo'}.get(k, k)
+    return _DIFF_LABEL.get(alias, k)
 
 
 def _diff_candidates(raw):
@@ -2431,6 +2521,19 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                                    likelihood=('perpoint' if sig_mode == 'modulus'
                                                else 'free'),
                                    ref_rwp=False)
+            # bm_real.run 只在控制台打印、在落盘 json 里写 k_selection，
+            # 返回值本身不带这段 note。要在 reason 里转述第一手剔除原因
+            # （「K=3 剔除：Pareto-k>0.7 占 12%」这类），就得自己读回来。
+            # 读失败不致命：reason 少一句，不影响任何数值。
+            try:
+                import json as _json
+                _bp = Path(bm_real.OUT) / f'real_{tmp.stem}.json'
+                if _bp.exists():
+                    _kd = _json.loads(_bp.read_text(encoding='utf-8'))
+                    if _kd.get('k_selection'):
+                        best['k_selection'] = list(_kd['k_selection'])
+            except Exception:
+                pass
         finally:
             bm_real.KW.clear(); bm_real.KW.update(old_kw)
             bm_real.OUT = old_out
@@ -2475,10 +2578,30 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     if k_force is not None:
         note_extra = (f'；K 由 LS 预判固定为 {k_force}（fast_k 快速模式，'
                       f'已跳过 bmdrt 的 K 扫描）')
+    # 状态只写一次、按 grade 分别归因（_gate_attribution）。
+    # 旧写法是 `if st in ('rejected','degraded') or gr == 0` → 一句
+    # 「门禁未过，采样预算可能不足，建议加大 warmup/samples」包打天下，
+    # 于是出现两种实打实的错判：
+    #   · not_compared/grade=2（全自动档 krange='K,K' 时**每条谱都这样**）
+    #     被写成「门禁未过」，而 grade=2 是严格通过——状态与分级打架；
+    #   · rejected/grade=2 的真实原因是 φζ>1 / Pareto-k / LOO 不可用，
+    #     加预算根本救不回来，文案却让用户去加预算。
+    # bmdrt 自己的 k_selection note 里已有最准确的原因，这里只补一句
+    # 面板口径的短归因，不重复、不编造。
+    if st_bm or gr_bm is not None:
+        _tag, _why, _fix = _gate_attribution(st_bm, gr_bm)
+        if _tag:
+            note_extra += ('；bmdrt 选择状态=%s（%s/grade=%s）：%s'
+                           % (_tag, st_bm or '—',
+                              gr_bm if gr_bm is not None else '—', _why)
+                           + (('；' + _fix) if _fix else ''))
+    # 原生选择被降级/拒绝时，bmdrt 的 k_selection note 才是第一手原因
+    # （它会把「K=3 剔除：Pareto-k>0.7 占 12%」这类具体条目带上来）。
+    # 以前面板只转述状态名，用户得去翻 bmdrt 控制台才能知道为什么。
     if st_bm in ('rejected', 'degraded') or gr_bm == 0:
-        note_extra += ('；bmdrt 门禁未过（%s/grade=%s，采样预算可能不足），'
-                       '沿用 bmdrt 原生选择 K=%s，建议加大 warmup/samples 重跑'
-                       % (st_bm or '—', gr_bm, best.get('K')))
+        _kn = [str(x) for x in (best.get('k_selection') or []) if str(x).strip()]
+        if _kn:
+            note_extra += '；bmdrt 原生说明：' + ' / '.join(x[:120] for x in _kn[:2])
     s_use = best['s']
     k_use = int(best.get('K', 0))
     st_use = st_bm

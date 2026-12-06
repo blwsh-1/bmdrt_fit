@@ -1074,6 +1074,36 @@ def _cand_rows(rec):
             except (TypeError, ValueError):
                 pass
             notes.append('LOO配对#%s' % _cr)
+        # 配对差与权重：ranking 行里早就有，但表里只展示名次（#0/#1），
+        # 读者看不到「差多少」。名次差 1 可能是 dse 内的随机波动，也可能是
+        # 实打实的一个 LOO 单位——不写数值就只能靠猜。
+        # 口径照 bm_real.select_k：elpd_diff 以全局最优为基准、正数=更差；
+        # dse 是逐点差的标准误，|Δ|<dse 时名次本身不成立。
+        _ed, _dse = _rk.get('elpd_diff'), _rk.get('dse')
+        if _ed is not None:
+            try:
+                _eds = ('%+.1f' % float(_ed))
+            except (TypeError, ValueError):
+                _eds = str(_ed)
+            _dses = ''
+            try:
+                if _dse is not None and np.isfinite(float(_dse)):
+                    _dses = '±%.1f' % float(_dse)
+            except (TypeError, ValueError):
+                _dses = ''
+            notes.append('ΔELPD=%s%s' % (_eds, _dses))
+        _wt = _rk.get('cmp_weight')
+        if _wt is not None:
+            try:
+                _wt = float(_wt)
+                if np.isfinite(_wt):
+                    # 权重是 az.compare 的归一化 stacking 权重，长尾很多，
+                    # 小于 0.1% 写成「<0.1%」比「0.000」有信息量。
+                    notes.append('LOO权重=%s'
+                                 % ('<0.1%' if 0 < _wt < 0.001
+                                    else '%.1f%%' % (_wt * 100)))
+            except (TypeError, ValueError):
+                pass
         if vfull and not vfull.startswith('采纳'):
             notes.append(vfull)
         al = (rk.get(m) or {}).get('alarm')
