@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -89,6 +90,8 @@ def write_notices(dist: Path) -> None:
         "=" * 32,
         "",
         "Python 3.10.7 — PSF License (see runtime\\LICENSE.txt)",
+        "Microsoft Visual C++ Runtime (msvcp140.dll, vcruntime140.dll, "
+        "vcruntime140_1.dll) — Microsoft Visual Studio redistributable terms",
         "",
     ]
     for di in sorted(site.glob("*.dist-info")):
@@ -120,6 +123,17 @@ def write_notices(dist: Path) -> None:
 START_HERE = """bmdrt_fit 使用说明
 ==================
 
+系统要求
+--------
+Windows 10 / 11，64 位。不需要安装 Python，也不需要单独装 VC++ 运行库
+（msvcp140 / vcruntime140 已内置在 runtime\\ 里）。
+
+首次使用
+--------
+把 zip 完整解压到可写目录（桌面、D 盘都行，不要放 C:\\Program Files）。
+如果 zip 来自网络，右键 zip → 属性 → 勾选“解除锁定”再解压，
+可以减少 SmartScreen / 杀软拦截。
+
 启动
 ----
 双击 bmdrt_fit.bat。浏览器会自动打开面板（默认 http://127.0.0.1:8766）。
@@ -134,6 +148,10 @@ START_HERE = """bmdrt_fit 使用说明
   data\\logs\\        panel.log
 拷走整个目录即完成迁移；删掉 data\\ 等于清空所有谱和结果。
 
+升级
+----
+用新版本覆盖 app\\ 和 runtime\\ 即可，data\\ 必须保留。
+
 排查
 ----
 起不来时双击 bmdrt_fit_debug.bat，它会保留控制台并打印退出码；
@@ -144,6 +162,27 @@ START_HERE = """bmdrt_fit 使用说明
 不要只拷 bmdrt_fit.bat；runtime\\ 和 app\\ 必须一起拷走。
 本目录不需要安装 Python，也不写注册表。
 """
+
+
+def copy_vc_runtime(dist: Path) -> None:
+    """把 VC++ 运行库补进 runtime/。
+
+    embeddable Python 只带 vcruntime140/140_1，但 jaxlib 的 jax_common.dll
+    还依赖 MSVCP140.dll。干净机没装 VC++ 2015-2022 运行库时，
+    import jaxlib.utils 会直接 DLL load failed。
+    三个 DLL 必须同版本（系统里的 msvcp140 往往比 embeddable 自带的
+    vcruntime 新，混搭会缺导出符号），所以整组从 System32 复制。
+    """
+    src_dir = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+    dst = dist / "runtime"
+    versions = []
+    for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+        src = src_dir / name
+        if not src.exists():
+            raise SystemExit(f"missing VC runtime: {src}")
+        shutil.copy2(src, dst / name)
+        versions.append(name)
+    print(f"[build] vc runtime: {', '.join(versions)} (from System32)")
 
 
 def build(reuse_runtime: bool) -> None:
@@ -195,6 +234,9 @@ def build(reuse_runtime: bool) -> None:
             copy_tree(RUNTIME_SRC, rt_dst)
     else:
         raise SystemExit(f"missing runtime: {RUNTIME_SRC}")
+
+    # jaxlib 额外依赖 MSVCP140（embeddable 不自带），见函数 docstring
+    copy_vc_runtime(DIST)
 
     # ---- 说明与标记
     for name in ("LICENSE", "README.md"):
