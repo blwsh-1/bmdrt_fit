@@ -2800,13 +2800,16 @@ class Handler(BaseHTTPRequestHandler):
             engine = body.get('engine') if body.get('engine') in (
                 'ls', 'bayes', 'bmdrt_auto') else 'ls'
             bayes = body.get('bayes') if isinstance(body.get('bayes'), dict) else {}
-            # bmdrt 全自动：采样预算直接用 bmdrt 代码默认（3000/1000/3 链），
-            # 前端贝叶斯盒子的 1000/600 不应透传，否则 K=2/K=3 门禁失败、
-            # 候选曲线不可信。cfg 只保留 seed / fast_k（LS 预判 K 省 K 扫描）
-            # / family_route + family_route_margin（LS 预判族，省另一族采样）。
+            # bmdrt 全自动：预算默认锁 bmdrt 原版 3000/1000/3（前端 autobox
+            # 的默认值）。此前把预算整个剥掉，是因为贝叶斯盒子的 1000/600
+            # 会让 K2/K3 门禁失败、候选曲线不可信；现在预算输入独立放在
+            # autobox，用户显式调低属于自主选择，reason 里会写门禁失败。
+            # V 支由 bm_real.KW.update 读取，n/a 支由 _aligned_na_cfg 读取，
+            # 两条路同口径。cfg 只保留这些键，避免把贝叶斯档的其它字段混进来。
             if engine == 'bmdrt_auto':
                 bayes = {k: bayes[k] for k in
-                         ('seed', 'fast_k', 'family_route', 'family_route_margin')
+                         ('seed', 'fast_k', 'family_route', 'family_route_margin',
+                          'n_warmup', 'n_samples', 'num_chains', 'budget_note')
                          if k in bayes}
             allow_extrapolate = bool(body.get('allow_extrapolate', False))
             if not ids:

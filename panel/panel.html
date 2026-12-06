@@ -520,6 +520,13 @@ table.candtbl td:nth-child(14).num{font-size:12px}
                   <label title="先做确定性结构预检（无低频感抗⇒只跑 V），有低频感抗再用最小二乘秒级快筛两族 rmse，差距超过 10% 才只跑判到的那族；判不出仍两族全扫。取消勾选则强制两族都跑"><input type="checkbox" id="familyroute" checked> LS 预判族（只跑判到的族，省另一族采样）</label>
                   <label title="先用最小二乘（DRT 引导初值，秒级）定 K，再让 bmdrt 只跑这一个 K。省掉 K 扫描的 2/3 采样时间。默认关闭：LS 用 BIC+可辨识性门禁，bmdrt 用 PSIS-LOO，两者口径不同，建议先在目标数据上确认 K 一致"><input type="checkbox" id="fastk"> LS 预判 K（省 K 扫描）</label>
                 </div>
+                <div class="row" title="bmdrt 原版预算 3000/1000/3。V 支与 n/a 支同口径；调低后 R̂≤1.01 / ESS≥400 的门禁不变，候选会被大量拒绝，结果说明里会写明预算不足。调高则线性变慢">
+                  <label>采样预算</label>
+                  <label>warmup</label><input type="number" id="autowarm" disabled value="3000" min="200" max="10000" step="100" style="width:80px">
+                  <label>采样</label><input type="number" id="autosamp" disabled value="1000" min="100" max="6000" step="100" style="width:74px">
+                  <label>链</label><input type="number" id="autochains" disabled value="3" min="1" max="6" style="width:56px">
+                  <label title="恢复 bmdrt 原版 3000/1000/3"><input type="checkbox" id="autobudget" checked> 用 bmdrt 默认</label>
+                </div>
               </div>
               <div class="msg note" id="enginenote" style="margin-top:2px">拟合引擎：加权复数最小二乘 + 多起点 + BIC/门判据（非 bmdrt NUTS）　｜　噪声：逐点 |Z|（LS=1/|Z| 权重；NUTS=采相对噪声 k；全自动=固定 2%·|Z|）</div>
             </div>
@@ -1442,6 +1449,25 @@ function submitFit(idsOverride){
     seed:+$('bayesseed').value};
   if($('fastk')) bayes.fast_k=$('fastk').checked;
   if($('familyroute')) bayes.family_route=$('familyroute').checked;
+  if($('autobudget') && $('autowarm')){
+    ['autowarm','autosamp','autochains'].forEach(id=>{
+      if($(id)) $(id).disabled=$('autobudget').checked;
+    });
+  }
+  if($('autobudget')) $('autobudget').onchange=()=>{
+    ['autowarm','autosamp','autochains'].forEach(id=>{
+      if($(id)) $(id).disabled=$('autobudget').checked;
+    });
+  };
+  if(engine==='bmdrt_auto' && $('autowarm')){
+    const useDefault=$('autobudget') && $('autobudget').checked;
+    bayes.n_warmup=useDefault?3000:+$('autowarm').value;
+    bayes.n_samples=useDefault?1000:+$('autosamp').value;
+    bayes.num_chains=useDefault?3:+$('autochains').value;
+    // 面板口径写进 reason：低预算时门禁失败才不会被误读成“模型不合格”
+    bayes.budget_note=useDefault?'bmdrt 原版 3000/1000/3'
+      :`自定义 ${bayes.n_warmup}/${bayes.n_samples}/${bayes.num_chains}`;
+  }
   fetch('/api/fit',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({ids:ids,models:chosen,n_starts:+$('nstart').value,
       auto:$('auto').checked,allow_extrapolate:$('allowextra').checked,

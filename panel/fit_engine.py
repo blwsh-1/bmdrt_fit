@@ -1956,6 +1956,9 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
                     sample_verdict=_samp_verdict(m),
                     verdict=('采纳' if m == chosen else '候选')) for m in keep]
     note = '贝叶斯后验中位数（NUTS）；按后验中位曲线 RMSE 取优，无 BIC 门'
+    _bn = str(cfg.get('budget_note') or '').strip()
+    if _bn:
+        note += '；采样预算=' + _bn[:80]
     # T03：采纳候选的采样可信度直接写进结论行——RMSE 排名与链质量是两回事，
     # 低预算任务不能只凭「RMSE 最低」看起来像可信采纳。
     _sv = _samp_verdict(chosen) if chosen in fits else '采样诊断未获得'
@@ -2402,6 +2405,9 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     st_bm = str(best.get('selection_status') or '')
     gr_bm = best.get('grade')
     note_extra = ''
+    _bn = str(cfg.get('budget_note') or '').strip()
+    if _bn:
+        note_extra += '；采样预算=' + _bn[:80]
     if k_force is not None:
         note_extra = (f'；K 由 LS 预判固定为 {k_force}（fast_k 快速模式，'
                       f'已跳过 bmdrt 的 K 扫描）')
