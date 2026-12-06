@@ -166,3 +166,62 @@ Inno Setup 6，脚本 `packaging/installer.iss`：
 - ❌ `--app` 第二种模式 —— 只有一个入口。
 
 剩下的是真风险：路径、jax 冻结、静态资源、首启与迁移。
+
+## 11. 2026-12-06 重启：Plan A 判死，转 Plan B
+
+### 结论
+
+**Plan A（PyInstaller onedir）在 jax 上不可救**：`dist/spike_jax/spike_jax.exe`
+（已挂 `hook_jax_dll.py`）仍在 `import jaxlib.utils` 抛
+`DLL load failed … 初始化例程失败`。exe 能起服务（`/api/health` 约 2 s），
+但贝叶斯/NUTS 全部不可用。不再投入 Plan A。
+
+**Plan B（sidecar）已跑通**：
+
+- `packaging/runtime/`：embeddable Python 3.10.7 + 完整 site-packages，
+  原生 `import jax 0.6.2 / numpyro 0.19.0` 正常；
+- `packaging/build_sidecar.py`：组装 `dist/bmdrt_fit_sidecar/`（575 MB），
+  `--reuse-runtime` 跳过 349 MB 运行时复制，`--zip` 产出 189 MB 便携包；
+- `tools/verify_sidecar.py`：路径隔离 + 起服务 + 导入 + NUTS + 出图。
+
+实测（2026-12-06）：
+
+```
+[0] isolation OK  server/bm_core/fit_engine 均从 dist/app 加载
+[1] health OK     cold_start=3.9s
+[2] import OK
+[3] fit queued    K=2  500/1000x2
+[4] job done      sampling=42.6s
+[5] result        chosen=BAYES_V_K2  R̂=1.0023  ESS=1040  div=0
+[6] plot OK       png=59 KB
+PASS
+```
+
+改目录名后复测同样 PASS，说明产物可迁移、不依赖仓库绝对路径。
+
+### 产物形态
+
+```
+bmdrt_fit_sidecar/
+  bmdrt_fit.bat / bmdrt_fit_debug.bat
+  portable.flag           → 数据写同级 data\
+  app/                    bm_*.py + panel/ + launcher.py
+  runtime/                Python 3.10.7 + site-packages
+  BUILD_INFO.txt / 使用说明.txt / THIRD_PARTY_NOTICES.txt
+```
+
+`launcher.py` 新增两种识别：`app/` 与 `runtime/` 同级 → 便携；
+存在 `installed.flag` → 安装模式，数据写 `%LOCALAPPDATA%\bmdrt_fit`。
+
+### 安装包
+
+`installer.iss` 已改为 sidecar 结构：快捷方式 = `runtime\pythonw.exe app\launcher.py`，
+安装后写 `installed.flag`，卸载默认保留用户数据。
+
+**未编译**：本机没有 Inno Setup 6（`ISCC.exe` 不存在）。装好后执行
+`ISCC.exe packaging\installer.iss` 即可产出 `dist\bmdrt_fit_setup.exe`。
+
+### 剩余验收（干净机）
+
+无 Python / 断网 / 中文用户名与含空格路径 / 非管理员安装卸载 /
+Defender 与单位终端扫描 / 冷启动 ≤ 5 s（本机 3.9 s）。

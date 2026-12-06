@@ -1,0 +1,34 @@
+# PyInstaller 版本资源（exe 属性页的"详细信息"）
+# 版本号改动时同步 launcher.VERSION 与 installer.iss 的 AppVersion。
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(0, 1, 0, 0),
+    prodvers=(0, 1, 0, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0),
+  ),
+  kids=[
+    StringFileInfo(
+      [
+        StringTable(
+          "080404b0",
+          [
+            StringStruct("CompanyName", "blwsh-1"),
+            StringStruct("FileDescription", "EIS 批量拟合面板"),
+            StringStruct("FileVersion", "0.1.0"),
+            StringStruct("InternalName", "bmdrt_fit"),
+            StringStruct("LegalCopyright", "MIT License"),
+            StringStruct("OriginalFilename", "bmdrt_fit.exe"),
+            StringStruct("ProductName", "bmdrt_fit"),
+            StringStruct("ProductVersion", "0.1.0"),
+          ],
+        )
+      ]
+    ),
+    VarFileInfo([VarStruct("Translation", [2052, 1200])]),
+  ],
+)

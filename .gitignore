@@ -46,10 +46,16 @@ panel/_panel_check.js
 .workbuddy-ai/
 
 # --- 打包产物与临时环境（不入库）---
-packaging/
+# packaging/ 下的脚本入库；只忽略体积大的运行时与构建缓存
+packaging/runtime/
+packaging/__pycache__/
+packaging/build/
 build/
 dist/
 build_spike/
 .buildenv/
 _tmp_eiskit/
 *.spec.bak
+
+# --- 诊断探针与临时日志（不入库）---
+/workspace/
