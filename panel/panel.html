@@ -2433,6 +2433,9 @@ function loadCand(){
       $('candsort').title='第二项与出图工具栏「模型」下拉一致：采纳模型置顶，'
         +'其余按拟合引擎自己的口径（'+m+'）补齐；最小二乘=BIC、'
         +'bmdrt 全自动=ELPD、贝叶斯混池=RMSE';
+      // bmdrt 全自动默认就按采纳优先：ELPD 只用于候选间相对排序，
+      // 采纳行是该引擎按三层门禁+配对 LOO 选出的，放第一行更符合阅读顺序。
+      if(m==='ELPD' && $('candsort').value==='rwp')$('candsort').value='sel';
     }
     $('ncand').textContent=candRows.length;updateNavProgress();
     // 换谱时只保留本谱仍存在的勾选；首次进来默认选第一名，预览不至于空着
