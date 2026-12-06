@@ -96,7 +96,9 @@ bmdrt_fit.bat --default-browser   :: 强制走默认浏览器
 ```
 
 2026-12-06 实测：窗口标题 `EIS Panel - LS / Bayes ...`，开窗成功，
-关窗不影响服务。
+关窗不影响服务。Edge/Chrome 外壳自带标题栏，页面内的
+最小化/最大化/关闭按钮会自动隐藏（`html.browser-shell .winctl`），
+不再出现两套窗口按钮。
 
 ## 安装包
 

@@ -38,6 +38,8 @@
 .winctl button{width:32px;height:28px;padding:0;border:0;border-radius:0;background:transparent;color:#000;font:600 15px/1 "Segoe UI Symbol","Segoe UI",sans-serif;display:inline-flex;align-items:center;justify-content:center}
 .winctl button:hover{background:#d3e3fd;color:#000}
 .winctl .wc-close:hover{background:#c42b1c;color:#fff}
+/* Edge/Chrome --app 外壳自带标题栏，隐藏页面内的第二组窗口按钮 */
+html.browser-shell .winctl{display:none}
 html.side-collapsed .shell{grid-template-columns:0 minmax(0,1fr)}
 html.side-collapsed .sidenav{padding:0;border-right:0;opacity:0;overflow:hidden;pointer-events:none}
 /* 最小化：整页收成左下角小条，点一下恢复 */
@@ -2540,6 +2542,9 @@ syncNavToggle();
 // 窗口控制：有桌面封装（pywebview / Electron 预加载）时调真实窗口 API；
 // 浏览器直接打开时降级为页面内模拟。封装侧实现同名方法即可无缝接管。
 function desktopApi(){return window.eisDesktop||(window.pywebview&&window.pywebview.api)||null}
+// 没有桌面封装（含 Edge/Chrome --app 窗口）时，外壳已有标题栏，
+// 页面内那组最小化/最大化/关闭按钮就是重复的，直接隐藏。
+if(!desktopApi())document.documentElement.classList.add('browser-shell');
 function wcMinimize(){
   const a=desktopApi();
   if(a&&typeof a.minimize==='function'){a.minimize();return}

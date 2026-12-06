@@ -37,14 +37,14 @@ def main() -> None:
     d.rounded_rectangle((m, m, S - m, S - m), radius=190, fill=BG)
 
     # 坐标轴（Re Z 向右，-Im Z 向上；高频在左、低频在右）
-    x0, y0, x1, y1 = 190, 770, 850, 250
+    x0, y0, x1, y1 = 190, 830, 850, 330
     d.line((x0, y0, x1, y0), fill=AXIS, width=14)
     d.line((x0, y0, x0, y1), fill=AXIS, width=14)
     d.polygon([(x1, y0), (x1 - 34, y0 - 20), (x1 - 34, y0 + 20)], fill=AXIS)
     d.polygon([(x0, y1), (x0 - 20, y1 + 34), (x0 + 20, y1 + 34)], fill=AXIS)
 
     # Nyquist 容性弧：横轴上方半圆 + 低频端（右侧）45° 尾巴
-    cx, cy, r = 490, 770, 260
+    cx, cy, r = 490, 830, 230
     pts = []
     for i in range(121):
         t = i / 120
@@ -57,11 +57,11 @@ def main() -> None:
     for x, y in ((cx - r, cy), (cx, cy - r), (cx + r, cy), (cx + r + 90, cy - 90)):
         d.ellipse((x - 26, y - 26, x + 26, y + 26), fill=DOT)
 
-    # 字样
+    # 字样移到上方
     f = font(140)
     box = d.textbbox((0, 0), "EIS", font=f)
     tw = box[2] - box[0]
-    d.text(((S - tw) / 2 - box[0], 815), "EIS", font=f, fill=WHITE)
+    d.text(((S - tw) / 2 - box[0], 100), "EIS", font=f, fill=WHITE)
 
     # 多尺寸 ICO
     sizes = [256, 128, 64, 48, 32, 16]
