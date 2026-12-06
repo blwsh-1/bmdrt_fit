@@ -1139,6 +1139,12 @@ function fillFamilies(){
   $('family').disabled=(list.length<2);
   fillModels();
 }
+function syncAutoBudgetInputs(){
+  const cb=$('autobudget'); if(!cb)return;
+  ['autowarm','autosamp','autochains'].forEach(id=>{
+    if($(id)) $(id).disabled=cb.checked;
+  });
+}
 function syncFamilyRouteControl(){
   const cb=$('familyroute'); if(!cb)return;
   const cross=$('engine').value==='bmdrt_auto' && $('family').value==='BMD_MIX';
@@ -1294,6 +1300,8 @@ function updateEngine(){
 }
 if($('customspec'))$('customspec').addEventListener('input',updateEngine);
 if($('onlynew'))$('onlynew').addEventListener('change',updateRunSummary);
+if($('autobudget'))$('autobudget').addEventListener('change',syncAutoBudgetInputs);
+syncAutoBudgetInputs();
 $('engine').onchange=()=>{updateEngine();fillFamilies();};
 if($('bayessig'))$('bayessig').addEventListener('change',updateEngine);
 updateEngine();
@@ -1459,16 +1467,7 @@ function submitFit(idsOverride){
   if($('fastk')) bayes.fast_k=$('fastk').checked;
   if($('familyroute') && !$('familyroute').disabled)
     bayes.family_route=$('familyroute').checked;
-  if($('autobudget') && $('autowarm')){
-    ['autowarm','autosamp','autochains'].forEach(id=>{
-      if($(id)) $(id).disabled=$('autobudget').checked;
-    });
-  }
-  if($('autobudget')) $('autobudget').onchange=()=>{
-    ['autowarm','autosamp','autochains'].forEach(id=>{
-      if($(id)) $(id).disabled=$('autobudget').checked;
-    });
-  };
+  syncAutoBudgetInputs();
   if(engine==='bmdrt_auto' && $('autowarm')){
     const useDefault=$('autobudget') && $('autobudget').checked;
     bayes.n_warmup=useDefault?3000:+$('autowarm').value;
