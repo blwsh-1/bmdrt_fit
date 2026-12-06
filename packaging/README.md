@@ -76,30 +76,62 @@ VC++ 运行库：`jax_common.dll` 依赖 `MSVCP140.dll`，而 embeddable Python
 
 1. Windows 10/11 64 位，不需要装 Python 或 VC++ 运行库；
 2. 解压到可写目录（桌面、D 盘），不要放 `C:\Program Files`；
-3. 双击 `bmdrt_fit.bat`，浏览器会自动打开 `127.0.0.1:8766`。
+3. 双击 `bmdrt_fit.bat`，默认用 Edge 的 `--app` 模式开独立窗口
+   （没有 Edge/Chrome 时回退默认浏览器）。
 
 zip 若经网络传输，右键属性勾“解除锁定”再解压，可减少 SmartScreen/杀软拦截。
 升级时覆盖 `app/` 与 `runtime/`，**保留 `data/`**。
 
 190 MB 用微信传可能不稳，建议网盘或企业微信/QQ 文件中转。
 
-## 安装包
+## 独立窗口
 
-`installer.iss` 已按 sidecar 结构写好：快捷方式指向
-`runtime\pythonw.exe app\launcher.py`，安装时写 `installed.flag`，
-卸载默认保留 `%LOCALAPPDATA%\bmdrt_fit` 的用户数据。
-
-**尚未编译**：本机没装 Inno Setup 6（`ISCC.exe` 不存在）。
-装好后运行：
+`launcher.py` 优先用 Edge（其次 Chrome）的 `--app=URL` 打开独立窗口，
+不显示地址栏/标签页；都找不到时回退 `webbrowser`。只换打开方式，
+不经过拟合代码，对速度没有影响。
 
 ```bat
-"%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" packaging\installer.iss
+bmdrt_fit.bat                     :: 独立窗口
+bmdrt_fit.bat --default-browser   :: 强制走默认浏览器
 ```
+
+2026-12-06 实测：窗口标题 `EIS Panel - LS / Bayes ...`，开窗成功，
+关窗不影响服务。
+
+## 安装包
+
+已编译：`dist/bmdrt_fit_setup.exe`（112 MB，Inno Setup 6.7.3）。
+
+- 快捷方式：开始菜单 + 可选桌面，指向 `runtime\pythonw.exe app\launcher.py`；
+- 安装位置：`{localappdata}\Programs\bmdrt_fit`，免 UAC；
+- 数据位置：`{localappdata}\bmdrt_fit`（安装时写 `installed.flag`，与安装目录分离）；
+- 卸载：默认保留用户数据，弹窗询问是否删除。
+
+编译命令：
+
+```bat
+packaging\build_installer.bat
+```
+
+或：
+
+```bat
+"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" packaging\installer.iss
+```
+
+2026-12-06 静默安装/卸载实测（`/VERYSILENT /DIR=D:\...\_tmp_install`）：
+
+- 安装成功，`installed.flag` 已写，开始菜单快捷方式出现；
+- `data_root()` 正确返回 `C:\Users\<user>\AppData\Local\bmdrt_fit`；
+- 安装版冷启动 1 s（`/api/health` 200）；
+- 静默卸载后安装目录与快捷方式均清除，用户数据目录未动。
 
 图标（`bmdrt_fit.ico`）和简体中文语言包仍是注释状态，放好文件再取消注释。
 
 ## 仍需完成
 
-- 干净机验收：无 Python、断网、中文用户名/含空格路径、非管理员、Defender 扫描。
-- 安装包编译与卸载流程实测。
-- 代码签名（可选，降低 SmartScreen/杀软误报）。
+- 干净机验收：无 Python、断网、中文用户名/含空格路径、非管理员、Defender 扫描
+  （本机已覆盖“无 Python PATH”“中文+空格路径”“安装/卸载”，还差真正干净机）。
+- 图标：需要一张 256×256 的 `.ico`，放进 `packaging/` 后取消 iss 注释。
+- 代码签名（可选，需要证书；能明显降低 SmartScreen/杀软误报）。
+- 中文安装界面：把 `ChineseSimplified.isl` 放进 Inno 的 `Languages\` 后取消注释。

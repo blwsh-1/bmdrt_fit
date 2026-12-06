@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """bmdrt_fit 打包入口（单进程面板服务）。
 
-    bmdrt_fit.exe              起服务 + 开浏览器（端口 8766，被占自动 +1）
+    bmdrt_fit.exe              起服务 + 开独立窗口（端口 8766，被占自动 +1）
     bmdrt_fit.exe --port 8800  指定端口
     bmdrt_fit.exe --no-browser 只起服务（调试/被别的壳调用）
+    bmdrt_fit.exe --default-browser  不用 Edge/Chrome 的 --app 窗口，走默认浏览器
     bmdrt_fit.exe --version
 
 与源码运行的差别只有三件事：路径根、日志、单实例。拟合逻辑一行不改。
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -137,13 +139,47 @@ def free_port(preferred: int, span: int = 20) -> int:
     raise SystemExit(f"[{APP_NAME}] {preferred}..{preferred + span} 全被占用")
 
 
-def open_when_ready(port: int, timeout_s: float = 90.0) -> None:
-    """等端口真的能连上再开浏览器：jax 首次导入要几秒。"""
+def _open_app_window(url: str) -> bool:
+    """用 Edge/Chrome 的 --app 模式开独立窗口，失败返回 False。
+
+    只是换一种打开方式，不经过任何拟合代码，对速度没有影响。
+    """
+    if os.name != "nt":
+        return False
+    roots = [os.environ.get("ProgramFiles(x86)"),
+             os.environ.get("ProgramFiles"),
+             os.environ.get("LOCALAPPDATA")]
+    rels = [("Microsoft", "Edge", "Application", "msedge.exe"),
+            ("Google", "Chrome", "Application", "chrome.exe")]
+    for root in roots:
+        if not root:
+            continue
+        for rel in rels:
+            exe = Path(root).joinpath(*rel)
+            if not exe.exists():
+                continue
+            try:
+                subprocess.Popen(
+                    [str(exe), f"--app={url}"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=0x08000000)          # CREATE_NO_WINDOW
+                return True
+            except OSError:
+                continue
+    return False
+
+
+def open_when_ready(port: int, timeout_s: float = 90.0,
+                    app_window: bool = True) -> None:
+    """等端口真的能连上再开窗口：jax 首次导入要几秒。"""
     deadline = time.time() + timeout_s
     while time.time() < deadline:
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.5):
-                webbrowser.open(f"http://127.0.0.1:{port}")
+                url = f"http://127.0.0.1:{port}"
+                if app_window and _open_app_window(url):
+                    return
+                webbrowser.open(url)
                 return
         except OSError:
             time.sleep(0.3)
@@ -165,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     want_browser = "--no-browser" not in argv
+    app_window = "--default-browser" not in argv
     port = DEFAULT_PORT
     if "--port" in argv:
         try:
@@ -182,14 +219,17 @@ def main(argv: list[str] | None = None) -> int:
     if _serving(port):
         print(f"[{APP_NAME}] 已在运行：http://127.0.0.1:{port}", flush=True)
         if want_browser:
-            webbrowser.open(f"http://127.0.0.1:{port}")
+            url = f"http://127.0.0.1:{port}"
+            if not (app_window and _open_app_window(url)):
+                webbrowser.open(url)
         return 0
 
     port = free_port(port)
     os.environ["EIS_PANEL_PORT"] = str(port)
     print(f"[{APP_NAME}] home={home} port={port}", flush=True)
     if want_browser:
-        threading.Thread(target=open_when_ready, args=(port,), daemon=True).start()
+        threading.Thread(target=open_when_ready, args=(port,),
+                         kwargs={"app_window": app_window}, daemon=True).start()
 
     try:
         import server                                # panel/server.py

@@ -218,10 +218,16 @@ bmdrt_fit_sidecar/
 `installer.iss` 已改为 sidecar 结构：快捷方式 = `runtime\pythonw.exe app\launcher.py`，
 安装后写 `installed.flag`，卸载默认保留用户数据。
 
-**未编译**：本机没有 Inno Setup 6（`ISCC.exe` 不存在）。装好后执行
-`ISCC.exe packaging\installer.iss` 即可产出 `dist\bmdrt_fit_setup.exe`。
+2026-12-06 已用 Inno Setup 6.7.3 编译出 `dist/bmdrt_fit_setup.exe`（112 MB），
+并做静默安装/卸载实测：安装目录、快捷方式、`installed.flag`、
+`data_root() → %LOCALAPPDATA%\bmdrt_fit`、安装版冷启动 1 s 均正常；
+卸载后安装目录与快捷方式清除，用户数据未动。
+
+启动器同时支持 Edge/Chrome `--app` 独立窗口（找不到则回退默认浏览器），
+只换打开方式，不影响拟合速度；`--default-browser` 可强制走浏览器。
 
 ### 剩余验收（干净机）
 
 无 Python / 断网 / 中文用户名与含空格路径 / 非管理员安装卸载 /
-Defender 与单位终端扫描 / 冷启动 ≤ 5 s（本机 3.9 s）。
+Defender 与单位终端扫描 / 冷启动 ≤ 5 s（本机 2.9–3.9 s）。
+本机已覆盖“无 Python PATH”“中文+空格路径”“安装/卸载”，还差真正干净机。
