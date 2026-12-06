@@ -75,7 +75,10 @@ import figstyle as FS
 from circuit_builder import build_circuit
 from fit_engine import (fit_spectrum, MODEL_NAMES, MODEL_DESC, MODELS,
                         FAMILY_MODELS, FAMILY_LABELS, FAMILY_VISIBLE,
-                        expand_models, adopt_gate, adopt_note)
+                        expand_models, adopt_gate, adopt_note,
+                        n_free_params as _fe_n_free_params,
+                        _CAND_META as _fe_CAND_META,
+                        _CAND_PARAM_RE as _fe_CAND_PARAM_RE)
 
 # 出图样式全部交给 figstyle：这里只留"用哪套主题"的默认值。
 # 原来这行是 plt.rcParams.update(font.family='Microsoft YaHei', size=10, dpi=130)，
@@ -857,66 +860,19 @@ def _adopt_of(rec):
 
 
 #: params 里混着的元信息 / 别名 / 派生量，不算独立拟合参数。
-#: 不剔掉它们，BIC 的 k·ln n 惩罚会虚高（T15 报 16、实为 7，惩罚差 43），
-#: 而「复杂模型被 BIC 罚」正是这张表要展示的东西——不能罚错。
-_CAND_META = {'K', 'W', 'R_inf', 's_rel', 'G', 'L_ad',
-              'include_L', 'include_L_source', 'diffusion', 'diffusion_bmd',
-              'diffusion_mode', 'sigma_mode', 'diffusion_scan',
-              'selection_status', 'grade', 'elpd', 'elpd_diff', 'candidate',
-              'k_forced', 'ls_k_hint', 'auto_mechanism'}
-#: 真·电路参数的键名（白名单）：params 里只存元信息时（BMDRT_*）兜底用
-_CAND_PARAM_RE = re.compile(
-    r'^(Rs|R\d+|Q\d*|n\d*|Rct|R_ad|tau_ad|Aw|Rw|Rws\d*|Rwo\d*|'
-    r'taus\d*|taud\d*|sigma\d*|L\d*)$')
+#: 实现已移到 `fit_engine.n_free_params`（跨族比较与候选表要共用同一口径），
+#: 这里保留名字只为旧引用不断裂。
+_CAND_META = _fe_CAND_META
+_CAND_PARAM_RE = _fe_CAND_PARAM_RE
 
 
 def _n_free_params(params, model=''):
-    """数真正独立的拟合参数。
+    """数真正独立的拟合参数（委托 fit_engine.n_free_params）。
 
-    三种来源，按可靠度取：
-      1. 拟合时直接落的 `k = len(p)`（新结果才有，最准）；
-      2. `MODELS[model]['nparam']`——电路结构声明的个数（扩散项 Aw/sigma 与
-         顶层 L 不一定在内，按 params 补）；
-      3. 贝叶斯/BMDRT 的 params 只有元信息，按 V 族结构算：`1+3K+扩散+L`；
-      4. 再不行才数白名单键名。
-    元信息与别名（`R_inf≡Rs`、`W≡R1`、`G`、`L_ad`）一律不计。
+    保留这个薄壳而不是全仓改名：`_cand_rows`、BIC/AICc 反推、导出都用
+    这个名字，改名会牵动几条互不相干的路径。语义见引擎层的 docstring。
     """
-    if params.get('k') is not None:
-        try:
-            return int(params['k'])
-        except (TypeError, ValueError):
-            pass
-    diff = str(params.get('diffusion_bmd')
-               or params.get('diffusion') or 'None').lower()
-    has_diff = diff not in ('none', 'null', '')
-    # 扩散项吃几个参数，看参数名而不是看标签：`W` 只有 σ（或 Aw）一个，
-    # `Ws`/`Wo` 有 R+τ 两个。标签（diffusion_bmd）与实际结构不一定一致，
-    # 例如 OER 的 BAYES_V_K1_W 标着 Ws，但参数里只有 Aw。
-    if any(kk in params for kk in ('Rws1', 'Rws', 'taus1', 'taus',
-                                   'Rwo1', 'Rwo', 'taud1', 'taud')):
-        d_extra = 2
-    else:
-        d_extra = 1 if has_diff else 0
-    md = MODELS.get(model)
-    if md is not None:
-        k = int(md['nparam'])
-        # MODELS 的 nparam 是裸电路；扩散系数 Aw 与顶层 L 另外算
-        if d_extra == 1 and 'Aw' in params:
-            k += 1
-    elif 'K' in params:
-        try:
-            nk = max(1, int(round(float(params.get('K') or 1))))
-        except (TypeError, ValueError):
-            nk = 1
-        k = 1 + 3 * nk + d_extra
-    else:
-        k = sum(1 for nm, v in params.items()
-                if nm not in _CAND_META and not isinstance(v, bool)
-                and isinstance(v, (int, float, np.integer, np.floating))
-                and _CAND_PARAM_RE.match(nm))
-    if float(params.get('include_L') or 0):
-        k += 1
-    return max(1, k)
+    return _fe_n_free_params(params, model)
 
 
 def _cand_rows(rec):
@@ -1104,6 +1060,12 @@ def _cand_rows(rec):
                                     else '%.1f%%' % (_wt * 100)))
             except (TypeError, ValueError):
                 pass
+        # 统一口径的自由参数个数：列里的 k 是引擎自己的 K（V 族=弧数，
+        # n/a 族没有 K），跨族比较时读者要比的是"这条比那条多几个参数"，
+        # 而 RMSE 同池比没有 BIC 的 ln n 惩罚替他们算这笔账。
+        _knp = _rk.get('k_np')
+        if _knp is not None and int(_knp) != k:
+            notes.append('自由参数=%s' % _knp)
         if vfull and not vfull.startswith('采纳'):
             notes.append(vfull)
         al = (rk.get(m) or {}).get('alarm')

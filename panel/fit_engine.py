@@ -537,6 +537,84 @@ NA_LABELS = {
     'T18_bmdrt_nested3': 'nested-3（T18）· 三层梯形',
 }
 
+#: NUTS 侧唯一没有模型定义的 n/a 拓扑（`bm_top` 只到 nested-2）。
+#: 选「n/a 族 · 全部」时会在 `expand_models` 里被带进来，必须在贝叶斯入口
+#: 剔除；最小二乘侧照旧可用。
+_T18 = 'T18_bmdrt_nested3'
+_T18_NUTS_NOTE = 'T18 三层不在贝叶斯档（bm_top 只到 nested-2），仅最小二乘可用'
+
+# ---------------------------------------------------------------------------
+# 参数计数（跨越两族比较与候选表共用，所以放在引擎层而不是 server）
+# ---------------------------------------------------------------------------
+#: params 里混着的元信息 / 别名 / 派生量，不算独立拟合参数。
+#: 不剔掉它们，BIC 的 k·ln n 惩罚会虚高（T15 报 16、实为 7，惩罚差 43），
+#: 而「复杂模型被 BIC 罚」正是候选表要展示的东西——不能罚错。
+_CAND_META = {'K', 'W', 'R_inf', 's_rel', 'G', 'L_ad',
+              'include_L', 'include_L_source', 'diffusion', 'diffusion_bmd',
+              'diffusion_mode', 'sigma_mode', 'diffusion_scan',
+              'selection_status', 'grade', 'elpd', 'elpd_diff', 'candidate',
+              'k_forced', 'ls_k_hint', 'auto_mechanism'}
+#: 真·电路参数的键名（白名单）：params 里只存元信息时（BMDRT_*）兜底用
+_CAND_PARAM_RE = re.compile(
+    r'^(Rs|R\d+|Q\d*|n\d*|Rct|R_ad|tau_ad|Aw|Rw|Rws\d*|Rwo\d*|'
+    r'taus\d*|taud\d*|sigma\d*|L\d*)$')
+
+
+def n_free_params(params, model=''):
+    """数真正独立的拟合参数。
+
+    三种来源，按可靠度取：
+      1. 拟合时直接落的 `k = len(p)`（新结果才有，最准）；
+      2. `MODELS[model]['nparam']`——电路结构声明的个数（扩散项 Aw/sigma 与
+         顶层 L 不一定在内，按 params 补）；
+      3. 贝叶斯/BMDRT 的 params 只有元信息，按 V 族结构算：`1+3K+扩散+L`；
+      4. 再不行才数白名单键名。
+    元信息与别名（`R_inf≡Rs`、`W≡R1`、`G`、`L_ad`）一律不计。
+
+    2026-12-06 从 `server` 移到引擎层：跨族简约保护（`_merge_bmdrt_families`
+    的 na_margin）以前用 `len(params)` 当 k，而两族的 params 键数口径根本
+    不同——LS 分支的 T15 只有 8 个键且含派生量 G/L_ad（少算），后验分支的
+    T15 是 11–12 个键且含扩散/σ/元信息（多算）。同一个模型在两支里 k 不同，
+    「n/a 多几个参数」这句话本身就不成立。现在两条路径共用一个口径。
+    """
+    params = params or {}
+    if params.get('k') is not None:
+        try:
+            return int(params['k'])
+        except (TypeError, ValueError):
+            pass
+    diff = str(params.get('diffusion_bmd')
+               or params.get('diffusion') or 'None').lower()
+    has_diff = diff not in ('none', 'null', '')
+    # 扩散项吃几个参数，看参数名而不是看标签：`W` 只有 σ（或 Aw）一个，
+    # `Ws`/`Wo` 有 R+τ 两个。标签（diffusion_bmd）与实际结构不一定一致，
+    # 例如 OER 的 BAYES_V_K1_W 标着 Ws，但参数里只有 Aw。
+    if any(kk in params for kk in ('Rws1', 'Rws', 'taus1', 'taus',
+                                   'Rwo1', 'Rwo', 'taud1', 'taud')):
+        d_extra = 2
+    else:
+        d_extra = 1 if has_diff else 0
+    md = MODELS.get(model)
+    if md is not None:
+        k = int(md['nparam'])
+        # MODELS 的 nparam 是裸电路；扩散系数 Aw 与顶层 L 另外算
+        if d_extra == 1 and 'Aw' in params:
+            k += 1
+    elif 'K' in params:
+        try:
+            nk = max(1, int(round(float(params.get('K') or 1))))
+        except (TypeError, ValueError):
+            nk = 1
+        k = 1 + 3 * nk + d_extra
+    else:
+        k = sum(1 for nm, v in params.items()
+                if nm not in _CAND_META and not isinstance(v, bool)
+                and isinstance(v, (int, float, np.integer, np.floating))
+                and _CAND_PARAM_RE.match(nm))
+    if float(params.get('include_L') or 0):
+        k += 1
+    return max(1, k)
+
 
 def _fallback_for(models):
     """全 n/a 候选时不混进 V 族 M3：回退用 T15（或候选中的首个 n/a 模型）。"""
@@ -1961,7 +2039,17 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
     # 'V' 经 expand_models 展开成 V-K* 模型名；n/a 族按名字识别。两族可混选：
     # 各自跑完按后验中位曲线 RMSE 同池排序。注意 V 族用 bm_core voigt 分量、
     # n/a 族用 bm_top adr/nested，参数口径不同，RMSE 可比但机制解释需外部证据。
-    na_models = [m for m in base if m in NA_ALL]
+    #
+    # T18 三层在 NUTS 侧没有模型定义（`bm_top` 只到 nested-2）。以前这里
+    # 不过滤，理由是「UI 把 T18 置灰了」，但置灰只挡单选——选「n/a 族 · 全部」
+    # 时 `NA:all` 会把 T18 一起展开进来，于是每条谱的 reason 末尾都挂一句
+    # 「失败：T18_bmdrt_nested3: ValueError: bmdrt NUTS 只支持 T15/T16/T17」
+    # （实测 AZ31 路由开时就是这样）。这不是错误，是能力边界，所以：
+    #   · 在这里就剔掉，不让它进候选池；
+    #   · 在 reason 里单独写一句「T18 仅最小二乘」，不混进「失败」列表。
+    na_req = [m for m in base if m in NA_ALL]
+    na_models = [m for m in na_req if m != _T18]
+    na_dropped = [m for m in na_req if m == _T18]
     v_has = any(m not in NA_ALL for m in base)
     fplot = _dense_freq(f)
     fits, errors, ks = {}, [], []
@@ -2134,6 +2222,10 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
     if any(r['params'].get('include_L_source') == 'detect_L'
            for r in fits.values()):
         note += '；L 由 detect_L 自动判定'
+    # T18 不进候选池是能力边界，不是「跑失败了」——单列一句，别混进 errors。
+    # 否则用户会把它当故障去查（旧文案就是把它写在「失败：」后面）。
+    if na_dropped:
+        note += '；' + _T18_NUTS_NOTE + '（本次已跳过，未计入候选）'
     if errors:
         note += '；失败：'+' | '.join(errors)
     # 与 bmdrt 同构的状态字段：_merge_bmdrt_families 的 eligible 靠它排除
@@ -2260,7 +2352,8 @@ def _rank_diag(fd):
                      ('dse', 'dse'), ('elpd_diff', 'elpd_diff'),
                      ('cmp_weight', 'cmp_weight'), ('cmp_rank', 'cmp_rank'),
                      ('selection_status', 'selection_status'), ('grade', 'grade'),
-                     ('selection_tier', 'selection_tier')):
+                     ('selection_tier', 'selection_tier'),
+                     ('k_np', 'k_np')):
         v = p.get(src)
         if v is not None:
             out[dst] = round(float(v), 4) if isinstance(v, (int, float, np.floating)) else v
@@ -2310,11 +2403,18 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     elig_order = [m for m in order if m in eligible]
     chosen = elig_order[0] if elig_order else order[0]
     # ---- 跨族简约保护（2026-12-06）------------------------------------
-    # n/a 族比 V 族多 4–6 个参数。BIC 口径下这些参数本来要付 ln(n) 的代价，
-    # 所以“多参数只换微小改善”会被判过拟合；但 merge 用 RMSE 同池比时没有
-    # 这个惩罚，于是 0005mA 上 T16 以 0.3% 的优势压过 V 就被包装成胜出。
-    # 这里补一道门槛：n/a 必须比 V 最优低超过 na_margin 才算真胜出，
-    # 否则按过拟合处理、保留 V。只在两族都过门禁时生效。
+    # 背景：BIC 口径下多出来的参数要付 ln(n) 的代价，所以“多参数只换微小
+    # 改善”会被判过拟合；但 merge 用 RMSE 同池比时没有这个惩罚，于是
+    # 0005mA 上 T16 以 0.3% 的优势压过 V 就被包装成胜出。
+    # 补一道门槛：n/a 必须比 V 最优低超过 na_margin 才算真胜出。
+    #
+    # 关键修正（2026-12-06 二次）：**这道保护的前提是「n/a 参数更多」，
+    # 而这个前提不能假设，必须现算**。原代码先按 n/a 多 4–6 个参数写死，
+    # 再拿 `len(params)` 粗略佐证；实测（probe_na_margin）V-K2-ZARC 带 L
+    # 是 k=8、T17 是 k=7——n/a 反而更少。此时再按「多参数换微小改善」退回
+    # V，结论与理由互相矛盾（n/a 既更贴又更简约，却被判过拟合）。
+    # 现在的口径：只有 n/a 真的比 V 多参数时，才用 na_margin 挡；
+    # 参数相等或更少时，n/a 赢了就是赢了，不拦。
     na_margin = 0.02
     if isinstance(cfg, dict) and cfg.get('na_margin') is not None:
         try:
@@ -2328,14 +2428,28 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
             v_best = v_elig[0]
             rv = float(fits[v_best]['rmse'])
             rn = float(fits[chosen]['rmse'])
-            if rv > 0 and (rv - rn) / rv < na_margin:
-                _k_v = len((fits[v_best].get('params') or {}))
-                _k_na = len((fits[chosen].get('params') or {}))
+            # 参数个数必须用统一口径（n_free_params），不能数 params 的键：
+            # 两支的 params 装的东西根本不同——LS 分支的 T15 只有 8 个键且
+            # 含派生量 G/L_ad（少算），后验分支的 T15 是 11–12 个键且含扩散/
+            # σ/元信息（多算）。同一个模型换个引擎就换一个 k。
+            _k_v = n_free_params(fits[v_best].get('params') or {}, v_best)
+            _k_na = n_free_params(fits[chosen].get('params') or {}, chosen)
+            _d_k = _k_na - _k_v
+            _gain = (rv - rn) / rv if rv > 0 else -1.0
+            if _d_k > 0 and 0 <= _gain < na_margin:
                 _margin_note = (
-                    f'；n/a 族 {chosen} 的 RMSE 只低 {(rv - rn) / rv * 100:.2f}%'
-                    f'（<{na_margin * 100:.0f}%），却多 {max(0, _k_na - _k_v)} 个'
-                    f'参数——按过拟合处理，保留更简约的 {v_best}')
+                    f'；n/a 族 {chosen}（k={_k_na}）的 RMSE 只低 '
+                    f'{_gain * 100:.2f}%（<{na_margin * 100:.0f}%）'
+                    f'却多 {_d_k} 个参数——按过拟合处理，'
+                    f'保留更简约的 {v_best}（k={_k_v}）')
                 chosen = v_best
+            elif _d_k <= 0:
+                # n/a 赢了且参数不多于 V：na_margin 不适用。写一句，免得
+                # 读者以为「没提门槛」=「门槛没生效」——这里是真的不该生效。
+                _margin_note = (
+                    f'；n/a 族 {chosen}（k={_k_na}）RMSE 低 {_gain * 100:.2f}%，'
+                    f'且参数不多于 V 最优 {v_best}（k={_k_v}）——'
+                    f'简约保护不适用（它只拦「多参数换微小改善」）')
     # 混池不再让 n/a 支把 V 支全挤掉：先按 RMSE 取前 5，
     # 再补到至少 2 条 V 族候选（用户要看同族不同 K 的横向比较）。
     keep = list(dict.fromkeys([chosen] + order))[:5]
@@ -2361,6 +2475,10 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
                             acf=(round(float(fd['acf']), 3)
                                  if np.isfinite(fd.get('acf', np.nan)) else None),
                             alarm=_acf_note(fd.get('acf')),
+                            # 统一口径的自由参数个数：跨族 RMSE 比较没有
+                            # BIC 的 ln n 惩罚，读者需要自己看到「这条比那条
+                            # 多几个参数」才能判断 0.3% 的改善值不值。
+                            k_np=n_free_params(fd.get('params') or {}, m),
                             verdict=_row_verdict(m, fd.get('params') or {},
                                                   chosen),
                             **_rank_diag(fd)))
@@ -2441,7 +2559,11 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     sig_mode = ('modulus' if str(cfg.get('sigma', 'free')).lower() == 'modulus'
                 else 'free')
     base = expand_models(models or ['V'])
-    na_models = [m for m in base if m in NA_ALL]
+    # T18 同样剔掉（同 fit_spectrum_bayes 的理由：`NA:all` 会带进来，
+    # 而全自动档的 n/a 支也是 NUTS）。最小二乘侧不从这条路走，不受影响。
+    na_req = [m for m in base if m in NA_ALL]
+    na_models = [m for m in na_req if m != _T18]
+    na_dropped = [m for m in na_req if m == _T18]
     v_has = any(m not in NA_ALL for m in base)
     # 族预判路由（2026-12-06）：默认开。结构预检无低频感抗就直接只跑 V；
     # 有低频感抗再用 LS 快筛两族，差距够大才只跑判到的那族，判不出仍全扫。
@@ -2461,7 +2583,6 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                                 + out['dec']['reason'])
         out['dec']['family_route'] = route or 'n/a only'
         return out
-
     # P0（打包）：冻结后 __file__ 在只读 _MEIPASS；有 BMDRT_FIT_HOME 时
     # 写数据根，源码跑法（不设该变量）路径与改动前逐位一致。
     _home = os.environ.get('BMDRT_FIT_HOME')
@@ -2622,6 +2743,13 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
               'include_L': include_L, 'include_L_source': 'detect_L',
               'selection_status': st_use,
               'selection_tier': best.get('selection_tier'),
+              # 落一份统一的参数个数，跨族比较/候选表都用它，不再各算各的
+              # （V 族结构与 n/a 族不同，数 params 键会得出互相矛盾的结果）。
+              'k_np': n_free_params({'K': k_use, 'include_L': include_L,
+                                     'diffusion_bmd': str(
+                                         (best.get('auto_mechanism') or {}
+                                          ).get('diffusion') or ''),
+                                     'Aw': best.get('Aw')}, ''),
               'grade': str(gr_use if gr_use is not None else ''),
               'elpd': elpd_use,
               # 必须和 BMDRT_K* 对照条目同口径：以前这里漏了 unconverged，
