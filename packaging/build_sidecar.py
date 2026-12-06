@@ -230,8 +230,14 @@ def zip_dist() -> Path:
     print(f"[build] zip -> {out}")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for p in sorted(DIST.rglob("*")):
-            if p.is_file():
-                z.write(p, p.relative_to(DIST_ROOT))
+            if not p.is_file():
+                continue
+            rel = p.relative_to(DIST_ROOT)
+            # 运行时数据与安装标记不属于便携包
+            if rel.parts[:2] in (("bmdrt_fit_sidecar", "data"),
+                                 ("bmdrt_fit_sidecar", "installed.flag")):
+                continue
+            z.write(p, rel)
     return out
 
 
