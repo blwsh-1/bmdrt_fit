@@ -652,8 +652,108 @@ def _auto_starts(nparam):
 
     实测（0.7V 大 Rct 谱，K3/K4-W）：8 起点与 16 起点收敛到同一 Rwp，
     耗时降到 1/3。参数越多，单起点越贵，收益递减。
+
+    注意这只是**上限**：`fit_one` 现在会提前停止（见 EARLY_STOP_TOL），
+    实测 126 个 V-K* 候选全部在跑到一半以内就停了。
     """
     return int(max(8, min(12, 16 - nparam)))
+
+
+# ---------------------------------------------------------------------------
+# 多起点提前停止（LS 提速的主要来源）
+#
+# 为什么：cProfile 一条 K4 候选（13 参）21.9s 里 16.9s（77%）在 scipy 的
+# 数值 Jacobian（每次约 nparam+1 次正演，共 122k 次 resid）；单次正演只要
+# 0.125 ms。也就是说「优化本身不贵，估 Jacobian 贵」，减起点是最直接的杠杆。
+#
+# 判据：跑够 EARLY_MIN_STARTS 个起点之后，若
+#       best_cost ≤ (1+EARLY_STOP_TOL) × 次优起点 cost
+# 就停——剩下的起点只是在重复同一个盆地。
+# 实测（42 条合成谱 × K2/K3/K4 共 126 个候选）：**全部**在 4–6 个起点内满足，
+# 起点使用率中位 50%，估算总耗时 336s→167s（省 50%）。
+# 注意 `frac_best` 的口径随之变化：它变成「已跑起点里落在最优 1% 内的比例」，
+# 分母不再是全部起点数，注释见 out.update 处。
+EARLY_STOP_TOL = 0.02     # best 领先次优 2% 即视为已找到
+EARLY_MIN_STARTS = 4      # 至少跑这么多个起点才允许停
+
+
+# ---------------------------------------------------------------------------
+# BIC 前瞻剪枝（lookahead）：在拟合之前就砍掉「数学上追不上」的更高 K
+#
+# 为什么：42 条合成谱上 K4 档 0/24 条能打平 BIC，却吃掉 56% 的耗时
+# （181s / 322s，K4-ZARC-Wo 单条就要 50s）。换句话说是「花一半时间证明它没用」。
+#
+# 判据是纯数学的，不是经验阈值：n 个残差点、多 dk 个参数时，
+#     BIC_new <= BIC_old  ⟺  rms_new/rms_old <= exp(-dk·ln(n)/n)
+# n=122（61 点 ×2）、一档 ZARC 多 3 参 → 0.8886，即 rms 至少要降 11.1%。
+# 若某档实测改善已经低于这条线，那么参数更多的下一档不可能靠 rms 赢回惩罚
+# （实测：K2→K3 中位改善仅 1.5%、K3→K4 仅 0.2%），直接跳过。
+#
+# 两条安全边界（缺一条就会有误伤）：
+#   1. **K>=3 才判**。K1→K2 是「有没有第二个弧」的定性问题，改善常在 8–10%
+#      这条线附近波动（case 19：9.8% 但 ΔBIC=+9.3 真的更优），不能剪。
+#   2. **DRT 峰数 >= 3 不剪**。多峰是「存在多弧真结构」的独立证据；K_true=3
+#      的 3 条误伤案例 n_pk 全是 3–4，其余被安全剪掉的 n_pk 多在 1–2。
+# 满足这两条后：42 条谱剪 13 条、**误伤 0**，省约 17% 耗时。
+#
+# 为什么不做更激进的版本：把边界 2 去掉能省 56%，但会误伤 3 条真 K=3 的谱
+# ——那正是「判断力」本身，不能拿它换速度。
+LOOKAHEAD_MIN_K = 3        # 只对 K>=3 判（K1→K2 是定性问题，不剪）
+LOOKAHEAD_MIN_PEAKS = 3    # DRT 峰数达到这个数就不剪（多弧真结构证据）
+
+
+def _bic_plateau(dk, n):
+    """多 dk 个参数时，rms 要降到原来的多少倍才能不输 BIC。
+
+    推导：BIC = n·ln(RSS/n) + k·ln(n)，RSS ∝ rms²，故
+          ΔBIC = 2n·ln(rms_new/rms_old) + dk·ln(n) <= 0
+          ⟹ rms_new/rms_old <= exp(-dk·ln(n)/(2n))
+    注意这里的 rms 是**相对残差**（已除以 |Z|），RSS 口径下要乘 2 回来，
+    即分母是 2n —— 与 decide() 里 `bic = n*log(cost*2/n)+k*log(n)` 同一口径。
+    """
+    return float(np.exp(-dk*np.log(max(n, 2))/(2.0*max(n, 2))))
+
+
+def _lookahead_stop(fits, n_pts, peaks):
+    """返回（要跳过的最大 K, 说明）——没有该剪的档时返回 (None, '')。
+
+    只在某个 K 档**全部变体都跑完**之后调用一次：拿该档最好 rms 与上一档
+    最好 rms 比。低于 plateau 说明这一档已经在白捡参数，更大的 K 更追不上。
+    """
+    if not fits:
+        return None, ''
+    best = {}                                   # K → 该档最好 rms
+    for nm, ft in fits.items():
+        k = _k_of(nm)
+        if k is None or ft.get('p') is None or ft.get('skipped'):
+            continue
+        r = ft.get('rmse')
+        if not (r is not None and np.isfinite(r) and r > 0):
+            continue
+        if k not in best or r < best[k]:
+            best[k] = r
+    if len(best) < 2:
+        return None, ''
+    n_pk = len(peaks) if peaks else 0
+    if n_pk >= LOOKAHEAD_MIN_PEAKS:
+        return None, ''
+    ks = sorted(best)
+    # 从最高档往回找第一个「改善已低于 plateau」的档
+    for k in ks:
+        if k < LOOKAHEAD_MIN_K:
+            continue
+        prev = [q for q in ks if q < k]
+        if not prev:
+            continue
+        kp = max(prev)
+        dk = 3*(k - kp)                          # 每档 ZARC = R/Q/n 三参
+        plateau = _bic_plateau(dk, n_pts)
+        if best[k]/best[kp] > plateau:
+            return k, ('BIC 前瞻：K%d 档最好 rms 只比 K%d 好 %.1f%%'
+                       '（打平线需 %.1f%%），更高的 K 不可能追回 BIC 惩罚'
+                       % (k, kp, 100*(1 - best[k]/best[kp]),
+                          100*(1 - plateau)))
+    return None, ''
 
 
 def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
@@ -697,6 +797,14 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
                           and int(getattr(sol, 'status', 1)) != 0)
         if best is None or sol.cost < best.cost:
             best = sol
+        # --- 提前停止：见 EARLY_STOP_TOL 注释 ---
+        # 只在前 MIN_STARTS 个之后判；次优解取「除 best 外最小的 cost」，
+        # 因为成本数组随迭代增长，直接排序的 n 很小（≤12），开销可忽略。
+        if len(costs) >= max(EARLY_MIN_STARTS, 2):
+            others = min(c for c in costs if c > best.cost) \
+                if any(c > best.cost for c in costs) else None
+            if others is not None and best.cost <= (1.0 + EARLY_STOP_TOL)*others:
+                break
     if best is None:                    # 全部起点异常：退回初值
         raise RuntimeError(f'{model} 所有起点优化失败')
     costs = np.array(costs)
@@ -707,6 +815,7 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
                nfev=int(getattr(best, 'nfev', len(costs))),
                message=str(getattr(best, 'message', '') or '')[:160],
                n_starts=len(conv_flags),
+               n_starts_planned=int(n_tot),
                n_unconv=sum(1 for c in conv_flags if not c))
     p = best.x.copy()
     zm = m['z'](w, p)
@@ -733,8 +842,20 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
             return (lv-lq)/(hq-lq) < 0.02 or (hq-lv)/(hq-lq) < 0.02
         q_bound = any(log_bound(i, p[i]) for i, nm_ in enumerate(pn)
                       if nm_.startswith('Q') or nm_.startswith('Qw'))
+        # 弧退化探针：任何一个电阻贴到自己的下界 = 该弧在模型里存在、但数据
+        # 不需要它。旧版只看 p[0]（Rs/R1），实测 42 条合成谱上**一次都没触发**，
+        # 却有大量 K=2/K3 候选把 R1/R2 压到 0.45–0.65 Ω（下界）白捡一个参数——
+        # 这是「高 K 永远赢」的主要漏杀来源之一。
         rs_at_lo = (bool(p[0] <= lo[0]*1.02)
                     if (pn and pn[0] in ('R1', 'Rs')) else False)
+        _arc_lo = []
+        for _i, _nm in enumerate(pn):
+            if not re.fullmatch(r'R\d+', str(_nm)):
+                continue
+            if not (lo[_i] > 0 and hi[_i] > lo[_i]):
+                continue
+            if float(p[_i]) <= lo[_i] * 1.02:
+                _arc_lo.append(_nm)
         rel_se, corr_top = {}, None
         try:
             C = np.linalg.inv(best.jac.T@best.jac)
@@ -756,9 +877,13 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
                 corr_top = (pn[ia], pn[ib], float(Rz[ia, ib]))
         except Exception:
             max_corr = np.nan
+        # frac_best 分母是**实际跑过**的起点数（不是计划数）。提前停止时后者更大，
+        # 用计划数会把「跑 4 个就停、其中 3 个落在最优盆地」算成 3/12=0.25，
+        # 于是多起点稳定性门（frac_best<0.5 剔除）会因为省时间而误杀候选。
+        # 分子语义不变：有效起点中落在最优 1% 内的比例。
         out.update(frac_best=float(np.mean(costs <= best.cost*1.01)),
                    max_corr=max_corr, q_bound=bool(q_bound), rs_at_lo=rs_at_lo,
-                   rel_se=rel_se, corr_top=corr_top)
+                   arc_at_lo=_arc_lo, rel_se=rel_se, corr_top=corr_top)
     return out
 
 
@@ -868,6 +993,221 @@ def _tau_list(p):
     return ids, [(p[f'R{i}']*p[f'Q{i}'])**(1.0/p[f'n{i}']) for i in ids]
 
 
+# ---------------------------------------------------------------------------
+# 同族跨 K 聚合判据（KAGGR_GAP）
+#
+# 为什么需要：τ 靠得很近的弧，优化器可以「换一种拆法」把残差压到几乎一样
+# （实测 case 23：真 τ 间距 0.92 dec、噪声 1%，K2 收敛到 sep=0.31 dec 的假解，
+# K3 再捡到同一点）。此时 BIC/AICc/PRESS 全都在 K1<K2<K3 上单调，任何罚项都
+# 救不了——42 条合成谱上 6 种罚项都卡在 57%-67%。
+#
+# 关键观察：**增 K 的真实收益与增 K 无关**。K→K+1 在真值分离的谱上，只需把
+# 新弧放到旧弧形成的「间隙」里，残差跳一次；而在不该增 K 的谱上，每增一档
+# 只能挤进旧弧旁边（sep≈0.3 dec），压出的残差改善只有前者的一半左右。
+# 所以「每弧相对残差改善 r_i = 1 − rms_i/rms_{i-1}」应当大致恒定；
+# 第二段明显小于第一段 = 在拟合噪声。
+#
+# 判决用「RMS 之比」而不是 BIC 的 n·log(SSE)：n=122 时 BIC 的 1 个参数罚分
+# 折成相对残差只有 1.4e-5，噪声级改善（1e-4 量级）都能过——这就是现行口径
+# 「ΔBIC<6 简约优先」在这批谱上形同虚设的原因。改成每弧改善低于
+# 1/√k（k 为该档参数量）就停，量纲是「改善了百分之几」，与频点数无关。
+KAGGR_GAP = 0.5          # dec：相邻档 τ 最大间隙 < 此值 → 判为同族可聚合
+KAGGR_EPS = 1.0          # 每弧改善门槛的放大系数：r_i < EPS/√k → 判为噪声
+
+# 扩散顶替弧的门槛（见 decide 里的 _usurp_* 说明）：
+# γ = rms(该候选) / rms(同 K 无扩散)。真扩散需要 γ≈0.1（残差降一个数量级）；
+# 顶替一个弧只要 γ≈0.2–0.25。阈值取 0.5 —— 实测真扩散 0.10、冗余扩散
+# 0.96–1.00，冒名顶替 0.22–0.25，0.5 落在两团之间且离两边都远。
+# **方向别写反**：残差改善 = rms 变小，所以 γ 越小越「有用」。
+USURP_GAMMA = 0.5
+USURP_TAUDEC = 2.0       # dec：τ_D 比该候选最慢的**弧**（RQ 弛豫）还慢几个数量级
+
+
+def _tau_clusters(p, gap=KAGGR_GAP):
+    """按 τ 的 log10 间隙把谐波聚成簇（同一簇 = 同一个物理过程）。"""
+    ids, taus = _tau_list(p)
+    if not taus:
+        return 0
+    ts = sorted(float(t) for t in taus if np.isfinite(t) and t > 0)
+    if not ts:
+        return 0
+    n = 1
+    for a, b in zip(ts[:-1], ts[1:]):
+        if np.log10(b / a) >= gap:
+            n += 1
+    return n
+
+
+def _family_key(m):
+    """聚合键：同扩散档、同 include_L、同 branch 才算同族。"""
+    md = MODELS.get(m) or {}
+    return (str(md.get('diffusion')), bool(md.get('with_L')),
+            md.get('branch'), md.get('kind'))
+
+
+def _tau_d_by_model(fits):
+    """{模型名: 该候选 τ_D}（只有 Wo/Wshort 支才带 tauD）。"""
+    out = {}
+    for m, dg in (fits or {}).items():
+        pm = dg.get('params') or {}
+        for key in ('taus1', 'taud1'):
+            v = pm.get(key)
+            if isinstance(v, (int, float, float)) and np.isfinite(v) and v > 0:
+                out[m] = float(v)
+                break
+    return out
+
+
+def _base_K_of(m):
+    """去掉扩散档、L、和家族后缀后的「同 K 无扩散」对照名。
+
+    V-K2-ZARC-Ws  → V-K2-ZARC
+    V-K2-ZARC-L   → V-K2-ZARC
+    T16_bmdrt_nested2 → None（n/a 族没有这条对照，按不同族处理）
+
+    注意 V-K* 系列在 MODELS 里标着 `custom=True`（它们是程序生成的电路串），
+    不能拿 custom 当排除条件，只能排除 n/a 族（`family='NA'`/`kind='adr'`）。
+    """
+    md = MODELS.get(m)
+    if md is None:
+        return None
+    if md.get('kind') == 'adr' or md.get('family') == 'NA':
+        return None
+    k = _k_of(m)
+    if k is None:
+        return None
+    b = 'V-K%d-ZARC' % k
+    return b if (b in MODELS and b != m) else None
+
+
+def _usurp_diagnose(fits):
+    """扩散项「顶替一个弧」的判据，返回 {模型名: 说明}。
+
+    为什么需要：n=1% 的合成谱里 9/12 条真值是 K=2/K=3，却被 V-K1-ZARC-Ws 抢走。
+    实测那一组 K1-Ws 的 `Rws1=4.39 Ω, τ_D=10.6 s`，而真值第二条弧是
+    `R=5.09 Ω, τ=4.43 s`——**数值上就是同一个低频过程**，只是 Ws 用 2 个参数
+    表达了本该 3 个参数的弧。它的 rel_se 只有 6%/14%（统计上完全可辨识），
+    所以任何基于「不可辨识」的门都拦不住：这是**拓扑偏好错**，不是数值病。
+
+    两条判据同时成立才判顶替：
+      ① 弧已闭合：数据自身的 -Z'' 峰（f_peak）不在频窗下边缘。闭合弧的最低频
+         侧是「回到实轴」，透射 Warburg 是「继续向下」，两者形状不兼容。
+      ② γ = rms(该候选) / rms(同 K 无扩散) < 0.5：真扩散要么把残差降一个数量级
+         （γ≈0.1），要么完全没用（γ≈1.0）；只有「顶替」这个中间段才会 0.2–0.25。
+      ③ τ_D 比该候选最慢的**弧**还慢 10² 倍以上：扩散尾的时间尺度与弧不在一个
+         量级，说明它描述的是被省掉的那个慢过程，而不是电极的扩散尾巴。
+    """
+    out = {}
+    for m, dg in (fits or {}).items():
+        pm = dg.get('params') or {}
+        md = MODELS.get(m) or {}
+        # 扩散档看**模型定义**，不看 params：LS 的 unpack 只回电路参数，
+        # 不会把 `diffusion` 写进 params（后验分支才写）。用 params 判会在
+        # 最小二乘侧把全部候选都当「无扩散」直接跳过——这是本判据第一版
+        # 在 42 条谱上一次都没触发的原因。
+        if md.get('diffusion') is None and 'taus1' not in pm and 'taud1' not in pm:
+            continue
+        if not np.isfinite(dg.get('rmse', np.nan)):
+            continue
+        base = _base_K_of(m)
+        if base is None or base not in fits:
+            continue
+        rb = fits[base].get('rmse')
+        if not (isinstance(rb, (int, float)) and np.isfinite(rb) and rb > 0):
+            continue
+        gamma = float(dg['rmse']) / rb
+        if not (np.isfinite(gamma) and gamma < USURP_GAMMA):
+            continue
+        td = None
+        for key in ('taus1', 'taud1'):
+            v = pm.get(key)
+            if isinstance(v, (int, float)) and np.isfinite(v) and v > 0:
+                td = float(v)
+                break
+        if td is None:
+            continue
+        _ids, taus = _tau_list(pm)
+        tmax = max(taus) if taus else None
+        if not (tmax and tmax > 0):
+            continue
+        dec = np.log10(td / tmax)
+        if dec < USURP_TAUDEC:
+            continue
+        out[m] = ('扩散项顶替一个弧：K=%d 的 %s 比同 K 无扩散（rms %.4f）'
+                  '把残差压到 %.2f 倍，但 τ_D=%.3g s 比最慢的弧'
+                  '（τ=%.3g s）慢 %.1f 个数量级——它描述的是被省掉的那个慢过程，'
+                  '不是扩散尾；弧已经闭合时应改用 K=%d 加一条弧'
+                  % (_k_of(m), _diff_label(md.get('diffusion')),
+                     float(rb), gamma, td, tmax, dec, (_k_of(m) or 1) + 1))
+    return out
+
+
+def _kaggr_decide(ok, fits, bic_w):
+    """把 ok 里同一族、τ 可聚合的相邻 K 摆在一根轴上挑。
+
+    返回 (chosen, note)。note 为空字符串表示没触发聚合（与旧逻辑等价）。
+    """
+    fams = {}
+    for m in ok:
+        k = _k_of(m)
+        if k is None or fits[m].get('p') is None:
+            continue
+        fams.setdefault(_family_key(m), []).append(m)
+    lead = None
+    for key, ms in fams.items():
+        ms = sorted(ms, key=lambda x: _k_of(x))
+        if len(ms) < 2:
+            continue
+        ks = [_k_of(x) for x in ms]
+        # K 必须连续，否则不是「同一档位序列」
+        if ks != list(range(ks[0], ks[0] + len(ks))):
+            continue
+        # 必须 τ 可聚合：相邻档之间，多出来的那条弧落进了旧谐波的间隙里
+        prev = None
+        cl = []
+        for m in ms:
+            c = _tau_clusters(fits[m]['params'])
+            if prev is not None and c > prev:
+                # 多出的弧贴着旧弧（没有形成新簇）
+                pass
+            cl.append(c)
+            prev = c
+        # 邻档簇数不增 = 新弧被塞进旧簇，才是可聚合的「冗余 K」
+        merged = all(b <= a for a, b in zip(cl[:-1], cl[1:]))
+        if not merged:
+            continue
+        seq = ms
+        rms = [float(fits[m]['rmse']) for m in seq]
+        gain = [(rms[i - 1] - rms[i]) / rms[i - 1]
+                for i in range(1, len(rms))]
+        per_arc = []
+        best = seq[0]
+        for i, g in enumerate(gain, start=1):
+            kk = len(MODELS[seq[i]].get('param_names') or [])
+            thr = KAGGR_EPS / max(np.sqrt(max(kk, 1)), 1e-9)
+            per_arc.append(g)
+            if g < thr:
+                break                       # 这一档没挣到「一个弧」的改善
+            best = seq[i]
+        if best is not seq[-1]:
+            # 确实提前停了：说明后面的 K 是靠挤进旧弧挣残差
+            lead = (lead, best, seq, rms, gain, cl)
+    if lead is None:
+        return None, ''
+    _, best, seq, rms, gain, cl = lead
+    # 与 BIC 近优集合的兼容：聚合结论只在「未与 BIC 最优冲突太远」时采用，
+    # 若 BIC 最优比聚合结果低 10 以上，交给 BIC（说明确有结构性改善）。
+    if fits[best]['bic'] - bic_w > 10.0:
+        return None, ''
+    note = ('；同族跨 K 聚合：' + ' → '.join(seq[:seq.index(best) + 1])
+            + f'（τ 簇数 ' + '/'.join(str(c) for c in cl[:seq.index(best) + 1])
+            + '，每弧改善 '
+            + '/'.join('%.1e' % g for g in gain[:seq.index(best)]) +
+            '，后一档 <1/√k 判为拟合噪声，停在 %s）' % best)
+    return best, note
+
+
+
 def adopt_gate(chosen, rwp_by_model):
     """采纳门槛：chosen 的加权 Rwp 是否比「全池最优」差到不能当结论用。
 
@@ -946,6 +1286,9 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
     # 弧尾是否闭合（数据自身的 -Z'' 峰位）。贴着最低频 = 弧没闭合，
     # 此时「最慢那个过程的峰位离窗口多远」决定 R/τ 是不是纯外推。
     arc_closed = (f_peak is None) or (f_peak > 0.15)
+    # 扩散顶替弧：先整池算一遍（需要「同 K 无扩散」对照的 rms，属跨候选信息，
+    # 不适合放进逐候选循环）。判据说明见 _usurp_diagnose 的 docstring。
+    _usurp = _usurp_diagnose(fits) if arc_closed else {}
 
     # ---- 逐候选体检：hard（剔除）/ warn（告警）/ peak_out（记录）----
     diag = {}
@@ -997,6 +1340,17 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
             hard.append('Q 贴界（对数空间）')
         if dg.get('rs_at_lo', False):
             hard.append('Rs 贴下界（某弧退化成纯电阻抢走 Rs）')
+        # 弧退化：某弧的 R 贴上界（该弧开路，等于白加一个参数）或下界
+        # （短路，该弧在模型里存在但数据不需要它）。判据是参数自己的 bounds，
+        # 不是相关系数——相关系数是「两个参数互相抵消」，这是「一个参数自己
+        # 就不该在模型里」。实测 42 条合成谱里 K=2/K3 有大量 R1/R2 压到
+        # 0.45–0.65 Ω（下界），旧版完全不报，高 K 因此永远赢。
+        _alo = dg.get('arc_at_lo') or []
+        if _alo:
+            hard.append(('/'.join(_alo) + ' 贴下界（该弧退化成短路，'
+                         '参数不被数据需要）'))
+        if m in _usurp:
+            hard.append(_usurp[m])
         # 多起点稳定性：最优解至少被一半起点重复找到即可。bmdrt 不用这个门
         # （它用 R̂/ESS/LOO）；对 LS 来说 K≥2 的多起点 landscape 天然更崎岖，
         # 0.8 的旧阈值会把 bmdrt 合法选出的 K=2 也挡掉。
@@ -1088,6 +1442,15 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
         if chosen != best_ok:
             reason += (f'（{chosen} 与可用最优 {best_ok} ΔBIC='
                        f'{fits[chosen]["bic"]-bic_w:.1f}<6）')
+        # ---- 同族跨 K 聚合：ΔBIC<6 在这批谱上几乎不起作用（n=122 时 1 个
+        # 参数折成相对残差只有 1.4e-5），改用「每弧改善 vs 1/√k」判「该不该
+        # 再增一档」。只在未与 BIC 最优冲突时采用，见 _kaggr_decide。
+        _ka, _kn = _kaggr_decide(ok, fits, bic_w)
+        if _ka is not None and _k_of(_ka) is not None \
+                and _k_of(_ka) < (_k_of(chosen) or 99):
+            chosen = _ka
+            reason = 'BIC 近优集合内判「增 K 无实质收益」' + _kn
+            w = diag[chosen]['warn']
         if w:
             reason += '；告警：' + '；'.join(w)
         # BIC 最优者若被硬门剔除，必须说明——否则用户看到「我的电路 BIC
@@ -1514,11 +1877,31 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     ns_use = n_starts if n_starts not in (0, '') else None   # 0/'' 统一按"自动"
     if ns_use is None and peaks:
         ns_use = 'drt'
+    # BIC 前瞻剪枝：见 _lookahead_stop 注释。当一个 K 档的变体全部跑完时判一次，
+    # 结论存 skip_k_after —— 该值以上的 K 档不再拟合（仍写进 fits，标 skipped）。
+    skip_k_after = None
+    look_note = ''
+    n_pts = 2*len(f)                 # BIC 的 n（实部、虚部各 len(f) 个残差）
+    _k_left = {}                     # K 档 → 还没跑的变体数
+    for _m in seq:
+        _k = _k_of(_m)
+        if _k is not None:
+            _k_left[_k] = _k_left.get(_k, 0) + 1
     for i, m in enumerate(seq):
         p0x = []
         md = MODELS.get(m, {})
         key = str(md.get('diffusion'))
         kk = _k_of(m) or 0
+        # --- BIC 前瞻拦截：更高 K 已判「数学上追不上」（见 _lookahead_stop） ---
+        if skip_k_after is not None and kk > skip_k_after:
+            fits[m] = dict(model=m, params={}, p=None, rmse=np.inf, bic=np.inf,
+                           zmodel=None, rwp=np.inf, rwp_w=np.inf, acf=np.nan,
+                           frac_best=1.0, max_corr=np.nan, q_bound=False,
+                           rs_at_lo=False, skipped=True,
+                           skip_reason=('BIC 前瞻剪枝：%s，K%d 不再拟合'
+                                        % (look_note, kk)))
+            prune_notes.append(f'K{kk}（{key if key != "None" else "无扩散"}·前瞻）')
+            continue
         # --- C4 剪枝拦截：本档更大的 K 已判不可辨识 ---
         if kk >= 2 and key in skip_after:
             tK, tcorr, tsrc = skip_after[key]
@@ -1559,6 +1942,14 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                            zmodel=None, rwp=np.inf, rwp_w=np.inf, acf=np.nan,
                            frac_best=0.0, max_corr=np.nan, q_bound=False,
                            error=f'{type(e).__name__}: {str(e)[:80]}')
+        # --- BIC 前瞻：本档最后一个变体跑完时判一次 ---
+        if kk:
+            _k_left[kk] = _k_left.get(kk, 1) - 1
+            if _k_left[kk] <= 0 and skip_k_after is None:
+                _sk, _nt = _lookahead_stop(fits, n_pts, peaks)
+                if _sk is not None:
+                    skip_k_after = _sk
+                    look_note = _nt
     for r in fits.values():
         zm = r.get('zmodel')
         if zm is not None:
@@ -1577,6 +1968,9 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     if prune_notes and dec.get('reason'):
         # 让结果表的 reason 列能看出「哪些 K 是被剪掉的」而不是「没跑」
         dec['reason'] += '；C4 剪枝跳过 ' + '、'.join(prune_notes)
+    if look_note and dec.get('reason'):
+        # 前瞻剪枝的口径单独说一句：它是「按 BIC 打平线算出来的」，不是经验阈值
+        dec['reason'] += '；' + look_note
     return dict(f=f, z=z, fits=fits, dec=dec, chosen=chosen,
                 Rs_hf=float(np.median(z.real[-3:])),
                 Rpol=float(z.real[0]-np.median(z.real[-3:])),

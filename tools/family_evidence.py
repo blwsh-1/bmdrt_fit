@@ -57,7 +57,20 @@ def load_az31(path):
 
 
 def best_pair(f, Z, mask=None):
-    """V 族（含自动 include_L）与 n/a 族各自的最优 RMSE。"""
+    """V 族（含自动 include_L）与 n/a 族各自的最优 RMSE。
+
+    **口径注意（2026-12-06 订正）**：这里按 **rmse 最小** 取「最优」，**不带任何
+    参数个数惩罚**。rmse 随参数单调下降，所以本函数**必然偏向大 K**
+    （实测 `v` 列的 K 分布 K4:6 / K3:7 / K2:5 / K1:2）。
+    这对**跨族比较是合理的**（两族参数定义不同，不能直接比 BIC），
+    但结果**不能**读成「V 族推荐哪个模型」——那是 `fit_spectrum` 的 `dec.chosen`（BIC 口径）。
+    例：`2EMC1-1_0050mA` 这里给 `V-K4-ZARC-L`（rmse 0.04311），
+    而 `dec.chosen` 给 `V-K1-ZARC-L`（BIC 最优）。两者同池同源，只是排序键不同。
+
+    返回值里同时给出 BIC 口径的 chosen，供对照：
+        (name, rmse, k)  = rmse 最小
+        chosen, chosen_rmse = fit_spectrum 的 BIC 口径结论
+    """
     ov = fit_spectrum(f, Z.real, Z.imag, models=['V'], auto=True,
                       zim_sign=1, mask=mask)
     on = fit_spectrum(f, Z.real, Z.imag, models=list(NA_ALL), auto=True,
@@ -73,6 +86,13 @@ def best_pair(f, Z, mask=None):
 def one(name, f, Z, mask, upstream=None):
     fam = detect_spectrum_family(f, Z)
     (mv, rv, kv), (mn, rn, kn) = best_pair(f, Z, mask)
+    # BIC 口径的 V 族结论，与上面的 rmse 口径**并列**输出：
+    # rmse 最小必然偏大 K（见 best_pair docstring），不能读成「V 族推荐模型」。
+    _ov = fit_spectrum(f, Z.real, Z.imag, models=['V'], auto=True,
+                       zim_sign=1, mask=mask)
+    _cv = _ov['dec'].get('chosen') or ''
+    _cf = _ov['fits'].get(_cv) or {}
+    _cr = float(_cf.get('rmse')) if _cf.get('rmse') is not None else float('nan')
     delta = (rv - rn) / rv * 100 if rv > 0 else float('nan')
     call = 'NA' if delta > NA_MARGIN * 100 else 'V'
     rec = dict(
@@ -81,6 +101,8 @@ def one(name, f, Z, mask, upstream=None):
         n_hi=fam['stats'].get('n_ind_hi'), v=mv, rv=round(rv, 6), kv=kv,
         na=mn, rn=round(rn, 6), kn=kn, delta=round(delta, 2),
         rmse_call=call, verdict=fam['verdict'],
+        # v=rmse 最小（跨族比较用）；v_bic/ rv_bic = BIC 最优（报参数用）
+        v_bic=_cv, rv_bic=(round(_cr, 6) if _cr == _cr else ''),
         upstream=('nested' if upstream else ''),
         notes='；'.join(fam['notes']))
     # V+L 表示「V 挂 include_L 即可表达」，与 RMSE 判 V 是一致的；
@@ -88,7 +110,7 @@ def one(name, f, Z, mask, upstream=None):
     ok = (rec['precheck'].split('+')[0] == call)
     print(f"  {name:<34} n={rec['n']:>3} 预检={rec['precheck']:<4} "
           f"V={rv:.5f} NA={rn:.5f} Δ={delta:+7.2f}% → {call}"
-          f"{'  ✓' if ok else '  ✗'}")
+          f"{'  ✓' if ok else '  ✗'}  [BIC: {_cv} {_cr:.5f}]")
     return rec
 
 
