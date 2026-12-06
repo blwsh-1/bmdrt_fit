@@ -2802,9 +2802,12 @@ class Handler(BaseHTTPRequestHandler):
             bayes = body.get('bayes') if isinstance(body.get('bayes'), dict) else {}
             # bmdrt 全自动：采样预算直接用 bmdrt 代码默认（3000/1000/3 链），
             # 前端贝叶斯盒子的 1000/600 不应透传，否则 K=2/K=3 门禁失败、
-            # 候选曲线不可信。cfg 只保留 seed / fast_k（LS 预判 K 省 K 扫描）。
+            # 候选曲线不可信。cfg 只保留 seed / fast_k（LS 预判 K 省 K 扫描）
+            # / family_route + family_route_margin（LS 预判族，省另一族采样）。
             if engine == 'bmdrt_auto':
-                bayes = {k: bayes[k] for k in ('seed', 'fast_k') if k in bayes}
+                bayes = {k: bayes[k] for k in
+                         ('seed', 'fast_k', 'family_route', 'family_route_margin')
+                         if k in bayes}
             allow_extrapolate = bool(body.get('allow_extrapolate', False))
             if not ids:
                 return self._json({'ok': False, 'error': '没有可拟合的谱'}, 400)

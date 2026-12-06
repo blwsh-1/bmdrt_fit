@@ -515,8 +515,9 @@ table.candtbl td:nth-child(14).num{font-size:12px}
                 <div class="msg note">n/a 族贝叶斯支持 T15/T16/T17（T18 三层仅最小二乘）；V 族贝叶斯用 bmdrt voigt K 分量，与最小二乘模板不是逐一同构。</div>
               </div>
               <div id="autobox" class="hide">
-                <div class="msg note">bmdrt 全自动：<b>族与候选电路都不用选</b>——V 族（bm_real.run 自动扫 K / 扩散门 / 电感判定）与并联 T15–T17 同时跑，按后验中位曲线 RMSE 同池自动判族。面板不重挑、不下调采样预算，固定为 bmdrt 默认 3000/1000/3 链；手动 warmup/采样/链只在「贝叶斯 NUTS」档提供，K/W/L 之外只有上方噪声口径可调（perpoint 用 bmdrt 原版固定 2%·|Z|）。要只跑某一族或指定候选，请切到「最小二乘」或「贝叶斯 NUTS」。</div>
+                <div class="msg note">bmdrt 全自动：<b>族与候选电路都不用选</b>——默认先做族预判：无低频感抗直接只跑 V 族；有低频感抗再用 LS 快筛两族，差距够大才只跑判到的族，判不出才两族都跑（V 的 K1–3 + T15–T17）。被跳过的族不采样、不进候选表，理由写在结果说明里。面板不下调采样预算，固定为 bmdrt 默认 3000/1000/3 链；perpoint 用 bmdrt 原版固定 2%·|Z|。要强制两族都跑，取消下方「LS 预判族」；要只跑某一族或指定候选，请切到「最小二乘」或「贝叶斯 NUTS」。</div>
                 <div class="row">
+                  <label title="先做确定性结构预检（无低频感抗⇒只跑 V），有低频感抗再用最小二乘秒级快筛两族 rmse，差距超过 10% 才只跑判到的那族；判不出仍两族全扫。取消勾选则强制两族都跑"><input type="checkbox" id="familyroute" checked> LS 预判族（只跑判到的族，省另一族采样）</label>
                   <label title="先用最小二乘（DRT 引导初值，秒级）定 K，再让 bmdrt 只跑这一个 K。省掉 K 扫描的 2/3 采样时间。默认关闭：LS 用 BIC+可辨识性门禁，bmdrt 用 PSIS-LOO，两者口径不同，建议先在目标数据上确认 K 一致"><input type="checkbox" id="fastk"> LS 预判 K（省 K 扫描）</label>
                 </div>
               </div>
@@ -1109,7 +1110,7 @@ const BMD_FAMILIES=[
 const BMD_NOTES={
   BMD_V:'bmdrt V 族 = 串联 voigt（K 个 R‖CPE/HN 弧，可加 W/Wo/L），K 不是从 17 个模板里挑，而是连续 K 扫描出来的；最小二乘才用 M1/M3/M4/T01–T14 那套固定电路。',
   BMD_NA:'bmdrt n/a 族 = 递归并联 node(i)=Q_i ∥ (R_i+node(i+1))；全自动档自动跑 T15/T16/T17 并按后验 RMSE 取优，T18 三层只支持最小二乘。',
-  BMD_MIX:'跨族自动判族：V 族（K 由扫描/贝叶斯设置决定）与并联 T15–T17 同时跑，按后验中位曲线 RMSE 同池取优。注意两支原生判据不同（V 走 ELPD+门禁、n/a 走 RMSE），RMSE 只是共同可比的曲线指标；胜出不等于机制证据，机制解释仍需外部证据。T18 三层不支持贝叶斯/全自动。'
+  BMD_MIX:'跨族自动判族：默认先用结构预检 + LS 快筛预判族，只跑判到的那一支（无低频感抗⇒V；有低频感抗且 n/a 的 LS rmse 低 10% 以上⇒n/a；判不出才两族都跑）。关闭「LS 预判族」则 V 族（K 由扫描决定）与并联 T15–T17 都跑，按后验中位曲线 RMSE 同池取优。注意两支原生判据不同（V 走 ELPD+门禁、n/a 走 RMSE），RMSE 只是共同可比的曲线指标；胜出不等于机制证据。T18 三层不支持贝叶斯/全自动。'
 };
 function isBmdEngine(){
   const e=$('engine').value;
@@ -1440,6 +1441,7 @@ function submitFit(idsOverride){
     n_samples:+$('bayessamp').value,num_chains:+$('bayeschains').value,
     seed:+$('bayesseed').value};
   if($('fastk')) bayes.fast_k=$('fastk').checked;
+  if($('familyroute')) bayes.family_route=$('familyroute').checked;
   fetch('/api/fit',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({ids:ids,models:chosen,n_starts:+$('nstart').value,
       auto:$('auto').checked,allow_extrapolate:$('allowextra').checked,

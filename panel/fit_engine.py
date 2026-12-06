@@ -2033,6 +2033,83 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
 #               n/a 族自动跑 T15/T16/T17 并取后验 RMSE 最优。
 # 只读调用 bmdrt，输出改写到面板 workspace，不改 bmdrt 的 figures/results。
 # ---------------------------------------------------------------------------
+def _aligned_na_cfg(cfg):
+    """n/a 支采样预算对齐 V 支（bm_real.KW = 3000/1000/3）。
+
+    调用方显式给的 n_warmup / n_samples / num_chains 优先；没给才从内核
+    KW 取。V 支与 n/a 支此前预算差 10–30 倍，门禁却用同一条线——
+    AZ31 上 n/a rmse 0.106 远好于 V 0.471 却全被拒，就是这个原因。
+    """
+    out = dict(cfg or {})
+    try:
+        import bm_real as _bmr
+        defaults = {k: int(_bmr.KW.get(k, d))
+                    for k, d in (('n_warmup', 3000), ('n_samples', 1000),
+                                 ('num_chains', 3))}
+    except Exception:
+        defaults = dict(n_warmup=3000, n_samples=1000, num_chains=3)
+    for k, v in defaults.items():
+        out.setdefault(k, v)
+    return out
+
+
+def _route_family(f, z, cfg, na_models):
+    """bmdrt 全自动的族预判路由：返回 (route, note)。
+
+    route ∈ {'V', 'NA', None}；None 表示判不出、维持两族全扫。
+
+    两段式，兼顾速度和误判：
+      1. 结构预检（免费）：没有低频感抗点 ⇒ V 族纯串联就能表达，直接只跑 V。
+         这一步对绝大多数谱生效，不花任何拟合时间。
+      2. 有低频感抗 ⇒ 不能盲信（2EMC 短接谱有 1–4 个噪声穿越，V 反而大胜）。
+         用 LS 快筛两族（秒级，取各自全池最小 rmse、不套门），差距超过
+         `family_route_margin`（默认 10%）才只跑判到的那族；差距小判不出，
+         全扫兜底。10% 来自真实谱实测：AZ31 的 NA 优势 38.7%–86.6%，
+         Blank 的 NA"优势"只有 5.2%（LS 噪声级），中间有明显空档。
+
+    **只做路由，不做判决**：被跳过的族不采样、不进候选表；reason 里必须
+    写明是预判跳过，避免用户把"没跑"读成"跑了但输了"。
+    """
+    if not cfg.get('family_route', True):
+        return None, ''
+    fam = detect_spectrum_family(f, z)
+    n_lo = int(fam['stats'].get('n_ind_lo') or 0)
+    if n_lo == 0:
+        return 'V', ('族预判：结构预检无低频感抗点（Im Z>5%·max|Z|），'
+                     'V 族纯串联可表达 → 只跑 V 支，n/a 支未采样')
+    try:
+        margin = max(0.0, float(cfg.get('family_route_margin', 0.10)))
+    except (TypeError, ValueError):
+        margin = 0.10
+    try:
+        ov = fit_spectrum(f, z.real, z.imag, models=['V'], auto=True,
+                          zim_sign=1)
+        on = fit_spectrum(f, z.real, z.imag, models=list(na_models), auto=True,
+                          zim_sign=1)
+
+        def _best(o):
+            vals = [float(x['rmse']) for x in (o.get('fits') or {}).values()
+                    if np.isfinite(x.get('rmse', np.nan))]
+            return min(vals) if vals else np.nan
+        rv, rn = _best(ov), _best(on)
+    except Exception as e:                        # LS 快筛失败就全扫兜底
+        return None, (f'族预判 LS 快筛失败（{type(e).__name__}: '
+                      f'{str(e)[:60]}）→ 两族都跑')
+    if not (np.isfinite(rv) and np.isfinite(rn)):
+        return None, '族预判 LS 快筛无有效 rmse → 两族都跑'
+    d = (rv - rn) / rv
+    if d > margin:
+        return 'NA', (f'族预判：低频感抗 {n_lo} 点，LS 快筛 n/a rmse={rn:.4g} '
+                      f'低于 V {rv:.4g} 达 {d:.1%}（>{margin:.0%}）'
+                      ' → 只跑 n/a 支，V 支未采样')
+    if d < -margin:
+        return 'V', (f'族预判：低频感抗 {n_lo} 点经 LS 快筛判为噪声/短接，'
+                     f'V rmse={rv:.4g} 低于 n/a {rn:.4g} 达 {-d:.1%}'
+                     ' → 只跑 V 支，n/a 支未采样')
+    return None, (f'族预判：低频感抗 {n_lo} 点，但 LS 快筛两族只差 '
+                  f'{abs(d):.1%}（<{margin:.0%}）判不出 → 两族都跑')
+
+
 def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     """跨族：V 支（bm_real 全自动）+ n/a 支（T15–T17 后验）按 RMSE 同池比较。
 
@@ -2040,23 +2117,8 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     但两支都给出后验中位曲线，RMSE 是共同口径。胜出只说明曲线贴数据，
     不等于机制证据——note 里写明，别让排序看起来像物理判定。
     """
-    auto_cfg = dict(cfg or {})
+    auto_cfg = _aligned_na_cfg(cfg)
     auto_cfg['include_L'] = 'auto'
-    # 预算对齐（2026-12-06）：V 支走 bm_real.KW（3000 warmup / 1000 samples /
-    # 3 链），而 n/a 支走 _bayes_na_one 自己的默认 100/160/2——差 10–30 倍。
-    # 门禁条款是 R̂≤1.01 / ESS≥400，用 160 个抽样的链几乎必然不过：AZ31-4Li_100
-    # 实测 n/a rmse 0.106–0.170 远好于 V 的 0.471，却因 R̂=1.06–1.09、
-    # ESS=13–42 全被拒，chosen 落到 V。此前"两支门禁对称"的说法只补了
-    # 门禁、没补预算，这里按 V 支预算对齐；调用方显式给的预算优先。
-    try:
-        import bm_real as _bmr
-        for _k, _d in (('n_warmup', 3000), ('n_samples', 1000),
-                       ('num_chains', 3)):
-            auto_cfg.setdefault(_k, int(_bmr.KW.get(_k, _d)))
-    except Exception:                                   # 内核不可用时用保守默认
-        for _k, _d in (('n_warmup', 3000), ('n_samples', 1000),
-                       ('num_chains', 3)):
-            auto_cfg.setdefault(_k, _d)
     na_error = ''
     try:
         out_na = fit_spectrum_bayes(f, z.real, z.imag, models=na_models,
@@ -2224,13 +2286,23 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     base = expand_models(models or ['V'])
     na_models = [m for m in base if m in NA_ALL]
     v_has = any(m not in NA_ALL for m in base)
-    if na_models and not v_has:
-        auto_cfg = dict(cfg)
+    # 族预判路由（2026-12-06）：默认开。结构预检无低频感抗就直接只跑 V；
+    # 有低频感抗再用 LS 快筛两族，差距够大才只跑判到的那族，判不出仍全扫。
+    # 关闭方式：cfg['family_route']=False。阈值 cfg['family_route_margin']。
+    route, route_note = None, ''
+    if na_models and v_has:
+        route, route_note = _route_family(f, z, cfg, na_models)
+    if route == 'V':
+        na_models = []                     # 末尾不再触发跨族 merge
+    if na_models and (not v_has or route == 'NA'):
+        auto_cfg = _aligned_na_cfg(cfg)
         auto_cfg['include_L'] = 'auto'
         out = fit_spectrum_bayes(f, z.real, z.imag, models=na_models,
                                  zim_sign=1, cfg=auto_cfg)
-        out['dec']['reason'] = ('bmdrt 全自动（n/a）：T15/T16/T17 全部采样，'
+        out['dec']['reason'] = ('bmdrt 全自动（n/a）：T15/T16/T17 全部采样；'
+                                + (route_note + '；' if route_note else '')
                                 + out['dec']['reason'])
+        out['dec']['family_route'] = route or 'n/a only'
         return out
 
     # P0（打包）：冻结后 __file__ 在只读 _MEIPASS；有 BMDRT_FIT_HOME 时
@@ -2573,8 +2645,11 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     if dropped:
         note += '；剔除无曲线候选：' + '、'.join(dropped)
     note += note_extra
+    if route_note:
+        note += '；' + route_note
     dec = dict(chosen=name, reason=note, winner=name, dbic=None,
-               ranking=ranking, keep=keep)
+               ranking=ranking, keep=keep,
+               family_route=(route or ('V only' if not na_models else 'both')))
     out = dict(f=f, fplot=f_plot, z=z, fits=fits, dec=dec, chosen=name,
                Rs_hf=float(np.median(z.real[-3:])),
                Rpol=float(z.real[0]-np.median(z.real[-3:])),
