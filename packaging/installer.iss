@@ -40,9 +40,9 @@ WizardStyle=modern
 MinVersion=10.0
 
 [Languages]
-; 官方简体中文翻译（6.5.0+），与脚本同目录，不依赖改 Inno 安装目录。
+; 只提供简体中文；单一语言时 Inno 不再显示语言选择页。
+; 官方 6.5.0+ 翻译，与脚本同目录，不依赖改 Inno 安装目录。
 Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

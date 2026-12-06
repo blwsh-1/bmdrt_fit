@@ -132,7 +132,7 @@ packaging\build_installer.bat
   深蓝圆角底 + Nyquist 弧 + 频点 + `EIS` 字样；弧在横轴上方、
   低频 45° 尾巴在右侧（高频在左、低频在右）；
 - `packaging/ChineseSimplified.isl`（Inno 官方 6.5.0+ 翻译）与脚本同目录，
-  `[Languages]` 里简体中文排第一，安装/卸载界面显示中文；
+  `[Languages]` 只保留简体中文，安装/卸载界面全中文，也不再出现语言选择页；
 - setup 图标、开始菜单与桌面快捷方式图标都指向 `bmdrt_fit.ico`。
 
 重新生成：
