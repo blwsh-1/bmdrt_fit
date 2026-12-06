@@ -156,22 +156,39 @@ def _na_failure_note(na_models, na_error):
     return ''
 
 
+#: 结构预检：Im Z / max|Z| 超过该阈值才算「有感抗」。与上游 bmdrt
+#: bm_select.IND_TOL_SPEC 同值（REF: REFS_DIGEST §2.I ⑥）。
+_IND_TOL_SPEC = 0.05
+#: 低频感抗至少要几个点才认作真特征。上游没有下限，但短接谱（|Z|~50 mΩ）
+#: 上 1–2 个噪声穿越会误触发；3 点是实测能把 AZ31（9–12 点）与噪声分开的
+#: 保守下限。仍只是标注，不替用户拍板。
+_IND_LO_MIN = 3
+
+
 def detect_spectrum_family(f, z):
     """数据侧的族判据：V 族（串联 K 个 R‖Q 弧）到底能不能解释这条谱。
 
     自动判族在跨族合并那一步**只看 RMSE**，不看形状，所以「V 族没赢」和
     「V 族本就不该出现在这条谱里」在表里长得一模一样。这里补的是后者——
-    只读数据，不读任何拟合结果，三条判据都是必要条件：
+    只读数据，不读任何拟合结果。
 
-      1. 低频感抗尾：-Im Z 在最低频段随 f 单调下降（d(-Im)/d(log f) > 0，
-         即 Im Z < 0 且比高频更负）。V 族是 R‖CPE 的串联，等效电容恒为正，
-         -Im Z 只会随 f 降低而上升，**结构上不可能**产生低频感抗尾；
-      2. 容性窗过半：-Im Z > 0 的点占比 < 0.5，说明这条谱主要在感抗侧；
-      3. 无弧峰：-Im Z 的极大值不在频窗内部（落在最低或最高频点上），
-         说明频窗里没有一个完整的半圆——再叠 K 弧度只是在拟合窗口外的尾巴。
+    **主判据（2026-12-06 由上游 bmdrt 的 bm_select.voigt_can_represent 移植）**
+    是确定性的分频段预检，不做拟合：
 
-    返回 dict(family=..., verdict='ok'|'caveat', notes=[...], stats={...})，
-    只在 reason 里写、不改 chosen：判据是启发式，不能替用户拍板。
+      · 感抗点 = `Im Z > 0.05·max|Z|`（只看正虚部）；
+      · 分界 = 几何中频 `sqrt(f_min·f_max)`，不是物理阈值，只是把「低频
+        吸附环」和「高频仪器电感」分开；
+      · 低频有 ≥3 个感抗点 → `family='NA'`：V 族只有**串联** jωL（贡献
+        ωL，高频大、低频小），结构上造不出低频 R∥L 环。AZ31 五个真实谱
+        实测 0.01–0.373 Hz 有 9–12 个这样的点，上游 out/meta.json 也判 nested；
+      · 只有高频感抗 → `family='V+L'`：V 挂 include_L 就能表达，**不是**改族
+        理由（上游 `_voigt_excluded_only_by_L` 踩过这个坑：3E 谱误切 nested
+        后 rms 10.38%，留在 voigt+L 只有 0.78%）。
+
+    另保留两条形状启发式（容性占比、弧峰位置），只追加说明、不单独改 family。
+    返回 dict(family='V'|'V+L'|'NA', verdict='ok'|'caveat', notes=[], stats={})。
+    只在 reason/alarm 里标注，**不改 chosen**：结构上做不出 ≠ 拟合上不该选，
+    真正胜出仍由采样门禁 + 跨族 ΔRMSE 保护决定。
     """
     f = np.asarray(f, float)
     z = np.asarray(z, complex)
@@ -182,25 +199,43 @@ def detect_spectrum_family(f, z):
     out = dict(family='V', verdict='ok', notes=[], stats={})
     if n < 6:
         return out
-    # 分频段看符号：低频 1/3、高频 1/3
+
+    # ---- 主判据：确定性分频段预检 ----
+    zmax = float(np.max(np.abs(z))) or 1.0
+    fi = f[z.imag / zmax > _IND_TOL_SPEC]
+    split = float(np.sqrt(f.min() * f.max()))
+    lo, hi = fi[fi <= split], fi[fi > split]
+    out['stats'].update(
+        f_split=round(split, 4), n_ind_lo=int(lo.size), n_ind_hi=int(hi.size),
+        f_ind_lo=([round(float(lo.min()), 4), round(float(lo.max()), 4)]
+                  if lo.size else None),
+        f_ind_hi=([round(float(hi.min()), 4), round(float(hi.max()), 4)]
+                  if hi.size else None))
+    if lo.size >= _IND_LO_MIN:
+        out['family'] = 'NA'
+        out['verdict'] = 'caveat'
+        out['notes'].append(
+            f'数据侧：低频感抗 {lo.min():.3g}–{lo.max():.3g} Hz（{lo.size} 点，'
+            f'Im Z>{_IND_TOL_SPEC:.0%}·max|Z|，分界 {split:.3g} Hz）——'
+            'V 族只有串联 jωL（高频感抗），结构上造不出低频 R∥L 环；'
+            '这条谱的 V 曲线只能作对照，参数不宜引用')
+    elif hi.size:
+        out['family'] = 'V+L'
+        out['notes'].append(
+            f'数据侧：高频感抗 {hi.min():.3g}–{hi.max():.3g} Hz（{hi.size} 点）'
+            '可用 V 族的 include_L（串联 jωL）表达，不构成改族理由')
+
+    # ---- 辅助形状启发式（不单独改 family） ----
     k = max(2, n // 3)
-    lo_neg, hi_neg = neg[:k], neg[-k:]
     frac_pos = float(np.mean(neg > 0))
     imax = int(np.argmax(neg))
     peak_in = 0 < imax < n - 1
-    low_inductive = bool(np.mean(lo_neg < 0) > 0.6 and
-                         np.median(lo_neg) < np.median(hi_neg))
-    out['stats'] = dict(frac_im_pos=round(frac_pos, 3),
+    low_inductive = bool(np.mean(neg[:k] < 0) > 0.6 and
+                         np.median(neg[:k]) < np.median(neg[-k:]))
+    out['stats'].update(frac_im_pos=round(frac_pos, 3),
                         peak_at=('floor' if imax == 0 else
                                  'ceil' if imax == n - 1 else 'inside'),
-                        f_peak=float(f[imax]),
-                        low_negz=bool(low_inductive))
-    if low_inductive:
-        out['verdict'] = 'caveat'
-        out['notes'].append(
-            '数据侧：低频 -Im Z 为负且越往低频越负（感抗尾）——V 族是串联 '
-            'R‖CPE，等效电容恒正，结构上造不出感抗尾；这条谱的 V 族曲线只能'
-            '靠窗口外外推去凑，参数不宜引用，机制走吸附支路（R∥L）更合适')
+                        f_peak=float(f[imax]), low_negz=bool(low_inductive))
     if frac_pos < 0.5:
         out['verdict'] = 'caveat'
         out['notes'].append(
@@ -2005,8 +2040,23 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     但两支都给出后验中位曲线，RMSE 是共同口径。胜出只说明曲线贴数据，
     不等于机制证据——note 里写明，别让排序看起来像物理判定。
     """
-    auto_cfg = dict(cfg)
+    auto_cfg = dict(cfg or {})
     auto_cfg['include_L'] = 'auto'
+    # 预算对齐（2026-12-06）：V 支走 bm_real.KW（3000 warmup / 1000 samples /
+    # 3 链），而 n/a 支走 _bayes_na_one 自己的默认 100/160/2——差 10–30 倍。
+    # 门禁条款是 R̂≤1.01 / ESS≥400，用 160 个抽样的链几乎必然不过：AZ31-4Li_100
+    # 实测 n/a rmse 0.106–0.170 远好于 V 的 0.471，却因 R̂=1.06–1.09、
+    # ESS=13–42 全被拒，chosen 落到 V。此前"两支门禁对称"的说法只补了
+    # 门禁、没补预算，这里按 V 支预算对齐；调用方显式给的预算优先。
+    try:
+        import bm_real as _bmr
+        for _k, _d in (('n_warmup', 3000), ('n_samples', 1000),
+                       ('num_chains', 3)):
+            auto_cfg.setdefault(_k, int(_bmr.KW.get(_k, _d)))
+    except Exception:                                   # 内核不可用时用保守默认
+        for _k, _d in (('n_warmup', 3000), ('n_samples', 1000),
+                       ('num_chains', 3)):
+            auto_cfg.setdefault(_k, _d)
     na_error = ''
     try:
         out_na = fit_spectrum_bayes(f, z.real, z.imag, models=na_models,
@@ -2041,6 +2091,33 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     order = sorted(fits, key=lambda m: fits[m]['rmse'])
     elig_order = [m for m in order if m in eligible]
     chosen = elig_order[0] if elig_order else order[0]
+    # ---- 跨族简约保护（2026-12-06）------------------------------------
+    # n/a 族比 V 族多 4–6 个参数。BIC 口径下这些参数本来要付 ln(n) 的代价，
+    # 所以“多参数只换微小改善”会被判过拟合；但 merge 用 RMSE 同池比时没有
+    # 这个惩罚，于是 0005mA 上 T16 以 0.3% 的优势压过 V 就被包装成胜出。
+    # 这里补一道门槛：n/a 必须比 V 最优低超过 na_margin 才算真胜出，
+    # 否则按过拟合处理、保留 V。只在两族都过门禁时生效。
+    na_margin = 0.02
+    if isinstance(cfg, dict) and cfg.get('na_margin') is not None:
+        try:
+            na_margin = max(0.0, float(cfg['na_margin']))
+        except (TypeError, ValueError):
+            na_margin = 0.02
+    _margin_note = ''
+    if not _all_rejected and name_family(chosen) == 'NA':
+        v_elig = [m for m in elig_order if name_family(m) == 'V']
+        if v_elig:
+            v_best = v_elig[0]
+            rv = float(fits[v_best]['rmse'])
+            rn = float(fits[chosen]['rmse'])
+            if rv > 0 and (rv - rn) / rv < na_margin:
+                _k_v = len((fits[v_best].get('params') or {}))
+                _k_na = len((fits[chosen].get('params') or {}))
+                _margin_note = (
+                    f'；n/a 族 {chosen} 的 RMSE 只低 {(rv - rn) / rv * 100:.2f}%'
+                    f'（<{na_margin * 100:.0f}%），却多 {max(0, _k_na - _k_v)} 个'
+                    f'参数——按过拟合处理，保留更简约的 {v_best}')
+                chosen = v_best
     # 混池不再让 n/a 支把 V 支全挤掉：先按 RMSE 取前 5，
     # 再补到至少 2 条 V 族候选（用户要看同族不同 K 的横向比较）。
     keep = list(dict.fromkeys([chosen] + order))[:5]
@@ -2070,6 +2147,26 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
                                                   chosen)))
     na_note = _na_failure_note(na_models, na_error)
     fam = detect_spectrum_family(f, z)
+    # 结构预检与最终 chosen 冲突时**必须显式写出来**，不能让一个采样失败的
+    # n/a 支静默地把族判成 V。AZ31-4Li_100 实测：n/a rmse 0.106–0.170
+    # 远好于 V 的 0.471，但 T15/T16/T17 的 R̂=1.06–1.09、ESS=13–42
+    # 全被门禁拒掉，chosen 落到 V——这是"n/a 支约束不了"而不是"V 族胜出"。
+    # 按 detect_spectrum_family 的职责边界，这里只写 reason，不改 chosen。
+    _conflict_note = ''
+    if fam.get('family') == 'NA' and name_family(chosen) == 'V':
+        _bad_na = [m for m in fits if name_family(m) == 'NA'
+                   and int((fits[m].get('params') or {}).get('grade') or 0) == 0]
+        if _bad_na:
+            rv_best = min([fits[m]['rmse'] for m in fits
+                           if name_family(m) == 'V'] or [np.nan])
+            rn_best = min([fits[m]['rmse'] for m in fits
+                           if name_family(m) == 'NA'] or [np.nan])
+            _conflict_note = (
+                f'；**结构预检判 n/a 族而 chosen 落在 V 支**：n/a 最优 rmse'
+                f'={rn_best:.4f} 优于 V 最优 {rv_best:.4f}，但 n/a 候选 '
+                f'{len(_bad_na)} 条全部未过采样门禁（R̂/ESS/div）——'
+                '这是 n/a 族采样约束不了，不是 V 族胜出；本次族结论不可信，'
+                'V 曲线只能作对照、参数不宜引用')
     ranking = gate_candidate_rows(fits, ranking, chosen, na_error, fam)
     # reason 里只追加「数据侧 V 族不适用」——与 chosen 是谁无关，V 行确实
     # 在表里（要么是 chosen，要么是候选），读者需要知道这条 V 曲线怎么来的。
@@ -2086,6 +2183,10 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
     if _all_rejected:
         note += ('；**V 支与 n/a 支均未过采样门禁**（R̂≤1.01/ESS≥400/div=0），'
                  f'chosen 沿用 bmdrt 原生 K（{chosen}），只是相对排序，不能当结论')
+    if _margin_note:
+        note += _margin_note
+    if _conflict_note:
+        note += _conflict_note
     dec = dict(chosen=chosen, reason=note, winner=chosen, dbic=None,
                ranking=ranking, keep=keep)
     return dict(out_v, fits=fits, dec=dec, chosen=chosen)
