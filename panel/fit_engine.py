@@ -451,6 +451,12 @@ FALLBACK = 'M3_arc_W'
 # 剔除（n 贴界、max_corr≈1、多起点 25%），K1 只是唯一幸存者。
 ADOPT_RATIO = 1.5     # chosen 的 rwp_w 不得超过全池最优的 1.5 倍
 ADOPT_DELTA = 0.8     # 且至少差 0.8 个百分点（防 0.2% vs 0.3% 这种量级误报）
+# 中段（结构证据）侧翼门槛：全谱不差太多、但中段被侧翼碾压，同样算「结构缺失」。
+# 案例 2EMC1-1_0200mA：V-K1-ZARC-L 全谱 8.543 vs V-K3-ZARC-L 8.111（只差 5%）
+# 但中段 2.44 vs 1.21 = 2.0×——两端都被扩散/感抗吸收，K1 只是「够用」。
+MID_FLANK_MIN_RATIO = 1.8   # 中段倍数
+MID_FLANK_MIN_GAP = 0.5     # 绝对差（百分点），防 0.4% vs 0.2% 这种小量级
+FRONT_RWP_DELTA = 0.3       # 侧翼全谱允许比 chosen 差多少（百分点）：太差的侧翼不算
 
 MODEL_NAMES = list(MODELS)
 MODEL_DESC = {n: MODELS[n].get('description', '') for n in MODELS}
@@ -822,7 +828,18 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
     r = zm-z
     rmse = float(np.sqrt(np.mean(np.abs(r)**2)/np.mean(np.abs(z)**2)))
     n = 2*len(z); k = m['nparam']
-    bic = float(n*np.log(max(best.cost*2/n, 1e-30))+k*np.log(n))
+    # ---- BIC 必须与**拟合目标**同源 ----
+    # 残差定义是 (Zm−Z)·wt，wt=1/max(|Z|,1e-3)，故
+    #     cost = ½Σ|r|²  ⇒  RSS_w = 2·cost = Σ|Zm−Z|²/|Z|²
+    # 旧式 `bic = n·ln(2·cost/n) + k·ln n` 只有在 |Z|≡1 时才等于上式的 RSS_w；
+    # 真实谱 |Z| 跨 10¹–10³ Ω，两者差 n·ln(mean|Z|²)，**对所有候选是同一个
+    # 平移**，因此不影响谁赢，却让「BIC 列」与「Rwp_w 列」（权重项 Σ|e/|Z||/
+    # Σ|1|=N 恰好就是这个 RSS_w）不同源，逼得用户自己去对账。
+    # 实测 MoO3-OER-0.9V：加权重排后 K1-W 的 Rwp_w=3.415% 仍不如 K1-Ws 的
+    # 2.224%，两者 ΔBIC=99.8 → 结论不变，但数字现在能一眼对上。
+    # RSS_w 由 2·cost 反推（不是重算残差），保证与优化器实际最小化的量一致。
+    rss_w = 2.0*float(best.cost)
+    bic = float(n*np.log(max(rss_w/n, 1e-30))+k*np.log(n))
     out = dict(model=model, params=m['unpack'](p), p=p, rmse=rmse, bic=bic,
                zmodel=zm, opt=opt)
     if not opt['converged']:
@@ -900,6 +917,40 @@ def _acf_max(x, lags=(1, 2, 3, 4, 5)):
     if dd <= 0:
         return 0.0
     return max(abs(float(np.dot(x[:-L], x[L:])) / dd) for L in lags if L < x.size)
+
+
+def _band_resid(f, zm, z):
+    """把拟合残差按 log f 三分位切成低/中/高段，各段报相对 RMS（%）。
+
+    与 `bm_kk._band_rms` 及上游 dmdrt 同口径：按**十倍频程**切段而不是按
+    索引，频点疏密不均时也成立。为什么必须分三段看：
+      · 低频端的系统偏差常来自「窗口外扩散尾 / 没闭合的弧」——模型在窗内
+        可以很准，窗边必然拖尾；
+      · 高频端常来自感抗 L 没吸收干净；
+      · 中段才是「这个结构到底对不对」的证据，全谱 RMS 会被两端拉偏。
+    实测 MoO3-OER-0.9V：K1-W 的 rmse 1.82% 明显好于 K1-Ws 的 3.51%，但
+    前者误差集中在 0.1 Hz 端（Ws 有有限长扩散项，端部天生更贴）——不分段
+    就永远解释不清「残差更好却不如它」。
+    """
+    nan3 = {'low': None, 'mid': None, 'high': None, 'n': {}}
+    f = np.asarray(f, float)
+    zm = np.asarray(zm)
+    z = np.asarray(z, complex)
+    if f.size < 9 or f.size != z.size or zm.size != z.size:
+        return nan3
+    rel = np.abs(zm - z) / np.maximum(np.abs(z), 1e-30)
+    lf = np.log10(f)
+    q1, q2 = (float(x) for x in np.quantile(lf, [1.0 / 3.0, 2.0 / 3.0]))
+    masks = {'low': lf <= q1, 'mid': (lf > q1) & (lf <= q2), 'high': lf > q2}
+    if not all(bool(m.any()) for m in masks.values()):
+        return nan3
+    out = {k: (round(float(np.sqrt(np.mean(rel[m] ** 2)) * 100), 3)
+               if np.isfinite(rel[m]).all() else None)
+           for k, m in masks.items()}
+    out['n'] = {k: int(m.sum()) for k, m in masks.items()}
+    out['f_low_max'] = round(float(10 ** q1), 6)
+    out['f_mid_max'] = round(float(10 ** q2), 6)
+    return out
 
 
 def _resid_quality(zm, z):
@@ -1208,23 +1259,47 @@ def _kaggr_decide(ok, fits, bic_w):
 
 
 
-def adopt_gate(chosen, rwp_by_model):
+def adopt_gate(chosen, rwp_by_model, band_by_model=None,
+               min_mid_ratio=MID_FLANK_MIN_RATIO, min_gap=MID_FLANK_MIN_GAP):
     """采纳门槛：chosen 的加权 Rwp 是否比「全池最优」差到不能当结论用。
 
     `rwp_by_model`：{模型名: rwp_w}，**包含被硬门剔除的候选**——正是因为它们
     里有人明显更贴合、却又在数值上不可辨识，才说明这条谱缺的是结构、不是参数。
-    返回 None（可采纳）或 dict(ok=False, model, rwp_w, best, ratio)。
+    返回 None（可采纳）或 dict(ok=False, model, rwp_w, best, ratio, ...)。
+
+    ---- 第二道：**中段**残差被侧翼碾压（2026-12-07 补）----
+    只看全谱 Rwp_w 会漏掉一种情形：两端（低频扩散尾 / 高频感抗）的残差把
+    chosen 和侧翼同时压住，全谱比值看着温和，但真正判「结构对不对」的中段
+    差了好几倍。实测 MoO3-OER-1.0V：采纳 V-K1-ZARC-W 的全谱 Rwp_w 3.205%
+    vs 池最优 1.698%（1.89×，刚过 1.5× 线被拦）；MoO3-环氧化-1V 的
+    V-K1-ZARC 4.354% vs 2.113%（2.06×，被拦）。而 2EMC1-1_0200mA 的
+    V-K1-ZARC-L 全谱 8.543 vs 8.111 只差 5%，中段却是 2.441 vs 1.205
+    = **2.03×** —— 同样「中段像 K1、两端靠扩散/感抗吸收」的结构。
+    所以判据加一条 AND：全谱比值也 ≥1.2× 且绝对差 ≥0.3 个百分点，才判
+    「侧翼中段拟合了真正的结构」。侧翼含被硬门剔除的候选（同第一道口径）。
+
+    为什么用中段、不用高/低频：两端本来就有「窗口外扩散尾 / 感抗没吸收干净」
+    这类正常失配（bm_kk 的 attribution 也这么归因），拿它们当结构证据会误伤。
     """
     if not chosen:
         return None
-    vals = []
-    for v in (rwp_by_model or {}).values():
+    band_by_model = band_by_model or {}
+    vals, mid_of = [], {}
+    for m, v in (rwp_by_model or {}).items():
         try:
             fv = float(v)
         except (TypeError, ValueError):
             continue
         if np.isfinite(fv):
             vals.append(fv)
+        bm_ = (band_by_model.get(m) or {}).get('mid')
+        if bm_ is not None:
+            try:
+                mv = float(bm_)
+            except (TypeError, ValueError):
+                mv = None
+            if mv is not None and np.isfinite(mv):
+                mid_of[m] = mv
     if not vals:
         return None
     best = min(vals)
@@ -1234,18 +1309,77 @@ def adopt_gate(chosen, rwp_by_model):
         return None
     if not np.isfinite(cur) or best <= 0:
         return None
+    ratio = cur/best
+    # ---- 中段侧翼：找全谱不算太差、但中段明显更好的候选 ----
+    mid_flank = None
+    if len(mid_of) >= 2 and chosen in mid_of:
+        cand = []
+        for m, mv in mid_of.items():
+            if m == chosen:
+                continue
+            rw = (rwp_by_model or {}).get(m)
+            try:
+                rw = float(rw)
+            except (TypeError, ValueError):
+                continue
+            if not np.isfinite(rw):
+                continue
+            cond = (mv > 0 and mid_of[chosen]/mv >= min_mid_ratio
+                    and mid_of[chosen] - mv >= min_gap
+                    and rw <= cur*1.0
+                    and cur - rw >= FRONT_RWP_DELTA)
+            if cond:
+                cand.append((mv, m, rw))
+        if cand:
+            mv, m, rw = min(cand)
+            mid_flank = dict(model=m, mid=round(mv, 3),
+                             mid_own=round(mid_of[chosen], 3),
+                             mid_ratio=round(mid_of[chosen]/mv, 2),
+                             rwp_w=round(rw, 3),
+                             gap=round(cur - rw, 3))
     if cur <= max(ADOPT_RATIO*best, best + ADOPT_DELTA):
-        return None
+        if mid_flank is None:
+            return None
+        # 中段差了 min_mid_ratio 倍，但全谱几乎打平：说明 chosen 的强项在两端
+        # （扩散尾 / 感抗），弱项正是中段。这种情况仍要拦——「两端好」不能
+        # 顶替「结构对不对」。但 reason 要写清是哪一条触发的。
+        return dict(ok=False, model=chosen, rwp_w=round(cur, 3),
+                    best=round(best, 3), ratio=round(ratio, 2),
+                    mid_flank=mid_flank, gate='mid')
     return dict(ok=False, model=chosen, rwp_w=round(cur, 3),
-                best=round(best, 3), ratio=round(cur/best, 2))
+                best=round(best, 3), ratio=round(ratio, 2),
+                mid_flank=mid_flank, gate='rwp')
 
 
 def adopt_note(ad):
-    """采纳门槛的人话说明（结果表「理由」列的前缀，与服务端补算共用一套措辞）。"""
+    """采纳门槛的人话说明（结果表「理由」列的前缀，与服务端补算共用一套措辞）。
+
+    两道门分开写，别把「中段倍率」套进全谱 Rwp 的句式里——实测
+    2EMC1-1_0200mA 的全谱比只有 1.05×，写成 1.1 倍会让读者以为门槛是
+    1.05 而不是 1.8，反而看不出是哪条判据拦的。
+    """
+    if ad.get('gate') == 'mid':
+        mf = ad.get('mid_flank') or {}
+        return (f'⚠ 不可采纳：{ad["model"]} 的全谱加权 Rwp {ad["rwp_w"]:.2f}% '
+                f'与池最优 {ad["best"]:.2f}% 几乎持平（{ad["ratio"]:.2f}×，未过'
+                f' {ADOPT_RATIO:g}× 全谱门），但**中段**（结构证据）'
+                f'{mf.get("mid_own")}% vs {mf.get("model")} {mf.get("mid")}% '
+                f'差 {mf.get("mid_ratio")}× → 两端差异被扩散尾/感抗吸收，'
+                f'中段结构仍缺，Rct/τ 不要引用。')
     return (f'⚠ 不可采纳：{ad["model"]} 的加权 Rwp {ad["rwp_w"]:.2f}% 是全池'
             f'最优 {ad["best"]:.2f}% 的 {ad["ratio"]:.1f} 倍'
             f'（门槛 {ADOPT_RATIO:g}× 且 ≥+{ADOPT_DELTA:g} 个百分点）；'
             f'它只是唯一过了数值门的候选，欠拟合来自结构缺失，Rct/τ 不要引用。')
+
+
+def mid_flank_note(mf):
+    """中段侧翼碾压的人话说明（独立成句，供 reason / 结论卡复用）。"""
+    if not mf:
+        return ''
+    return (f'中段（结构证据）{mf["mid_own"]:.2f}% vs {mf["model"]} '
+            f'{mf["mid"]:.2f}%，差 {mf["mid_ratio"]:.1f}×，而全谱加权 Rwp 仅'
+            f'差 {mf["gap"]:+.2f} 个百分点 → 两端由扩散尾/感抗吸收，中段结构'
+            f'仍缺；{mf["model"]} 是更能描述结构的拓扑（数值上是否可辨识另判）')
 
 
 def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
@@ -1475,8 +1609,7 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
         if diag[chosen]['peak_out']:
             reason += '；' + '；'.join(diag[chosen]['peak_out'])
 
-    # ---- 弧尾复核：按 chosen 自己的最慢过程再判一次 ----
-    # 候选级门（弧尾外推）已经剔掉了「慢弧峰位 < f_min/2」的候选，这里兜住
+    # ---- 弧尾复核：按 chosen 自己的最慢过程再判一次 ----    # 候选级门（弧尾外推）已经剔掉了「慢弧峰位 < f_min/2」的候选，这里兜住
     # 两种情况：① 全部候选都不过门、只剩 fallback；② chosen 的慢弧刚好卡在
     # 2 倍线上。另外要区分「弧没闭合」与「低频端本来就只有扩散尾」——
     # 后者（如 1.3V 的 K1-W：慢弧 659 Hz，低频抬升来自 σ）不该按弧尾判。
@@ -1507,29 +1640,58 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
     # 一个未收敛链的假性小残差连累成"不可采纳"，那是改判据，不是放宽显示。
     adopt_pool = [m for m in order
                   if not (fits[m].get('params') or {}).get('unconverged')]
+    # 中段残差（结构证据）一并送进去：全谱 Rwp 打平时，中段仍可能被侧翼碾压，
+    # 那同样是「结构缺失」而不是「刚好够用」（见 adopt_gate docstring）。
     adopt = adopt_gate(chosen,
-                       {m: fits[m].get('rwp_w') for m in adopt_pool})
+                       {m: fits[m].get('rwp_w') for m in adopt_pool},
+                       band_by_model={m: fits[m].get('band')
+                                      for m in adopt_pool})
     if adopt is not None:
         reason = adopt_note(adopt) + reason
+        if adopt.get('mid_flank'):
+            reason = reason + '；中段对照：' + mid_flank_note(adopt['mid_flank'])
 
     # ---- 候选排序（多输出）----
+    # 中段（结构证据）基准：按中段残差升序取前 3 名。verdict 里给「中段比
+    # 采纳者好多少倍」一个出口——全谱 BIC 说话时，这一列常常是唯一能解释
+    # 「为什么高 K 的 BIC 更好却没被采纳」的信息（中段已经追平/更好）。
+    _mids = sorted(((float((fits[m].get('band') or {}).get('mid') or np.inf), m)
+                    for m in order if fits[m].get('band')), key=lambda x: x[0])
+    _mid_set = {m for _, m in _mids[:3]}
+    _mid_ch = ((fits[chosen].get('band') or {}).get('mid')
+               if chosen in fits else None)
+    _mid_best = _mids[0][0] if _mids else np.inf
+
+    def _mid_tag(m):
+        mv = (fits[m].get('band') or {}).get('mid')
+        if mv is None:
+            return ''
+        if m == chosen:
+            return '' if (not _mid_ch or _mid_ch <= _mid_best*1.15) \
+                else f'｜中段 {mv:.2f}% 为池内最优 {_mid_best:.2f}% 的 {_mid_ch/_mid_best:.1f}×'
+        if m in _mid_set and _mid_ch:
+            if mv > 0 and _mid_ch/mv >= MID_FLANK_MIN_RATIO \
+                    and _mid_ch - mv >= MID_FLANK_MIN_GAP:
+                return f'｜中段 {mv:.2f}%（采纳者 {_mid_ch:.2f}%，差 {_mid_ch/mv:.1f}×）'
+        return ''
+
     def _verdict(m):
         if m == chosen:
             _unc = bool((fits[m].get('params') or {}).get('unconverged'))
             _base = '采纳（残差超门槛）' if adopt else '采纳'
-            return _base + ('（未收敛）' if _unc else '')
+            return _base + ('（未收敛）' if _unc else '') + _mid_tag(m)
         if m == fallback:
             return '回退'
         if diag[m]['hard']:
             return '剔除：' + '/'.join(diag[m]['hard'])
         d = fits[m]['bic'] - fits[winner]['bic']
         if d < 2:
-            return '与最优难以区分'
+            return '与最优难以区分' + _mid_tag(m)
         if d < 6:
-            return '稍弱'
+            return '稍弱' + _mid_tag(m)
         if d < 10:
-            return '明显更差'
-        return '基本无支持'
+            return '明显更差' + _mid_tag(m)
+        return '基本无支持' + _mid_tag(m)
     # 门槛与拟合目标同源：一律用加权 Rwp（见 _resid_quality 的说明）。
     # 不加权 Rwp 只作展示——用它当门槛会与 BIC 打架（加权更优、不加权更差
     # 的模型会被误剔除）。
@@ -1542,6 +1704,16 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                                           if m != chosen
                                           and not fits[m].get('skipped', False)]
     keep = list(dict.fromkeys(keep))
+    # ---- 排序键说明（挂在 ranking 第 0 行上，前端表格标题直接引用）----
+    # 用户最容易踩的坑：表里 `rmse` 列不加权、`rwp_w` 列加权、排序却按 BIC
+    # （=加权残差 + 参数惩罚）。三者可以合法地给出相反的先后——实测
+    # MoO3-OER-0.9V 的 K1-W（rmse 1.82%，Rwp_w 3.42%）vs K1-Ws（rmse 3.51%，
+    # Rwp_w 2.22%）：不加权看 W 好一倍，加权看 Ws 好一档，BIC 跟加权站一起。
+    # 不是 bug，是两个量回答不同的问题（低频大弧 vs 全频段按比例）。所以
+    # 表里同时给 `bic`/`rwp_w`/`rmse` 三列，并在 metric_note 里写清口径。
+    _metric_note = ('按加权 BIC 升序（采纳者置顶）：BIC 由模量加权残差 '
+                    'Σ|Zm−Z|²/|Z|² 计算，与 rwp_w 同源；rmse 列不加权，'
+                    '两者可能给出相反次序')
     ranking = [dict(model=m, metric='BIC',
                     value=(round(float(fits[m]['bic']), 2)
                            if np.isfinite(fits[m]['bic']) else None),
@@ -1554,9 +1726,17 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                            if np.isfinite(fits[m].get('rwp_w', np.nan)) else None),
                     acf=(round(float(fits[m]['acf']), 3)
                          if np.isfinite(fits[m].get('acf', np.nan)) else None),
-                    alarm=_acf_note(fits[m].get('acf')),
-                    K=_k_of(m),
-                    verdict=_verdict(m)) for m in keep]
+                   alarm=_acf_note(fits[m].get('acf')),
+                   K=_k_of(m),
+                   mid=((fits[m].get('band') or {}).get('mid')),
+                   verdict=_verdict(m)) for m in keep]
+    if ranking:
+        # 存在第一行（前端读 ranking[0].metric / metric_note 填表头与 tooltip）
+        ranking[0]['metric_note'] = _metric_note
+        _bw = min((r['value'] for r in ranking if r['value'] is not None),
+                  default=None)
+        if _bw is not None:
+            ranking[0]['metric_best'] = _bw
     cd = diag.get(chosen) or diag.get(fallback) or dict(tau_sep=np.nan, rs_dev=np.nan)
     pruned = [m for m in order if fits[m].get('skipped', False)]
     # 返回里带 gates=diag（逐候选的 hard/warn/peak_out/tau_sep）：决策过程是
@@ -1954,6 +2134,7 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
         zm = r.get('zmodel')
         if zm is not None:
             r['rwp'], r['rwp_w'], r['acf'] = _resid_quality(zm, z)
+            r['band'] = _band_resid(f, zm, z)
     f_peak = float(f[np.argmax(-z.imag)])
     dec = decide(fits, z, f_peak=f_peak, fallback=fb, f=f,
                  allow_extrapolate=allow_extrapolate,
@@ -2230,12 +2411,26 @@ def _bayes_na_one(f, z, model, cfg, f_plot=None, diff_panel=None,
         params['L_ad'] = params['R_ad']*params['tau_ad']
     # T03：内核原生采样诊断透传（此前只留 elpd，rhat/ESS/发散次数在引擎层
     # 就被丢掉，界面/快照/导出全链路看不到，诊断缺失被当成诊断通过）。
+    # ELPD 与 V 族同口径写进 params（排序/表/导出都读 params['elpd']），
+    # 同时保留顶层 elpd 键：LOO 不可用时两个位置一律 None，不编造 nan 冒充真值。
+    _elpd = res.get('elpd')
+    _elpd = None if _elpd is None else float(_elpd)
+    _se = res.get('elpd_se')
+    params['elpd'] = _elpd
+    params['elpd_se'] = None if _se is None else float(_se)
+    _pk = res.get('pareto_k')
+    params['pareto_k_bad'] = (None if _pk is None
+                              else float(np.mean(np.asarray(_pk) > 0.7)))
+    _notes = [str(x) for x in (res.get('notes') or [])]
+    if _elpd is None:
+        _notes.append('ELPD 未算出（LOO 不可用），候选比较按 RMSE')
+    # ELPD 两个位置都要给：顶层 `elpd` 是历史契约（老调用方按 r['elpd'] 取，
+    # 给了 None 后必须继续存在，否则 KeyError）；params['elpd'] 是新口径。
     diag = dict(rhat_max=res.get('rhat_max'), ess_min=res.get('ess_min'),
-                divergences=res.get('divergences'),
-                bayes_notes=[str(x) for x in (res.get('notes') or [])][:6])
+                divergences=res.get('divergences'), elpd=_elpd,
+                bayes_notes=_notes[:6])
     return dict(model=model, params=params, p=None, rmse=_rmse(zpost, z),
-                bic=None, zmodel=zpost, zmodel_plot=zpost_plot,
-                elpd=float(res.get('elpd', np.nan)), **diag)
+                bic=None, zmodel=zpost, zmodel_plot=zpost_plot, **diag)
 
 
 def _nutz_diag(s_ch, mc):
@@ -2391,9 +2586,17 @@ def _bayes_topo(f, z, spec, cfg, f_plot=None):
     params = {k: float(np.median(np.asarray(s[k]))) for k in keys}
     params['spec'] = spec
     params['sigma_mode'] = sig or 'free'
+    _elpd = res.get('elpd')
+    _elpd = None if _elpd is None else float(_elpd)
+    _se = res.get('elpd_se')
+    params['elpd'] = _elpd
+    params['elpd_se'] = None if _se is None else float(_se)
+    _pk = res.get('pareto_k')
+    params['pareto_k_bad'] = (None if _pk is None
+                              else float(np.mean(np.asarray(_pk) > 0.7)))
     return dict(model='CUSTOM', params=params, p=None, rmse=_rmse(zpost, z),
                 bic=None, zmodel=zpost, zmodel_plot=zpost_plot,
-                elpd=float(res.get('elpd', np.nan)),
+                elpd=_elpd,
                 bayes_notes=list(res.get('notes') or []),
                 rhat_max=res.get('rhat_max'),
                 divergences=res.get('divergences'))
@@ -2549,6 +2752,7 @@ def fit_spectrum_bayes(f, zre, zim, models=None, zim_sign=1, cfg=None,
         zm = r.get('zmodel')
         if zm is not None:
             r['rwp'], r['rwp_w'], r['acf'] = _resid_quality(zm, z)
+            r['band'] = _band_resid(f, zm, z)
     order = sorted(rank_pool, key=lambda m: rank_pool[m]['rmse'])[:3]
     keep = list(dict.fromkeys([chosen] + order))[:4]
     best_rmse = float(rank_pool[order[0]]['rmse'])
@@ -2797,6 +3001,7 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
         if zm is not None and not np.isfinite(r.get('rmse', np.nan)):
             r['rmse'] = _rmse(zm, z)
             r['rwp'], r['rwp_w'], r['acf'] = _resid_quality(zm, z)
+            r['band'] = _band_resid(f, zm, z)
     if not fits:
         raise RuntimeError(f'n/a 支全部失败且 V 支无结果：{na_error or "空候选池"}')
     # 采纳资格只给"收敛/可用"的候选：grade=0（R̂/ESS 未过）的 V 支对照曲线
@@ -2952,6 +3157,20 @@ def _merge_bmdrt_families(out_v, f, z, na_models, cfg):
 _BMDRT_AUTO_LOCK = threading.Lock()
 
 
+def _capture_loo_note(err, ctx=None):
+    """bm_real 的 LOO 失败钩子：把失败原因记成共用的可读一行。
+
+    只记账，不改判据：bm_real 那边 elpd 仍然是 NaN、`loo_error` 仍然照旧落盘，
+    select_k 走"LOO 不可用"分支。这里多做的一件事是**带上上下文**
+    （哪个 K、哪条谱）——否则面板只显示一句裸 ImportError，无法定位。
+    """
+    _cap_loo_note.append(f"K={ctx if ctx is not None else '?'}: "
+                         f"{type(err).__name__}: {str(err)[:120]}")
+
+
+_cap_loo_note: list = []
+
+
 def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                             mask=None):
     import io
@@ -3039,6 +3258,17 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                     num_chains=max(int(cfg.get('num_chains', bm_real.KW.get('num_chains', 3))), 1),
                     seed=int(cfg.get('seed', bm_real.KW.get('seed', 0))))
             bm_real.OUT = outdir
+            # LOO / compare 的失败原因只被 bm_real.run **print** 出来，
+            # 而这里 stdout 被重定向进 StringIO 就丢了——用户看到的只剩
+            # 一句 "ImportError: cannot import name 'convert_to_dataset'
+            # from 'arviz.data'"，既不知道哪条谱、也不知道哪一步。
+            # 所以：① 重定向的同时保留内容，异常时贴进报错；
+            # ② 注册 bm_real 的 LOO 失败钩子，把"哪个 K、什么错"记成 reason。
+            _cap = io.StringIO()
+            # 注意用 setattr：bm_real 是运行时 import 的，直接写属性在
+            # 静态检查里会报"模块没有该属性"，也会掩盖真正的拼错。
+            setattr(bm_real, "LOO_NOTE_HOOK", _capture_loo_note)
+            _cap_loo_note.clear()
             # 只跑一个 K 用 krange='K,K' 而不是 K_force：
             #   · `ks = list(range(lo, hi+1))` 同样只得到 [K]；
             #   · K_force 路径会跳过 `skipped_K` 的初始化（bm_real.py 2910 行只在
@@ -3049,7 +3279,7 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                 kr = f'{int(k_force)},{int(k_force)}'
             else:
                 kr = '1,3'
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(_cap):
                 best = bm_real.run(str(tmp), krange=kr,
                                    auto_mechanism=True, include_L=None,
                                    kk_mode='warn', flip_im=False, quick=False,
@@ -3070,7 +3300,16 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                         best['k_selection'] = list(_kd['k_selection'])
             except Exception:
                 pass
+        except Exception as _exc:
+            # 全自动最容易被一句没上下文的 ImportError 掩盖（面板实测）。
+            # 把 bm_real 打出来的上下文（哪一步、哪个 K、LOO 错在哪）附上。
+            _tail = [ln.strip() for ln in _cap.getvalue().splitlines() if ln.strip()][-6:]
+            if _tail:
+                raise RuntimeError(f"{type(_exc).__name__}: {_exc}｜"
+                                   f"上下文：{' / '.join(_tail)}") from _exc
+            raise
         finally:
+            setattr(bm_real, "LOO_NOTE_HOOK", None)
             bm_real.KW.clear(); bm_real.KW.update(old_kw)
             bm_real.OUT = old_out
         try: tmp.unlink()
@@ -3138,6 +3377,10 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
         _kn = [str(x) for x in (best.get('k_selection') or []) if str(x).strip()]
         if _kn:
             note_extra += '；bmdrt 原生说明：' + ' / '.join(x[:120] for x in _kn[:2])
+    # LOO/compare 失败时 bm_real 只 print；被吞掉后用户只看到裸 ImportError。
+    # 把钩子记下的原因带进 reason，让「elpd 为空」有第一手解释。
+    if _cap_loo_note:
+        note_extra += '；ELPD 未算出：' + ' / '.join(_cap_loo_note[:2])
     s_use = best['s']
     k_use = int(best.get('K', 0))
     st_use = st_bm
@@ -3149,11 +3392,21 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     zpost_plot = _post_curve(s_use, f_plot)
     mech = best.get('auto_mechanism')
     if isinstance(mech, dict):
+        _gate = mech.get('gate') or {}
         mech = {k: v for k, v in mech.items()
-                if k in ('status', 'selected', 'family', 'diffusion', 'reason')}
+                if k in ('status', 'selected', 'family', 'diffusion', 'reason',
+                         'choice', 'delta', 'dse', 'diffusion_tried', 'grade')}
+        # 2026-12-07：门控按形态路由后，补跑的可能是 Winf（半无限）也可能是
+        # Ws（有限长透射）。这两个必须能区分出来，否则用户只看到「补跑了一次
+        # 扩散」却不知道补的是哪一支。gate 只挑展示要用的几个标量。
+        mech['gate_status'] = _gate.get('status')
+        mech['gate_family'] = _gate.get('ws_family')
+        mech['gate_term'] = _gate.get('ws_term')
         # bmdrt 的 "Ws" 是半无限，面板叫 "W"：展示层统一成面板口径
         if isinstance(mech.get('diffusion'), str):
             mech['diffusion'] = _from_bmd_diff(mech['diffusion'])
+        if isinstance(mech.get('diffusion_tried'), str):
+            mech['diffusion_tried'] = _from_bmd_diff(mech['diffusion_tried'])
     params = {'K': k_use,
               'include_L': include_L, 'include_L_source': 'detect_L',
               'selection_status': st_use,
@@ -3247,7 +3500,7 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     # LOO 不可用时内核记 elpd=None（不编造 -1e18），这里必须先滤掉 None，
     # 否则 max(None, ...) 直接 TypeError 把整条谱报废。
     els = [fd['params'].get('elpd') for fd in fits.values()]
-    top = max(els, default=None)
+    top = max([e for e in els if e is not None], default=None)
     # 排序严格对齐 bm_real.select_k() 的三层口径（不是单一排序键）：
     #   ① 采样分级分池：strict(grade 2) 先于 usable(grade 1)，grade 0 最后
     #   ② 池内按 compare_models() 的 cmp_rank（az.compare 配对比较名次）；

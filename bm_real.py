@@ -1178,6 +1178,14 @@ def fit_one(f, Z, K, include_L, zeta, init=None, seed=None, kw=None, diffusion=N
         # 无从追查。写进结果 dict，随 JSON 落盘。
         _loo_error = f"{type(e).__name__}: {e}"
         print(f"    （LOO 失败：{_loo_error}）")
+        # 面板全自动会把 stdout 吞掉（只有异常才回传），所以额外给一个钩子：
+        # 失败原因带 K 号记一笔，供上层拼进 reason/报错。默认 None = 行为不变。
+        _hook = globals().get("LOO_NOTE_HOOK")
+        if _hook is not None:
+            try:
+                _hook(e, K)
+            except Exception:
+                pass
 
     r = dict(
         K=K, s=s, mc=mc, rows=rows, zd=zd, ndiv=ndiv, tds=tds, t=dt,
@@ -1489,18 +1497,49 @@ def _none_needs_ws(res, acf_thr: float = 0.8, low_snr_thr: float = 1.5):
 def diffusion_gate(kk, none_best, pres=None, pk=None, f=None, Z=None):
     """门控：只决定「要不要补跑 Winf」，不做模型比较、不改 K。
 
-    证据顺序（弱 → 强）：
-      1. KK 低频尾 45° 候选（`bm_kk.diffusion_tail_candidate`，必要不充分）；
-      2. **数据侧端点走向**（`bm_ws.ws_diagnostics`）：`to_inductive` 直接登记成
-         感抗尾（三类扩散尾都要求 `-Im>0`，符号不符即否证）；`to_cap` /
-         `to_plateau` 只记录家族，不改门控结论；
-      3. none 拟合后的 `n_warburg_like`（HN 分量是否已在替扩散）。
+    **2026-12-07 修：入口不再要求「−Im 上升 + 45°」，改为按形态路由。**
+    旧实现只有一条入口——`bm_kk.diffusion_tail_candidate` 的
+    `is_candidate`，它是「−Im 斜率 ∈ [−0.85,−0.20] **且** Nyquist 斜率
+    ∈ 1±0.35」。这个组合在物理上只可能命中**半无限 W**：
 
-    `n_warburg_like > 0` 时**不进入**比较：这是「简并」警告，不是加 W 的
-    理由——加 Winf 只会和宽 HN 抢同一段自由度，Δelpd 通常很小甚至为负。
-    自动层应输出 uncertain，建议人工对照。
+      · W（半无限）   −Im 单调升、正好 45° ──────→ 能过
+      · Ws（有限长透射）先 45° 后**转平台、−Im 回落** → 斜率变号，
+                        必然出界 → **结构性地永远过不了**
+      · Wo（有限长阻挡）−Im 更陡（coth，斜率 ≤ −1） → 多半也出界
 
-    `f` / `Z` 缺省时跳过第 2 条，行为与 2026-11-09 之前逐位一致。
+    也就是说，这条判据把「Ws 的正面证据（−Im 达峰回落）」当成了否证。
+    实测四条 MoO3 谱 100% 全灭（`slope_im` = +0.38/+0.03/+0.22/−0.07，
+    全部 `amp_ok=False`），而 `bm_ws.ws_diagnostics` 早就算出
+    `term=to_plateau`、`family=Wshort_like`、`verdict=undecidable`、
+    `why` 里明写「属有限长透射特征」——证据层认出来了，门控层没看。
+
+    现在的路由（证据顺序弱 → 强）：
+      0. `n_warburg_like > 0` → **不补跑**（简并：加 W 只会和宽 HN 抢同一段
+         自由度，Δelpd 通常很小甚至为负）。
+      1. `bm_ws.ws_diagnostics` 的 `family`（与上游 dmdrt 同源，已有
+         120 次阴性对照标定）：
+           `to_inductive`  → 感抗尾，走吸附支路（三类扩散尾都要求 -Im>0，
+                             符号不符即否证）
+           `Wshort_like`   → **Ws 候选**（−Im 达峰后回落；新增入口）
+           `Ws_or_wide_CPE`→ **W 候选**（still_45：半无限 W 或窗外宽 CPE，
+                             两者同形不可分，交给拟合比）
+           `to_cap` / `Wo_like` → 记成 `wo_candidate`，**默认不补跑**（Wo 与
+                             Ws 在频窗不足时不可分辨，由 --diffusion Wo 手动跑）
+      2. `family` 不可用（`unknown` / 没跑成）时，退回
+         `bm_kk.diffusion_tail_candidate` 的 45° 判据作兜底——它是必要不
+         充分，能过就说明至少不否证，但**不再是唯一入口**。
+
+    **门控只负责「别把候选挡在门外」**：入口成立 ≠ 认定是扩散。真正的裁决
+    仍是 `none` vs `Winf` 的 LOO 配对比较 + 物理护栏（Pareto-k / 幅值不可
+    分辨 / HN 简并）。
+
+    返回 dict 的 `status` 取值：
+        candidate_w    W 入口成立（family=Ws_or_wide_CPE 或 45° 兜底）
+        candidate_ws   Ws 入口成立（family=Wshort_like）
+        wo_candidate   Wo 形态，但默认不自动补跑
+        degenerate / inductive_tail / no_candidate   不补跑（理由见 reason）
+
+    `f` / `Z` 缺省时只剩第 0 步与 45° 兜底。
     """
     tail = ((kk or {}).get("tail") or {})
     nw = int(none_best.get("n_warburg_like", 0) or 0)
@@ -1510,30 +1549,121 @@ def diffusion_gate(kk, none_best, pres=None, pk=None, f=None, Z=None):
             ws_diag = WS.ws_diagnostics(f, Z)
         except Exception:                   # noqa: BLE001
             ws_diag = None
+    fam = str((ws_diag or {}).get("family") or "")
+    term = str((ws_diag or {}).get("term") or "")
     g = dict(enter=False, status="no_candidate", reason="",
              kk_tail=dict(is_candidate=bool(tail.get("is_candidate")),
                           slope_ny=tail.get("slope_ny"),
-                          slope_z=tail.get("slope_z")),
+                          slope_z=tail.get("slope_z"),
+                          slope_im=tail.get("slope_im")),
+             ws_family=fam or None,
+             ws_term=term or None,
+             ws_verdict=(ws_diag or {}).get("verdict"),
              drt=_drt_evidence(pres, pk),
              ws_diag=ws_diag,
              n_warburg_like=nw)
+    # ---- 0. 简并：HN 已经在替扩散，加 W 说不清 ─---
     if nw > 0:
         g.update(status="degenerate",
                  reason=f"none 的 HN 已有 {nw} 个分量呈 Warburg 退化指纹；"
                         f"加 Winf 与宽 HN 不可分辨，不自动切换，建议人工对照")
         return g
-    if ws_diag and ws_diag.get("term") == "to_inductive":
+    # ---- 1. 感抗尾：三类扩散尾都要求 -Im>0，符号不符即否证 ----
+    if term == "to_inductive" or fam == "inductive_tail":
         g.update(status="inductive_tail",
                  reason="低频 `-Im<0`（感抗尾，数据侧判据）：三类扩散尾都要求"
                         "`-Im>0` 且按 f^(-1/2)~f^(-1) 增长，符号不符即否证，"
                         "不用再看 45° 段长；该特征走吸附支路（R∥L）")
         return g
-    if not tail.get("is_candidate"):
-        g.update(status="no_candidate",
-                 reason="KK 低频尾不是 45° 候选（必要不充分），不触发 Winf")
+    # ---- 2. Ws：有限长透射，-Im 达峰后回落（旧版结构性漏判的那一支）----
+    # `to_plateau` 的定义就是「45° 之后转平台」，即 Ws 的标志性形态。
+    # 这里不再要求振幅斜率落在 [−0.85,−0.20]：回落必然让斜率变号，那样判
+    # 等于要求 Ws 表现得像 W 才算 Ws。
+    #
+    # 但**不能只看 family**：`bm_ws._verdict` 对 to_plateau 还有一道段长门——
+    # band < MIN_DEC(0.5) 时它判 `reject`，理由写明「低频回到实轴且没有成段
+    # 的 45°，是普通弛豫弧」。实测 2EMC1-1_0100mA / _0500mA 正是这种：
+    # family=Wshort_like 但 verdict=reject。若只看 family 就会把两条普通
+    # 弛豫弧也拖去补跑 Ws，白花一次 NUTS。所以这里要求
+    # `verdict != 'reject'`；`undecidable` 放行（恰好是「判不了、值得一
+    # 试」的那一档）。
+    if (fam == "Wshort_like" or term == "to_plateau") \
+            and (ws_diag or {}).get("verdict") != "reject":
+        g.update(enter=True, status="candidate_ws",
+                 reason="低频 −Im 达峰后回落、45° 段之后转平台"
+                        "（ws_diagnostics: to_plateau / Wshort_like，"
+                        f"verdict={(ws_diag or {}).get('verdict')}"
+                        "）→ Ws（有限长透射）候选，进入 none vs Ws 比较")
         return g
-    g.update(enter=True, status="candidate",
-             reason="KK 低频尾 45° 候选，进入 none vs Winf 比较")
+    # ---- 3. W：半无限 —— 45° 一直延伸到窗边（或窗外宽 CPE，同形不可分）----
+    if fam == "Ws_or_wide_CPE" or term == "still_45":
+        g.update(enter=True, status="candidate_w",
+                 reason="低频 −Im 沿 45° 一直延伸到窗边（still_45，"
+                        "半无限 W 或窗外宽 CPE，两者同形）"
+                        "→ W（半无限）候选，进入 none vs W 比较")
+        return g
+    # ---- 4. Wo：成核/阻挡特征（coth），默认不自动补跑 ----
+    if fam == "Wo_like" or term == "to_cap":
+        g.update(status="wo_candidate",
+                 reason="低频 −Im 更陡地上升（to_cap / Wo_like，有限长阻挡）。"
+                        "Wo 与 Ws 在频窗不足时不可分辨，默认不自动补跑；"
+                        "要对照请用 --diffusion Wo 手动跑，"
+                        "或 --auto-mechanism-full")
+        return g
+    # ---- 5. family 不可用（noisy）：退回两个兜底 ----
+    # `noisy` 的含义是「低频端 log(-Im) 斜率拟合不出来，端点走向判不了」，
+    # 最常见的原因是低频段本身已经贴着实轴、−Im 只有几 Ω 而噪声同量级。
+    # 实测 MoO3-环氧化-1V：0.1 Hz 处 −Im=3.08 Ω 在 2.2–3.2 之间乱跳，
+    # 而 50 Hz 的峰值是 12.26 Ω —— 「−Im 已经达峰并在窗内回落」这个形态
+    # 本身是清楚的，只是斜率拟合被噪声毁了。
+    #
+    # 所以退一步看**峰值位置**而不是斜率：只要 −Im 的极大值不在最低频点
+    # （即窗内确实看到了回落），就按 Ws 补跑。这是比斜率稳健得多的判据，
+    # 只依赖「最高点在哪」，不依赖任何局部斜率。
+    # 仍然只是**入口**：补跑后由 LOO 配对比较裁决，判据不在这里。
+    peak_in_win = False
+    f_peak_im = None
+    if f is not None and Z is not None:
+        try:
+            _im = -np.asarray(Z, complex).imag
+            _ip = int(np.argmax(_im))
+            # 峰值不在最低频点 = 窗内已经看到回落
+            peak_in_win = bool(_ip > 0 and np.isfinite(_im).all())
+            f_peak_im = float(np.asarray(f, float)[_ip])
+        except Exception:                   # noqa: BLE001
+            peak_in_win, f_peak_im = False, None
+    g["peak_im_in_window"] = peak_in_win
+    g["f_peak_im"] = f_peak_im
+    if fam == "unknown" or term == "noisy":
+        if peak_in_win:
+            g.update(enter=True, status="candidate_ws",
+                     reason=f"端点走向判不出家族（noisy），但 −Z″ 极大值落在"
+                            f"窗内 f≈{f_peak_im:.3g} Hz（不是最低频点）"
+                            f"→ 已在窗内看到回落，按 Ws 补跑对照，由 LOO 裁决")
+            return g
+        g.update(status="no_candidate",
+                 reason="端点走向判不出家族（noisy），且 −Z″ 极大值就在最低频点"
+                        "（窗内未看到回落）→ 不补跑扩散")
+        return g
+    if not tail.get("is_candidate"):
+        # 文案要如实区分三种「没进来」：证据判了 reject / 证据判了别的家族 /
+        # 证据压根没跑成。混成一句「ws_diagnostics 不可用」会误导排查。
+        if not ws_diag:
+            _why = "ws_diagnostics 不可用（WS 模块缺失或报错）"
+        elif (ws_diag.get("verdict") == "reject") and fam == "Wshort_like":
+            _why = (f"低频确已回到实轴，但 45° 段只有 "
+                    f"{ws_diag.get('band_dec', float('nan')):.2f} decade "
+                    f"（< MIN_DEC），ws_diagnostics 判为普通弛豫弧"
+                    f"（verdict=reject）")
+        else:
+            _why = f"family={fam or 'unknown'}，不属 W / Ws / Wo 任一支"
+        g.update(status="no_candidate",
+                 reason=f"{_why}；且 KK 低频尾不是 45° 候选（必要不充分）"
+                        f"→ 不触发扩散补跑")
+        return g
+    g.update(enter=True, status="candidate_w",
+             reason="端点走向判不出家族，但 KK 低频尾是 45° 候选"
+                    "（必要不充分）→ 按 W 补跑对照，由 LOO 裁决")
     return g
 
 
@@ -1582,8 +1712,13 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
     out = dict(choice="none", status="not_tested", reason="", gate=gate,
                delta=None, dse=None, threshold=None, guards={}, note=[],
                share=share)
+    # 补跑的到底是 Winf 还是 Ws：门控按形态路由后两者都会走到这里。
+    # 护栏与判据完全共用（Ws 同样有 A_W / p_diff_small / grade / elpd），
+    # 只是提示语里的家族名要跟着变，否则用户看到「Winf 未拟合」会找不到北。
+    _fam = "Ws" if (gate or {}).get("status") == "candidate_ws" else "Winf"
+    out["diffusion_family"] = _fam
     if ws_res is None:
-        out.update(status="fit_missing", reason="Winf 未拟合，保持 none")
+        out.update(status="fit_missing", reason=f"{_fam} 未拟合，保持 none")
         return out
 
     guards = {
@@ -1594,7 +1729,7 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
                                     and float(ws_res["p_diff_small"]) > 0.5),
         # 简并：none 的 HN 已经在替扩散。即使 Δ 显著也不自动切，
         # 因为这是「Winf 与宽 HN 抢同一段自由度」的结构问题，应人工对照。
-        "hn_degenerate": gate.get("status") == "degenerate",
+        "hn_degenerate": (gate or {}).get("status") == "degenerate",
         # L3 简约闸（2026-11-09 标定）：A_W 后验相对不确定度超线 → 幅值没被
         # 数据定住。与 diff_amp_unidentifiable 覆盖不同侧面：那条比的是
         # 「相对 |Z|max 的大小」，这条比的是「后验收得多紧」。
@@ -1657,13 +1792,13 @@ def _select_mechanism_impl(none_res, ws_res, gate, exploratory=False, share=None
         return out
     if cmp["delta"] < 0:
         out.update(choice="none", status="ws_worse",
-                   reason=f"Δelpd(Winf−none)={cmp['delta']:.2f} < 0，保持 none")
+                   reason=f"Δelpd({_fam}−none)={cmp['delta']:.2f} < 0，保持 none")
         return out
     if cmp["delta"] >= thr:
         out.update(choice="Winf", status="switched",
-                   reason=f"Δelpd(Winf−none)={cmp['delta']:.2f} ≥ "
+                   reason=f"Δelpd({_fam}−none)={cmp['delta']:.2f} ≥ "
                           f"max(2, 1.5·dse)={thr:.2f}（dse={cmp['dse']:.2f}），"
-                          f"切换到 Winf")
+                          f"切换到 {_fam}")
         # P3（二轮审查）：exploratory 入参此前从未使用——quick 档的采样
         # 预算（800/400）不足以支撑正式的机制切换结论，与吸附支路
         # （select_k 的 exploratory 标注）不对称。补上。
@@ -3049,8 +3184,14 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
     if auto_mechanism and diffusion is None:
         gate = diffusion_gate(kk, best, pres=pres, pk=pk, f=f, Z=Z)
         need, ev = _none_needs_ws(best)
-        gate_enter = gate.get("status") == "candidate"
-        print("\n=== ③c 机制比较（none vs Winf，独立于 select_k） ===")
+        # 2026-12-07：入口已经从「45° 且上升」改成按形态路由（见
+        # diffusion_gate docstring）。两个新状态各自补跑对应的扩散家族：
+        #   candidate_w  → Winf（半无限，仍走原来的 select_mechanism）
+        #   candidate_ws → Ws（有限长透射；以前结构性地判不进来）
+        gate_enter = gate.get("status") in ("candidate", "candidate_w",
+                                           "candidate_ws")
+        _want_fam = ("Ws" if gate.get("status") == "candidate_ws" else "Winf")
+        print("\n=== ③c 机制比较（none vs 扩散，独立于 select_k） ===")
         print(f"  门控证据：{gate['status']} — {gate['reason']}")
         wd = gate.get("ws_diag") or {}
         if wd:
@@ -3062,7 +3203,7 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
               f"{ev['low_rms_over_sigma']:.2f}（阈值 {ev['acf_thr']:.1f} / "
               f"{ev['low_snr_thr']:.1f}）")
         print(f"  触发：残差{'有系统性' if need else '无系统性'}"
-              f"{'；低频尾是 45° 候选（门控）' if gate_enter else ''}"
+              f"{'；形态门控命中（' + _want_fam + '）' if gate_enter else ''}"
               f"{'；感抗尾 → 不补跑' if gate.get('status') == 'inductive_tail' and not auto_mechanism_full else ''}")
         if gate.get("status") == "inductive_tail" and not auto_mechanism_full:
             # L1' 的价值就在这里：数据侧已否证「窗内容性扩散尾」，补跑 Winf
@@ -3088,11 +3229,11 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
         else:
             k_fixed = int(best["K"])
             why = ("强制全量" if auto_mechanism_full else
-                   ("低频尾 45° 候选（门控）" if gate_enter and not need
+                   (f"形态门控命中 {_want_fam}" if gate_enter and not need
                     else "残差有系统性"))
-            print(f"  补跑 Winf：固定 K={k_fixed}（{why}；不重扫 K，"
+            print(f"  补跑 {_want_fam}：固定 K={k_fixed}（{why}；不重扫 K，"
                   f"成本约 +1 次拟合）")
-            best_ws, note_ws, _ = _fit_ks("Winf", tag=f"Winf/K={k_fixed}",
+            best_ws, note_ws, _ = _fit_ks(_want_fam, tag=f"{_want_fam}/K={k_fixed}",
                                           k_list=[k_fixed])
             share = None
             if WS is not None and isinstance(best_ws.get("s"), dict):
@@ -3103,13 +3244,14 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
             auto_mech = select_mechanism(best, best_ws, gate,
                                          exploratory=bool(quick), share=share)
             auto_mech["residual"] = ev
+            auto_mech["diffusion_tried"] = _want_fam
             print(f"\n  → 机制选择：{auto_mech['status']} "
                   f"[资格档 {auto_mech.get('grade') or '-'}] — "
                   f"{auto_mech['reason']}")
             for t in auto_mech.get("note", []):
                 print(f"    · {t}")
             if auto_mech["choice"] == "Winf":
-                print("  → 采用 Winf 家族结果（K 固定为 none 选出的 K）")
+                print(f"  → 采用 {_want_fam} 家族结果（K 固定为 none 选出的 K）")
                 best, note = _adopt_family_result(best, best_ws, note_ws, note)
     best["auto_mechanism"] = auto_mech
 

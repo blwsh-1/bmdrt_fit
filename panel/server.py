@@ -76,6 +76,7 @@ from circuit_builder import build_circuit
 from fit_engine import (fit_spectrum, MODEL_NAMES, MODEL_DESC, MODELS,
                         FAMILY_MODELS, FAMILY_LABELS, FAMILY_VISIBLE,
                         expand_models, adopt_gate, adopt_note,
+                        mid_flank_note,
                         n_free_params as _fe_n_free_params,
                         _CAND_META as _fe_CAND_META,
                         _CAND_PARAM_RE as _fe_CAND_PARAM_RE)
@@ -237,6 +238,49 @@ def _normalize_diffusion_bmd(results: dict) -> int:
     return n
 
 
+def _rebase_bic_weighted(results: dict) -> int:
+    """旧数据兼容：把落盘的 LS 口径 BIC 改算成**加权** RSS 口径。
+
+    2026-12 之前的 `fit_one` 用 `bic = n·ln(2·cost/n) + k·ln n`，其中
+    `2·cost = Σ|Zm−Z|²/|Z|²` 已经是加权 RSS，但公式只在 |Z|≡1 时才等于
+    「加权 RSS 的标准 BIC」。真实谱 |Z| 跨 10¹–10³ Ω，两种写法相差
+        Δ = n·ln(mean|Z|²)
+    对同一条谱的所有候选是**同一个平移**，因此不改变谁赢，却让 BIC 列与
+    Rwp_w 列（`Σ|e/|Z||/Σ|1|`，权重项恰好就是加权 RSS）对不上账。
+
+    修复版在 `fit_one` 里已直接按加权口径算；这里只处理**已存在的旧结果**。
+    scale 从落盘的两个量反推（两者同源同一个加权残差）：
+        rmse   = √(RSS/N̄) / √(mean|Z|²)      （无量纲，已归一）
+        rwp_w% = √(RSS_w/N̄) · 100
+    故 RSS_w/RSS = (rwp_w/100/rmse)²，新旧差 Δ = n·ln(RSS_w/RSS)
+       Δ = 2n·ln(rwp_w / (100·rmse))
+    n 取该谱实际点数×2。只动内存，不回写文件。返回改写的候选条数。
+    """
+    n = 0
+    for rec in results.values():
+        N = len(rec.get('f') or [])
+        nn = 2 * N
+        if not nn or not isinstance(rec.get('fits'), list):
+            continue
+        for fit in rec['fits']:
+            if not isinstance(fit, dict):
+                continue
+            b, rm, rw = fit.get('bic'), fit.get('rmse'), fit.get('rwp_w')
+            # BIC 通常是负数（n·ln(RSS/n)，RSS≪n），只有 rmse/rwp_w 必须 >0。
+            if not all(isinstance(x, (int, float)) and np.isfinite(x)
+                       for x in (b, rm, rw)):
+                continue
+            if not (rm > 0 and rw > 0):
+                continue
+            if fit.get('_bic_w_fixed'):
+                continue
+            delta = 2.0 * nn * math.log(rw / (100.0 * rm))
+            fit['bic'] = float(b) + delta
+            fit['_bic_w_fixed'] = True
+            n += 1
+    return n
+
+
 def _load_state():
     """启动时恢复上次会话。坏文件直接忽略，面板照常空启动。"""
     if not _STATE_FILE.exists():
@@ -269,6 +313,10 @@ def _load_state():
                 print(f'[state] 旧扩散名归一化：{_n} 个候选 diffusion_bmd Ws→Winf',
                       flush=True)
             STATE['results'].update(rs_nd)
+            _bw = _rebase_bic_weighted(rs_nd)
+            if _bw:
+                print(f'[state] 旧结果 BIC 改算为加权重标口径：{_bw} 个候选',
+                      flush=True)
             STATE['trash'].update(data.get('trash') or {})
             STATE['trash_dropped'] = int(data.get('trash_dropped') or 0)
         print(f'[state] 已恢复 {len(STATE["spectra"])} 条谱、'
@@ -633,6 +681,10 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                                acf=(round(float(r['acf']), 3)
                                     if isinstance(r.get('acf'), (int, float))
                                     and np.isfinite(r['acf']) else None),
+                               # 低/中/高三段相对残差（fit_engine._band_resid）。
+                               # 这里是逐字段挑选，漏掉就整列显示「—」——旧结果
+                               # 没有这个键，下面 _cand_rows 会拿 zfits 现算兜底。
+                               band=(r.get('band') or None),
                                params={k: _round_sig(v) if isinstance(
                                    v, (int, float, np.floating)) else v
                                        for k, v in r['params'].items()},
@@ -733,8 +785,18 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                                else fplot.tolist()))
                 done.append(sid)
             except Exception as e:
+                # 报错只留一句 type+msg 时，用户拿到 "ImportError: cannot
+                # import name 'convert_to_dataset' from 'arviz.data'" 也无从
+                # 下手。把 traceback 末几帧（文件:行号 的函数名）一并记下，
+                # 不改变对外的失败语义，只加定位信息。
+                import traceback as _tb
+                _frames = [f"{Path(fr.filename).name}:{fr.lineno} {fr.name}"
+                           for fr in _tb.extract_tb(e.__traceback__)
+                           if 'site-packages' not in fr.filename][-4:]
                 with LOCK:
-                    STATE['jobs'][job_id]['errors'].append(f'{sid}: {type(e).__name__}: {e}')
+                    STATE['jobs'][job_id]['errors'].append(
+                        f'{sid}: {type(e).__name__}: {e}'
+                        + (f"（{' ← '.join(_frames)}）" if _frames else ''))
             with LOCK:
                 STATE['jobs'][job_id]['done'] = i+1
                 STATE['jobs'][job_id]['current'] = sid
@@ -847,16 +909,41 @@ def _adopt_of(rec):
 
     旧结果（这道门槛之前拟合的）没有该字段，读取时按已存 rwp_w 补算，**不写回
     state**——重拟合后自然带字段；这样面板一刷新就能看到红标，不用重跑。
+
+    两道门（2026-12-07）：全谱加权 Rwp 超 1.5×，**或**中段（结构证据）被侧翼
+    碾压 1.8× 而全谱几乎打平。旧结果没有 band 字段，这里用落盘的拟合曲线现算
+    （与候选表「低/中/高%」列同一口径），保证补算结论与表里显示一致。
     """
-    if not rec:
-        return None
-    if 'adopt' in rec:
-        return rec.get('adopt')
+    if not rec or rec.get('adopt') is not None:
+        return rec.get('adopt') if rec else None
     ch = rec.get('chosen')
     fits = rec.get('fits') or []
     if not ch or ch == 'NONE' or not fits:
         return None
-    return adopt_gate(ch, {f.get('model'): f.get('rwp_w') for f in fits})
+    band_of = {}
+    try:
+        N = len(rec.get('f') or [])
+        zf = rec.get('zfits') or {}
+        if N:
+            f = np.asarray(rec['f'][:N], float)
+            z = (np.asarray(rec['z'][:N], float)
+                 + 1j*np.asarray(rec['zi'][:N], float))
+            for fit in fits:
+                nm = fit.get('model')
+                if fit.get('band'):
+                    band_of[nm] = fit['band']
+                    continue
+                pair = zf.get(nm)
+                if not pair:
+                    continue
+                zr, zi_ = pair
+                zm = (np.asarray(zr[:N], float)
+                      + 1j*np.asarray(zi_[:N], float))
+                band_of[nm] = _band_resid_rows(f, zm, z)
+    except Exception:
+        band_of = {}
+    return adopt_gate(ch, {f.get('model'): f.get('rwp_w') for f in fits},
+                      band_by_model=band_of)
 
 
 #: params 里混着的元信息 / 别名 / 派生量，不算独立拟合参数。
@@ -873,6 +960,33 @@ def _n_free_params(params, model=''):
     这个名字，改名会牵动几条互不相干的路径。语义见引擎层的 docstring。
     """
     return _fe_n_free_params(params, model)
+
+
+def _band_resid_rows(f, zm, z):
+    """低/中/高三段相对残差 RMS（%），口径同 `fit_engine._band_resid`。
+
+    与 bm_kk 的 `_band_rms` 一起构成同一套口径：按 **log f 三分位**切段
+    （不是按索引），频点疏密不均时仍按十倍频程切。端部偏差常来自电感 L /
+    窗口外扩散尾这类「模型表达不了但物理正常」的东西，中段才是结构证据。
+    只做展示，不参与任何判据。
+    """
+    f = np.asarray(f, float)
+    zm = np.asarray(zm)
+    z = np.asarray(z, complex)
+    if f.size < 9 or not (f.size == z.size == zm.size):
+        return None
+    rel = np.abs(zm - z) / np.maximum(np.abs(z), 1e-30)
+    lf = np.log10(f)
+    q1, q2 = (float(x) for x in np.quantile(lf, [1.0/3.0, 2.0/3.0]))
+    masks = {'low': lf <= q1, 'mid': (lf > q1) & (lf <= q2), 'high': lf > q2}
+    if not all(bool(v.any()) for v in masks.values()):
+        return None
+    out = {k: round(float(np.sqrt(np.mean(rel[v] ** 2)) * 100), 3)
+           for k, v in masks.items()}
+    out['n'] = {k: int(v.sum()) for k, v in masks.items()}
+    out['f_low_max'] = round(float(10 ** q1), 6)
+    out['f_mid_max'] = round(float(10 ** q2), 6)
+    return out
 
 
 def _cand_rows(rec):
@@ -978,6 +1092,19 @@ def _cand_rows(rec):
             if worst is None or float(v) > worst[1]:
                 worst = (nm, float(v))
         acf = d.get('acf')
+        band = d.get('band') or None
+        # 旧结果没有 band 字段：拿落盘的拟合曲线现算（不重跑拟合）。
+        # 分段口径必须与 fit_engine._band_resid / bm_kk._band_rms 一致——
+        # 按 log f 三分位切，不按索引——否则同一条谱在 KK 页和候选页会给出
+        # 两个数，比不显示更糟。
+        if band is None and N and zfits.get(m):
+            try:
+                zr, zi_ = zfits[m]
+                band = _band_resid_rows(
+                    np.asarray(f[:N], float),
+                    np.asarray(zr[:N], float) + 1j*np.asarray(zi_[:N], float), z)
+            except Exception:
+                band = None
         # ---- 判定：三档短标签（详情进 note），和「对方只给诊断、不给结论」区分开 ----
         vfull = (rk.get(m) or {}).get('verdict') or ''
         if m == chosen:
@@ -1079,6 +1206,10 @@ def _cand_rows(rec):
             bic=None if bic is None else round(float(bic), 2),
             aicc=None if aicc is None else round(aicc, 2),
             acf=None if acf is None else round(float(acf), 3),
+            band=band,
+            # 中段相对残差单独给一个顶层键：前端/结论卡要拿它跟采纳者对比
+            # （「中段差 2 倍」这种话），埋在 band 里每次都要判空。
+            mid=((band or {}).get('mid')),
             worst_se=None if not worst else dict(
                 name=worst[0], pct=round(worst[1] * 100, 1)),
             at_bound=at_bound,
@@ -1129,6 +1260,27 @@ def _cand_rows(rec):
     for r in rows:
         r['sel_order'] = sel_pos.get(r['model'], 10 ** 6)
         r['sel_metric'] = metric      # 前端 tooltip 里写明口径，别让人误以为是 BIC
+    # 排序键口径说明（fit_engine.decide 写在第 0 行上）：最小二乘的 BIC 与
+    # rwp_w 同源、与不加权的 rmse 不同源，三者可以合法地给出相反次序。
+    # 表头 tooltip 直接用这句，省得用户对着 rmse 列怀疑表排错了。
+    # 旧结果没有 metric_note 字段——`_rebase_bic_weighted` 已经把它们的 BIC
+    # 改算成加权口径了，所以这里按「LS 引擎 = 加权 BIC」补一句，别让老结果
+    # 看起来像是没这个口径。
+    metric_note = ''
+    for x in ranking:
+        if x.get('metric_note'):
+            metric_note = str(x['metric_note'])
+            break
+    _bic_w = metric == 'BIC' and (
+        any(isinstance(x.get('metric_note'), str) and '加权' in x['metric_note']
+            for x in ranking)
+        # 旧结果：BIC 已被 _rebase_bic_weighted 改算过（有标记即证明）
+        or any((d.get('_bic_w_fixed') if isinstance(d, dict) else False)
+               for d in (rec.get('fits') or [])))
+    if not metric_note and _bic_w:
+        metric_note = ('按加权 BIC 升序（采纳者置顶）：BIC 由模量加权残差 '
+                       'Σ|Zm−Z|²/|Z|² 计算，与 Rwp_w 同源；rmse 列不加权，'
+                       '两者可能给出相反次序')
     groups = []
     for i, r in enumerate(rows):
         r['rank'] = i + 1
@@ -1146,7 +1298,9 @@ def _cand_rows(rec):
     return dict(rows=rows,
                 groups=[g for g in groups if len(g['members']) > 1],
                 pruned=[p for p in (rec.get('pruned') or [])],
-                chosen=chosen, winner=rec.get('winner'), adopt=adopt)
+                chosen=chosen, winner=rec.get('winner'), adopt=adopt,
+                sel_metric=metric, metric_note=metric_note,
+                bic_weighted=bool(_bic_w))
 
 
 def _kk_analyze(rec):
@@ -1173,6 +1327,12 @@ def _kk_analyze(rec):
         'M': int(out['M']), 'mu': out['mu'],
         'M_scanned': int(out['M_scanned']),
         'L_fit': float(out['L_fit']),
+        # 低/中/高三段残差（log f 三分位切段，与上游 dmdrt `_band_rms` 同口径）。
+        # 端部偏差多来自 L / 窗口外扩散尾（Lin-KK 表达不了但物理正常），
+        # 中段才是「数据自不自洽」的主证据——三者分列才能区分这两种情况。
+        'rms_band': {k: (None if v is None or not np.isfinite(v) else float(v))
+                     for k, v in (out.get('rms_band') or {}).items()},
+        'band_f': out.get('band_f') or {},
         'suggested': sug, 'threshold': thr,
         'mask': list(rec.get('mask') or []),
     }
@@ -2427,13 +2587,36 @@ class Handler(BaseHTTPRequestHandler):
                                        'f_all','z_all','zi_all')}
                          for r in STATE['results'].values()]
             for it in items:                       # 旧结果补算采纳门槛标记
-                if 'adopt' not in it:
-                    ad = _adopt_of(it)
+                # `adopt` 键存在但为 None 是**最常见的旧结果**（旧版把 None 落盘了，
+                # 表示当时可采纳）；只判 `'adopt' not in it` 会让中段新门在这批
+                # 结果上永远不生效。所以 None 也补算——补算只读、不写回 state。
+                #
+                # **必须用 STATE 里的原始 rec 补算**：`items` 已经把 f/z/zfits 这些
+                # 大数组剥掉了（避免每次刷新传几十 MB），而中段门要用落盘曲线现算
+                # band——拿剥过的 item 去算只会静默失败、返回 None，看起来像
+                # 「已判定可采纳」，比不补算更有害。
+                if it.get('adopt') is None:
+                    with LOCK:
+                        raw = STATE['results'].get(it.get('id')) or it
+                    ad = _adopt_of(raw)
                     it['adopt'] = ad
                     if ad:                         # 理由也补上，与重拟合后一致
                         it['reason'] = adopt_note(ad) + (it.get('reason') or '')
+                        if ad.get('mid_flank'):
+                            it['reason'] += ('；中段对照：'
+                                             + mid_flank_note(ad['mid_flank']))
                 else:
                     it['adopt'] = it.get('adopt')
+                    # 旧版落盘的 ok=False 只有全谱门，没有中段对照；补一句中段
+                    # 侧翼（若现算有），避免「全谱打平却被标不可采纳」无解释。
+                    if '中段' not in (it.get('reason') or ''):
+                        with LOCK:
+                            raw = STATE['results'].get(it.get('id')) or {}
+                        _ad2 = _adopt_of({**raw, 'adopt': None})
+                        if _ad2 and _ad2.get('mid_flank'):
+                            it['reason'] = ((it.get('reason') or '')
+                                            + '；中段对照：'
+                                            + mid_flank_note(_ad2['mid_flank']))
             for it in items:                       # 旧结果补电流（不写回 state）
                 if it.get('current_mA') is None:
                     cv = _infer_current(it.get('name') or '')

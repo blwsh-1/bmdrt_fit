@@ -759,7 +759,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
             <button id="canddraw" class="pri" title="把勾选的候选曲线叠在一张 Nyquist 图上">绘制所选</button>
             <button id="candbottom" title="滚动到候选模型表格底部">↓ 到底部</button>
             <label style="font-size:12px;color:var(--mut)">排序</label>
-            <select id="candsort" title="默认按加权残差排；第二项与出图工具栏的「模型」下拉完全一致：采纳模型置顶，其余按拟合引擎自己的口径补齐（最小二乘=BIC、bmdrt 全自动=ELPD、贝叶斯混池=RMSE）">
+            <select id="candsort" title="默认按加权残差 Rwp_w 排（「谁贴得更准」）；第二项「采纳优先」与出图工具栏的「模型」下拉完全一致（「引擎采纳了谁」），其余按拟合引擎自己的口径补齐（最小二乘=加权 BIC、bmdrt 全自动=ELPD、贝叶斯混池=RMSE）。两者顺序不同不代表排错：不加权的 RMSE 与加权的 BIC/Rwp_w 本就可能给出相反的先后">
               <option value="rwp">加权残差 Rwp_w（默认）</option>
               <option value="sel">采纳优先 · BIC 递进</option>
               <option value="bic">BIC</option>
@@ -771,7 +771,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
           <span class="msg" id="candmsg" role="status" aria-live="polite" style="margin:0 0 0 auto"></span>
         </div>
         <div class="tablewrap">
-            <table class="tbl candtbl" style="min-width:930px"><colgroup><col style="width:26px"><col style="width:26px"><col style="width:148px"><col style="width:28px"><col style="width:54px"><col style="width:52px"><col style="width:56px"><col style="width:58px"><col style="width:60px"><col style="width:56px"><col style="width:56px"><col style="width:56px"><col style="width:38px"><col style="width:68px"><col style="width:214px"></colgroup>
+            <table class="tbl candtbl" style="min-width:930px"><colgroup><col style="width:26px"><col style="width:26px"><col style="width:148px"><col style="width:28px"><col style="width:54px"><col style="width:52px"><col style="width:56px"><col style="width:58px"><col style="width:60px"><col style="width:56px"><col style="width:56px"><col style="width:56px"><col style="width:38px"><col style="width:96px"><col style="width:68px"><col style="width:214px"></colgroup>
               <thead><tr>
                 <th>#</th><th title="勾选后点「绘制所选」叠加曲线">选</th><th>模型</th>
                 <th title="参数个数 k">k</th>
@@ -779,11 +779,12 @@ table.candtbl td:nth-child(14).num{font-size:12px}
                 <th title="不加权 Rwp = Σ|e|/Σ|Z|，传统写法，可与文献比">Rwp%</th>
                 <th title="均方根误差，单位 Ω（√(RSS/2N)），与其它软件同单位">RMSE Ω</th>
                 <th title="残差平方和，单位 Ω²（Re、Im 全部点求和）">RSS Ω²</th>
-                <th title="BIC = n·ln(RSS_w/n)+k·ln n；n=2N。绝对值跨软件不可比，看 Δ 和排序">BIC</th>
+                <th title="BIC = n·ln(RSS_w/n)+k·ln n；n=2N，RSS_w 是**模量加权**残差平方和（与 Rwp_w 同源）。绝对值跨软件不可比，看 Δ 和排序">BIC</th>
                 <th title="与全池最优 BIC 的差。Δ<2 视为同一档，Δ>10 基本无支持">ΔBIC</th>
                 <th title="AICc = n·ln(RSS_w/n)+2k+2k(k+1)/(n−k−1)，由 BIC 同源反推，不重跑拟合">AICc</th>
                 <th title="ΔAICc，与最优的差">ΔAICc</th>
                 <th title="残差一阶自相关 |r1|：判「残差是否白噪声」，>0.85 说明模型还缺结构">|r1|</th>
+                <th title="低/中/高三段相对残差 RMS（按 log f 三分位切段，与 bm_kk 的 Lin-KK 分段同口径）。端部偏差多来自电感 L / 窗口外扩散尾（模型在窗内可以很准，窗边必然拖尾），中段才是「结构对不对」的主证据。形如 6.5/2.3/8.7 = 低/中/高；鼠标悬停看各段频率边界与点数">低/中/高%</th>
                 <th title="电阻类参数里相对标准误最大的那个：>50% 不可引用，20–50% 仅参考">最差 ±</th>
                 <th>判定 / 诊断</th>
               </tr></thead>
@@ -1357,7 +1358,17 @@ function refresh(){
         // 采纳门槛（fit_engine.ADOPT_RATIO）：chosen 只是唯一过了数值门的候选，
         // 残差比全池最优差太多时标红，别让「采纳 V-K1-ZARC」看起来像结论。
         const ad=r.adopt&&r.adopt.ok===false?r.adopt:null;
-        const adTip=ad?`不可采纳：加权 Rwp ${ad.rwp_w}% 是全池最优 ${ad.best}% 的 ${ad.ratio} 倍（欠拟合来自结构缺失，Rct/τ 不要引用）`:'';
+        // 两道门（fit_engine.adopt_gate）：全谱加权 Rwp 超 1.5×，**或**中段
+        // （结构证据）被侧翼碾压 1.8× 而全谱几乎打平。后者的全谱比只有 1.05×，
+        // 沿用「X 倍」句式会让人以为是 1.05× 越线，反而看不出是哪条判据拦的。
+        const mf=ad&&ad.mid_flank;
+        const adTip=ad?(ad.gate==='mid'&&mf
+          ?`不可采纳：全谱加权 Rwp ${ad.rwp_w}% 与池最优 ${ad.best}% 几乎持平（${ad.ratio}×），`
+           +`但中段（结构证据）${mf.mid_own}% vs ${mf.model} ${mf.mid}%，差 ${mf.mid_ratio}×`
+           +`（两端差异被扩散尾/感抗吸收，中段结构仍缺，Rct/τ 不要引用）`
+          :`不可采纳：加权 Rwp ${ad.rwp_w}% 是全池最优 ${ad.best}% 的 ${ad.ratio} 倍`
+           +(mf?`；中段 ${mf.mid_own}% vs ${mf.model} ${mf.mid}%（差 ${mf.mid_ratio}×）`:'')
+           +`（欠拟合来自结构缺失，Rct/τ 不要引用）`):'';
         // T05-T07：拟合期间谱被删/替换/改坏点时服务端标 stale，结果行必须
         // 显式过期，不能长得像当前输入的可信结果。
         const stale=r.stale?`<span class="tag r" title="${esc('过期结果：'+r.stale+'。请重新拟合')}">⏳过期</span> `:'';
@@ -2314,6 +2325,29 @@ function candVc(v){
   return 'g';
 }
 function candFmt(v,d){return (v===null||v===undefined||v==='')?'—':Number(v).toFixed(d)}
+// 低/中/高三段相对残差（fit_engine._band_resid 落盘，与 bm_kk 的 Lin-KK 分段同口径）。
+// 为什么值得单独一列：端部偏差常来自「模型表达不了但物理正常」的东西——高频
+// 感抗没被单一 L 吸收干净、窗口外扩散尾必然拖尾；中段才是「结构对不对」的
+// 主证据。全谱 RMS 会被两端拉偏，看不出误差到底长在哪。
+// 实测 MoO3-OER-0.9V 的 NUTS K=1：低 5.78 / 中 1.10 / 高 0.40，低频是大头，
+// 正好对应「缺扩散项」这个结论。
+function bandCell(b){
+  if(!b||b.low===null&&b.mid===null&&b.high===null)return '—';
+  const f=v=>(v===null||v===undefined)?'—':Number(v).toFixed(1);
+  return f(b.low)+'/'+f(b.mid)+'/'+f(b.high);
+}
+function bandTip(b){
+  if(!b)return '该候选没有分段残差（旧结果或拟合失败）';
+  const n=b.n||{};
+  const lf=b.f_low_max, mf=b.f_mid_max;
+  const rng=(lf&&mf)?`低频 ≤${Number(lf).toPrecision(3)} Hz${n.low?'（'+n.low+' 点）':''}；`
+      +`中频 ${Number(lf).toPrecision(3)}–${Number(mf).toPrecision(3)} Hz${n.mid?'（'+n.mid+' 点）':''}；`
+      +`高频 >${Number(mf).toPrecision(3)} Hz${n.high?'（'+n.high+' 点）':''}`
+    :'分段边界不可用（点数不足）';
+  return '低/中/高三段相对残差 RMS（%）\n'+rng
+    +'\n端部偏差常来自电感 L / 窗口外扩散尾，模型在窗内可以很准、窗边必然拖尾；'
+    +'中段才是结构对不对的主证据。';
+}
 function candFillSel(){
   const sel=$('candsel');if(!sel)return '';
   const cur=candId||sel.value;
@@ -2376,6 +2410,7 @@ function candPaint(){
       +`<td class="num">${candFmt(r.aicc,1)}</td>`
       +`<td class="num">${candFmt(r.daicc,1)}</td>`
       +`<td class="num">${candFmt(r.acf,2)}</td>`
+      +`<td class="num" title="${esc(bandTip(r.band))}">${bandCell(r.band)}</td>`
       +`<td class="num" ${wcls}>${wse}</td>`
       +`<td><span class="tag ${vc}" title="${esc(r.note||'')}">${r.verdict}</span> ${bt} ${same}`
       +`<div class="reason${candExpanded.has(r.model)?' expanded':''}" title="${esc(r.note||'')}">${esc(r.note||'')}</div>`
@@ -2432,9 +2467,15 @@ function loadCand(){
     if($('candsort')&&candRows.length){
       const m=String(candRows[0].sel_metric||'BIC').toUpperCase();
       $('candsort').options[1].textContent='采纳优先 · '+m+' 递进';
+      // 口径说明由服务端给（fit_engine.decide 的 metric_note）：最小二乘表里
+      // rmse 不加权、BIC 与 Rwp_w 加权，三者可以合法地给出相反的先后。
+      const mn=(d.metric_note||'').trim();
       $('candsort').title='第二项与出图工具栏「模型」下拉一致：采纳模型置顶，'
-        +'其余按拟合引擎自己的口径（'+m+'）补齐；最小二乘=BIC、'
-        +'bmdrt 全自动=ELPD、贝叶斯混池=RMSE';
+        +'其余按拟合引擎自己的口径（'+m+'）补齐；最小二乘=加权 BIC、'
+        +'bmdrt 全自动=ELPD、贝叶斯混池=RMSE'
+        +(mn?'\n'+mn:'')
+        +'\n注意：表格默认排序（加权残差）与「采纳优先」的顺序不同是正常的，'
+        +'前者回答「谁贴得更准」，后者回答「引擎采纳了谁」。';
       // bmdrt 全自动默认就按采纳优先：ELPD 只用于候选间相对排序，
       // 采纳行是该引擎按三层门禁+配对 LOO 选出的，放第一行更符合阅读顺序。
       if(m==='ELPD' && $('candsort').value==='rwp')$('candsort').value='sel';

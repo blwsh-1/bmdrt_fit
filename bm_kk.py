@@ -334,13 +334,26 @@ def lin_kk(f, Z, c: float = 0.85, max_M: int = 50,
     # 纯电阻这类退化谱上 calc_mu 可能给出 -inf / nan；对外用 None，
     # 避免 JSON 里出现 Infinity / NaN，也让报告能写 "n/a"。
     mu_val = float(mu) if np.isfinite(mu) else None
-    return {"M": pick["M"], "mu": mu_val, "Z_fit": Z - err * zabs,
-            "res_re": err.real, "res_im": err.imag,
-            # 非有限 μ 只出现在退化谱上，不构成"不自洽"的证据。
-            "mu_converged": bool(mu <= c) if np.isfinite(mu) else True,
-            "mu_overfit": bool(np.isfinite(mu) and mu < 0.1),
-            "M_scanned": len(hist), "M_hi": m_hi,
-            "L_fit": L_fit, "C_fit": C_fit, "add_cap": bool(add_cap)}
+    out = {"M": pick["M"], "mu": mu_val, "Z_fit": Z - err * zabs,
+           "res_re": err.real, "res_im": err.imag,
+           # 非有限 μ 只出现在退化谱上，不构成"不自洽"的证据。
+           "mu_converged": bool(mu <= c) if np.isfinite(mu) else True,
+           "mu_overfit": bool(np.isfinite(mu) and mu < 0.1),
+           "M_scanned": len(hist), "M_hi": m_hi,
+           "L_fit": L_fit, "C_fit": C_fit, "add_cap": bool(add_cap)}
+    # ---- 低/中/高三段残差（与上游 dmdrt `_band_rms` 同口径）----
+    # 端部偏差最可能来自 L / 窗口外扩散尾这类「Lin-KK 表达不了但物理正常」
+    # 的东西；中段才是判「数据自不自洽」的主证据。按 log f 三分位切段，
+    # 频点不均匀时仍按十倍频程切，而不是按索引。只记账，不改任何判据。
+    band = _band_rms(out, f)
+    out["rms_band"] = band
+    lf = np.log10(np.asarray(f, float))
+    if lf.size >= 9:
+        q1, q2 = (float(x) for x in np.quantile(lf, [1.0 / 3.0, 2.0 / 3.0]))
+        out["band_f"] = {"low_max": float(10 ** q1), "mid_max": float(10 ** q2)}
+    else:
+        out["band_f"] = {"low_max": None, "mid_max": None}
+    return out
 
 
 def _lin_kk_safe(f, Z, c, max_M, add_cap=False):
