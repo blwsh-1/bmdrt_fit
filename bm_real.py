@@ -713,11 +713,36 @@ def loo_pointwise(ll):
 
     arviz 0.23 的 `loo` 要求同时存在 posterior 组（用来数 draw），
     塞一个占位变量即可；真正参与计算的是 log_likelihood。
+
+    两处防御（2026-12，用户实测面板报
+    `ImportError: cannot import name 'convert_to_dataset' from 'arviz.data'`）：
+      ① **入口自检**：arviz 是否可用、`loo` / `from_dict` 是否真能导入。
+         早先 `from arviz.data import convert_to_dataset` 四处都在（源码里
+         确实有），真正出错的是 xarray 拿 `Dataset` 子类时 shape 解析失败，
+         报错串恰好指向 `arviz.data`。这里先确认模块本身没问题，把
+         "环境缺包" 与 "这条谱的数据有问题" 分开，避免同一个错误文案误导。
+      ② **形状校验**：`ll` 必须是 (draw, obs) 或 (chain, draw, obs)；
+         链轴/样本轴反了会让 arviz 把链数当样本数，LOO 结果不可信且不报错。
     """
     import arviz as az
+    if not (hasattr(az, "loo") and hasattr(az, "from_dict")):
+        raise ImportError(f"arviz {getattr(az, '__version__', '?')} 缺少 loo/from_dict")
+    try:                                       # 显式确认 convert_to_dataset 在
+        from arviz.data import convert_to_dataset  # noqa: F401
+    except Exception as e:                     # noqa: BLE001
+        raise ImportError(
+            f"arviz.data.convert_to_dataset 不可用（{type(e).__name__}: {e}）；"
+            f"文件 {getattr(az, '__file__', '?')}") from e
+
+    ll = np.asarray(ll, float)
+    if ll.ndim == 2:
+        ll = ll[None, :, :]
+    if ll.ndim != 3:
+        raise ValueError(f"log-likelihood 需为 (draw, obs) 或 (chain, draw, obs)，"
+                         f"实际 shape={ll.shape}")
     idata = az.from_dict(
-        posterior={"dummy": np.zeros((1, ll.shape[0], 1))},
-        log_likelihood={"obs": ll[None, :, :]})
+        posterior={"dummy": np.zeros((1, ll.shape[1], 1))},
+        log_likelihood={"obs": ll})
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         r = az.loo(idata, pointwise=True)

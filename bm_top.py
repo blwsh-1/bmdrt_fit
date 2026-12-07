@@ -86,6 +86,8 @@ CPE 参数化（避免直接采 Y）
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 # 采样构造点钩子：与 bm_core 同一中立层，默认 no-op；捕获实现由调用方显式 install。
@@ -1295,12 +1297,28 @@ def _fit_nuts(f, Z, *, prior_fn, keys, zjax_fn, znp_fn, derived=None,
 
     ll = _loglik_generic(s_ch, f, Z, keys, znp_fn, sig_re, sig_im,
                          sig_mode=sig_mode)
-    import arviz as az
-    idata = az.from_dict(posterior=s_ch, log_likelihood={"obs": ll})
-    loo = az.loo(idata)
-    pw = loo.get("loo_i", None)
-    if pw is None:
-        pw = loo.get("elpd_i", None)
+    # LOO 走 `bm_real.loo_pointwise` 这一份实现（同样 arviz，但带：
+    #   ① 导出链轴/样本轴的自检 —— 见该函数 docstring，arviz 从 xarray Dataset
+    #      取 shape 时若碰上链轴被当成样本轴，会误报 "convert_to_dataset"；
+    #   ② 失败时给出可读原因而不是整条谱报废。
+    # 之前这里直接 `az.from_dict(posterior=s_ch, ...)`：s_ch 里还有
+    # determinant（s_re/s_im 等带 obs 维的确定性量），维度不一致时
+    # arviz 的 Dataset 构造会失败，表现为面板上每条谱都报
+    # ImportError/convert_to_dataset（用户实测截图）。
+    from bm_real import loo_pointwise
+    try:
+        idata, _elpd, _se, _badk, pw_arr, _pk = loo_pointwise(ll)
+        pw = np.asarray(pw_arr)
+        # 汇总量与逐点量同源：直接用 loo_pointwise 的实现，避免两处口径漂移。
+        from arviz import loo as _az_loo
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            loo = _az_loo(idata, pointwise=True)
+    except Exception as _e:                       # noqa: BLE001
+        # LOO 不可用时宁可如实降级，也不让整条谱失败：
+        # 记 None，下游 select_k 走"LOO 不可用"分支。
+        print(f"    （LOO 失败：{type(_e).__name__}: {_e}）")
+        pw, loo, idata = None, None, None
 
     from numpyro.diagnostics import summary
     st = summary(s_ch, prob=0.9, group_by_chain=True)
@@ -1311,10 +1329,12 @@ def _fit_nuts(f, Z, *, prior_fn, keys, zjax_fn, znp_fn, derived=None,
 
     out = {
         "s": s,
-        "elpd": float(loo["elpd_loo"]),
-        "elpd_se": float(loo["se"]),
+        # LOO 不可用时如实记 None（下游 select_k 有"LOO 不可用"分支），
+        # 不写成 0 或 -inf 冒充真值。
+        "elpd": None if loo is None else float(loo["elpd_loo"]),
+        "elpd_se": None if loo is None else float(loo["se"]),
         "pointwise_elpd": None if pw is None else np.asarray(pw, float),
-        "pareto_k": np.asarray(loo["pareto_k"], float),
+        "pareto_k": None if loo is None else np.asarray(loo["pareto_k"], float),
         "idata": idata,
         "sigma_mode": sig_mode,
         "sigma_re": (float(np.median(s["s_re"])) if "s_re" in s

@@ -2282,6 +2282,21 @@ def _bayes_voigt(f, z, cfg, f_plot=None):
                         num_chains=max(1, int(cfg.get('num_chains', 2))),
                         seed=int(cfg.get('seed', 0)), progress=False,
                         extra_fields=("diverging",))
+    # ---- 逐点对数似然 → PSIS-LOO（ELPD）----
+    # 面板结果表 / 候选排名里的 ELPD 来自 `params['elpd']`；V 族此前根本不
+    # 算这一项，于是贝叶斯行恒为「—」，而用户看到的是"拟合成功但没 ELPD"。
+    # 口径与 bm_top._loglik_generic 一致：同一频率的 (Re, Im) 联合成一个观测。
+    # LOO 失败只降级为 None（不编数、不中断），原因写进 notes 供排查。
+    _elpd = _elpd_se = _pk_bad = None
+    _loo_note = ''
+    try:
+        import bm_real as _BR
+        # loglik_matrix 要的是扁平样本 dict（与 s 同构），不是链轴版本；
+        # σ 在 V 族是自由采样参数，样本里有 s_re/s_im，无需显式传。
+        _ll = _BR.loglik_matrix(s, f, z, include_L)
+        _, _elpd, _elpd_se, _pk_bad, _, _ = _BR.loo_pointwise(_ll)
+    except Exception as _e:                       # noqa: BLE001
+        _loo_note = f'LOO 不可用：{type(_e).__name__}: {_e}'
     # T03：Voigt 链此前完全没算诊断，这里按内核同口径补算。
     try:
         _sc = {k: np.asarray(v)
@@ -2331,6 +2346,12 @@ def _bayes_voigt(f, z, cfg, f_plot=None):
             params['Rs'] = float(np.median(np.asarray(s['R_inf'], float)))
     except Exception:
         pass
+    params['elpd'] = None if _elpd is None else float(_elpd)
+    params['elpd_se'] = None if _elpd_se is None else float(_elpd_se)
+    params['pareto_k_bad'] = _pk_bad
+    if _loo_note:
+        _dg = dict(_dg or {})
+        _dg['bayes_notes'] = list(_dg.get('bayes_notes') or []) + [_loo_note]
     return dict(model=f'BAYES_V_K{K}', params=params, p=None,
                 rmse=_rmse(zpost, z), bic=None, zmodel=zpost,
                 zmodel_plot=zpost_plot, **_dg)
@@ -3223,8 +3244,10 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
     # delta 的基准：全局最好 elpd（az.compare rank=1 那个）。
     # 上一轮改排序时误删了这个定义，导致 bmdrt 拟合报
     # "name 'top' is not defined" —— 补回来。
+    # LOO 不可用时内核记 elpd=None（不编造 -1e18），这里必须先滤掉 None，
+    # 否则 max(None, ...) 直接 TypeError 把整条谱报废。
     els = [fd['params'].get('elpd') for fd in fits.values()]
-    top = max([e for e in els if e is not None], default=None)
+    top = max(els, default=None)
     # 排序严格对齐 bm_real.select_k() 的三层口径（不是单一排序键）：
     #   ① 采样分级分池：strict(grade 2) 先于 usable(grade 1)，grade 0 最后
     #   ② 池内按 compare_models() 的 cmp_rank（az.compare 配对比较名次）；

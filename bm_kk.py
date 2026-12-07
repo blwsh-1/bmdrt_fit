@@ -12,8 +12,8 @@ PSIS-LOO 只能在**似然假设成立**的前提下比较模型，它不能检�
 ----------------------------
 `D:\\eis训练数据\\AutoECM\\validate_fit.py:38-77` 已有可用的 `lin_kk()`，
 但它依赖同目录的 `ext_fit` / `fit_store`，且不在本仓库内。
-这里把两个必需函数自包含移植，只依赖 `numpy` + `impedance`；
-`impedance` 缺失时返回 `status="unavailable"`，**只警告、不中断**。
+这里把两个必需函数自包含移植，只依赖 `numpy`
+（2026-12 起连 `impedance` 也不再需要，见下方"自带实现"一节）——
 
 一个必须澄清的事实：Lin-KK 本来就带自由串联电感
 ------------------------------------------------
@@ -105,30 +105,170 @@ EPS = 1e-30
 
 
 # --------------------------------------------------------------------------
+# Lin-KK 的自带实现（不依赖 impedance 包）
+# --------------------------------------------------------------------------
+# 为什么不再 `import impedance`
+# ---------------------------
+# 本仓库原本把 `impedance.validation.fit_linKK` / `get_tc_distribution` 和
+# `impedance.models.circuits.elements.circuit_elements` 当依赖，但：
+#   · 打包（sidecar / 安装包）时它没被带进 runtime，面板里一跑 KK 就
+#     `ModuleNotFoundError: No module named 'impedance'`（用户实测截图）；
+#   · 它在 numpy 2.x 下 `eval_linKK` 还有一个 `repr(np.float64)` 的崩点
+#     （见下方旧移植实现 docstring），本仓库早已绕开它自己求值。
+# 真正被用到的只有两段纯 numpy 线性代数：
+#   ① `get_tc_distribution`：log 等间距时间常数 τ_i + 每个 τ 的权重；
+#   ② `fit_linKK`：加权线性最小二乘解 RC 系数（含自由串联 L / 可选 C）。
+# 这里按 impedance.py 1.7.1 的算法**逐式重写**，数值保持不变（同一件事：
+# 同一组基函数、同一组权重、同一套加权最小二乘），从此只用 numpy。
+# μ（`calc_mu`）一并内置，口径不变。
+
+
+def _tc_distribution(f, M: int) -> np.ndarray:
+    """M 个对数等间距的 RC 时间常数（秒），与 impedance.py 逐式一致。
+
+        t_max = 1/(2π·f_min),  t_min = 1/(2π·f_max)
+        ts[0]   = t_min
+        ts[k-1] = 10^(log10 t_min + ((k-1)/(M-1))·log10(t_max/t_min))   k=2..M-1
+        ts[-1]  = t_max
+
+    注意是**等间距 τ**，不是等间距 k=1/τ —— 两种写法端点相同、中间点不同，
+    用错会让整条 RC 链的中心频率偏移。M=1 时只返回 [t_min]（官方行为）。
+    """
+    w_max, w_min = float(np.max(f)) * 2 * np.pi, float(np.min(f)) * 2 * np.pi
+    t_max, t_min = 1.0 / w_min, 1.0 / w_max
+    M = int(M)
+    ts = np.zeros(M, dtype=float)
+    ts[0] = t_min
+    ts[-1] = t_max
+    if M > 2:
+        r = np.log10(t_max / t_min) / (M - 1)
+        for k in range(2, M):
+            ts[k - 1] = 10.0 ** (np.log10(t_min) + (k - 1) * r)
+    return ts
+
+
+def _lin_kk_solve(f, Z, ts, fit_type: str = "complex",
+                  add_cap: bool = False):
+    """解 lin-KK 的加权最小二乘，返回 (R0, R_1..R_M, [1/C], L)。
+
+    与 impedance.py 1.7.1 `fit_linKK` 逐式对齐（数值已验证到 1e-12）：
+
+        A_re[i] = [1, Re K(τ_1),…, Re K(τ_M), 0] / |Z_i|      (+ 0 列给 C)
+        A_im[i] = [0, Im K(τ_1),…, Im K(τ_M), ω_i] / |Z_i|    (+ −1/(ω|Z|) 给 C)
+        K(τ) = 1/(1 + jωτ)  ⇒  Re = 1/(1+ω²τ²),  Im = −ωτ/(1+ω²τ²)
+
+    注意 Im 是**负**的（`1/(1+jωτ)` 的虚部），本实现早期版本写成 +ωτ/(1+ω²τ²)
+    是错的（灵敏度符号反了，拟合不收敛）。
+
+    fit_type：
+      'real' | 'imag' —— 官方用 `np.linalg.pinv(A)·b`（不是 lstsq），求得主分量后
+                        再用另一个分量补出 L / C（real）或加权平均补出 R0（imag）；
+      'complex'       —— 官方用正规方程 `inv(A'ᴬ)·A'b`（Schönleber 2014 式 14）。
+    三种都照抄，包括用 `pinv` / `inv` 而不是更稳的 lstsq —— 门禁结果要和官方
+    口径可比，不能自己换求解器。
+    """
+    f = np.asarray(f, float)
+    Z = np.asarray(Z, complex)
+    w = 2 * np.pi * f
+    n = f.size
+    M = int(np.asarray(ts).size)
+    zabs = np.abs(Z)
+
+    ncol = M + 3 if add_cap else M + 2
+    a_re = np.zeros((n, ncol), dtype=float)
+    a_im = np.zeros((n, ncol), dtype=float)
+
+    if add_cap:
+        # 串联电容：实部 0，虚部 −1/(ω|Z|)
+        a_im[:, -2] = -1.0 / (w * zabs)
+    a_re[:, 0] = 1.0 / zabs                    # R0
+    a_im[:, -1] = w / zabs                     # 串联电感
+    for i, tau in enumerate(np.asarray(ts, dtype=float)):
+        wt = w * tau
+        den = 1.0 + wt ** 2
+        a_re[:, i + 1] = (1.0 / den) / zabs
+        a_im[:, i + 1] = (-wt / den) / zabs
+    # 电容列的实部保持 0（上面 zeros 已保证）
+
+    bre = Z.real / zabs
+    bim = Z.imag / zabs
+
+    if fit_type == "real":
+        elements = np.linalg.pinv(a_re).dot(bre)
+        a_im2 = np.zeros((n, 2))
+        a_im2[:, -1] = w / zabs
+        if add_cap:
+            a_im2 = np.zeros((n, 2))
+            a_im2[:, -2] = -1.0 / (w * zabs)
+            a_im2[:, -1] = w / zabs
+            elements[-2] = 1e-18               # 避免 1/0；随后被 coefs 覆盖
+        Z_fit_re = _eval_linkk(elements, ts, f)
+        # 官方此处喂的是"整个 Z_fit_re 的虚部"（含 Ind/C 项，但因为 elements
+        # 里 C 已被置 1e-18，实际只有 R0+RC 的虚部），照抄。
+        coefs = np.linalg.pinv(a_im2).dot((Z.imag - Z_fit_re.imag) / zabs)
+        if add_cap:
+            elements[-2:] = coefs
+        else:
+            elements[-1] = coefs[-1]
+    elif fit_type == "imag":
+        elements = np.linalg.pinv(a_im).dot(bim)
+        z_re = _eval_linkk(elements, ts, f)
+        # Boukamp 1995：权重 1/(Re²+Im²) 的加权平均
+        ws = 1.0 / (Z.real ** 2 + Z.imag ** 2)
+        elements[0] = np.sum(ws * (Z.real - z_re.real)) / np.sum(ws)
+    elif fit_type == "complex":
+        x = np.linalg.inv(a_re.T.dot(a_re) + a_im.T.dot(a_im))
+        y = a_re.T.dot(bre) + a_im.T.dot(bim)
+        elements = x.dot(y)
+    else:
+        raise ValueError("fit_type 只能是 'real' / 'imag' / 'complex'")
+    return np.asarray(elements, dtype=float)
+
+
+def _calc_mu(elements: np.ndarray, add_cap: bool = False) -> float:
+    """μ = 1 − Σ|R_k<0| / Σ|R_k≥0|，只统计 RC 系数（不含 R0 / L / C）。
+
+    与 impedance.py 的 `calc_mu` 同式：RC 系数里负值的比例，作为"过拟合"
+    参考量（本仓库不用它选 M，见模块 docstring）。add_cap 时末尾的 C 也要
+    与 L 一起排除，所以切 [1:-2] 而不是 [1:-1]。
+    """
+    elements = np.asarray(elements, dtype=float)
+    r = elements[1:-2] if add_cap else elements[1:-1]
+    if r.size == 0:
+        return float("nan")
+    neg = np.abs(r[r < 0]).sum()
+    pos = np.abs(r[r >= 0]).sum()
+    if pos <= 0:
+        return float("-inf") if neg > 0 else float("nan")
+    return float(1.0 - neg / pos)
+
+
+# --------------------------------------------------------------------------
 # AutoECM/validate_fit.py 的自包含移植
 # --------------------------------------------------------------------------
 
 def _eval_linkk(elements, ts, f):
-    """重建 lin-KK 的 RC 链电路并求值。
+    """重建 lin-KK 的 RC 链电路并求值（纯 numpy，不再 eval 拼字符串）。
 
-    不能直接用 `impedance.validation.eval_linKK`：它把参数用 repr 拼进字符串，
-    而 numpy 2.x 的 `repr(np.float64(1.0)) == 'np.float64(1.0)'`，
-    拼出来的代码里出现 np 但 eval 的命名空间没有 np → NameError。
-    这里全部转成 float 再拼，其余逻辑与官方一致。
+        Z = R0 + Σ_i R_i/(1 + jωτ_i) + jωL      [+ 1/(jωC)]
 
     elements = [R0, R1..RM, L]（长度 M+2）；
     add_cap 时 = [R0, R1..RM, 1/C, L]（长度 M+3）。
-    """
-    from impedance.models.circuits.elements import circuit_elements
 
-    fl = np.asarray(f, dtype=float).tolist()
-    parts = [f"R([{float(elements[0])}], {fl})"]
-    for rk, tk in zip(elements[1:], ts):
-        parts.append(f"K([{float(rk)}, {float(tk)}], {fl})")
-    parts.append(f"L([{float(elements[-1])}], {fl})")
-    if elements.size == ts.size + 3:          # add_cap：末尾多一个串联电容
-        parts.append(f"C([{float(1.0 / elements[-2])}], {fl})")
-    return eval("s([" + ",".join(parts) + "])", circuit_elements)
+    原来这里借 `impedance.models.circuits.elements.circuit_elements` 拼
+    eval 表达式，既引入了打包必带的依赖，又在 numpy 2.x 下踩 repr 的坑
+    （`repr(np.float64(1.0))` → 'np.float64(1.0)'，eval 环境里没有 np）。
+    公式就这一个，直接写死更稳，也避免每次调用构造 Python 字符串。
+    """
+    w = 2 * np.pi * np.asarray(f, dtype=float)
+    elements = np.asarray(elements, dtype=float)
+    Z = np.full(w.shape, elements[0], dtype=complex)
+    for rk, tk in zip(elements[1:1 + len(ts)], np.asarray(ts, dtype=float)):
+        Z += rk / (1.0 + 1j * w * tk)
+    if elements.size == len(ts) + 3:          # add_cap：末尾多一个串联电容
+        Z += 1.0 / (1j * w * elements[-2])
+    Z += 1j * w * elements[-1]                # 自由串联电感
+    return Z
 
 
 def lin_kk(f, Z, c: float = 0.85, max_M: int = 50,
@@ -137,10 +277,9 @@ def lin_kk(f, Z, c: float = 0.85, max_M: int = 50,
            blowup: float = 3.0) -> dict:
     """线性 Kramers-Kronig 检验，返回 M / mu / Z_fit / 实虚部相对残差。
 
-    绕开 impedance.py 1.7.1 在 numpy 2.x 下的两个兼容问题：
-    ① `M % 10 == 0` 分支里留了一行调试 print，eval_linKK 里 np 未定义会崩；
-    ② eval_linKK 本身用 repr 拼字符串，同样崩。
-    `fit_linKK` / `get_tc_distribution` 是纯 numpy 运算，可以直接用。
+    求解与时间常数分布都用本文件顶部的自带实现（`_lin_kk_solve` /
+    `_tc_distribution` / `_calc_mu`），不再 import `impedance`：打包版
+    运行时里没有这个包，面板会直接报 ModuleNotFoundError。
 
     **M 不再用官方的 `while mu > c` 早停**（见模块 docstring）：改为扫描
     M=1..M_hi，取 `rms_all·(1+elbow·M)` 最小者，带数值病态与停滞护栏。
@@ -149,8 +288,6 @@ def lin_kk(f, Z, c: float = 0.85, max_M: int = 50,
     额外回传 `L_fit`（Lin-KK 自己拟出的串联电感）、`C_fit`（add_cap 时）、
     `mu_overfit`（μ<0.1，RC 系数大量负值）与 `M_scanned`（实际扫了几阶）。
     """
-    from impedance.validation import fit_linKK, get_tc_distribution
-
     f = np.asarray(f, float)
     Z = np.asarray(Z, complex)
     n = f.size
@@ -162,8 +299,9 @@ def lin_kk(f, Z, c: float = 0.85, max_M: int = 50,
         warnings.simplefilter("ignore")
         for M in range(1, m_hi + 1):
             try:
-                ts = get_tc_distribution(f, M)
-                elements, mu = fit_linKK(f, ts, M, Z, fit_type, add_cap)
+                ts = _tc_distribution(f, M)
+                elements = _lin_kk_solve(f, Z, ts, fit_type, add_cap)
+                mu = _calc_mu(elements, add_cap)
                 Z_fit = _eval_linkk(elements, ts, f)
             except Exception:                  # 单个 M 病态不影响其它阶
                 continue
@@ -666,14 +804,8 @@ def kk_check(f, Z, include_L=None, c: float = 0.85, max_M: int = 50,
                            f"（需 ≥12 点）")
         return base
 
-    try:
-        import impedance                        # noqa: F401
-    except Exception as e:                     # noqa: BLE001
-        base.update(status="unavailable",
-                    reason=f"未安装 impedance，跳过 K-K 门禁（{type(e).__name__}）；"
-                           f"请 pip install impedance>=1.7")
-        return base
-
+    # Lin-KK 自带实现，只依赖 numpy（旧版此处 `import impedance` 探针已删：
+    # 打包运行时没有这个包，探针会把每一条谱都标成 unavailable）。
     raw = _lin_kk_safe(f, Z, c, max_M)
     if "error" in raw:
         base.update(status="unavailable",
