@@ -1266,7 +1266,17 @@ def grade(r):
     return (2 if not hard else (1 if not loose else 0)), hard, loose
 
 
-def select_k(res_list, exploratory: bool = False):
+# 2026-12-07：分级 1 的高 K 越过严格池的例外开关，**默认关闭**。
+# 背景：close 布局 K=2 的 elpd 常显著更高（case19 +21.7±8.8、case22 +11.1±5.5），
+# 但采样分级只有 1，按「先严格后降级」被压成 K=1。开启本例外后，只有 elpd 优势
+# 超过 max(2, 2*dse) 才允许翻转；选中档随之降为 1，status=degraded。
+# 默认关闭保证现有基准/面板输出逐位不变，只有显式传 select_opts 才生效。
+GRADE1_OVERRIDE = False
+GRADE1_OVERRIDE_DSE = 2.0
+
+
+def select_k(res_list, exploratory: bool = False,
+             grade1_override=None, dse_mult=None):
     """在多个 K 之间选择。五条规则，全部可复核。
 
     exploratory=True（quick 档）时，最终状态一律改写成 `exploratory`：
@@ -1294,6 +1304,11 @@ def select_k(res_list, exploratory: bool = False):
        `status` 只看「池非空」就报 `converged` —— 出现「选中 K 的分级只有 1、
        状态却写 converged」的自相矛盾（历史产物里 3/381 条中招）。
        若降级候选的 elpd 反而更高，会**显式**写进 note，不静默丢弃。
+       `grade1_override=True`（默认 False，需调用方显式开启）时增加一条例外：
+       严格池非空、但可用档里某个候选 elpd 优势超过 `max(2, dse_mult*dse)`
+       （dse_mult 默认 2），允许它进入选择池；选中档降为 1，status=degraded，
+       note 写明采样未过严格线。**这不修改默认判据**，只是给「elpd 证据
+       明显压过采样瑕疵」的边界案例一条显式出路。
     3) 池内按 **elpd_loo 配对比较**排序，取最好。
     4) **简约优先**：若某个更小的 K 与最好者满足 `deficit < max(2, dse)`
        （差值落在不确定度内），取更小的 K。只在**同一档内**做。
@@ -1353,6 +1368,37 @@ def select_k(res_list, exploratory: bool = False):
         pool, tier = usable_ok, 1
     else:
         pool, tier = (usable or list(res_list)), 0
+
+    # 可选例外（默认关）：严格池非空、但可用档候选 elpd 显著更高时，允许它
+    # 参与选择。判据只在**物理有效+LOO 可用**（已进 usable_ok）的候选里做，
+    # 不碰任何 grade=0 的硬剔除。选中档必须降为 1/status=degraded，否则就是
+    # R22 修过的「分级 1 却报 converged」自相矛盾。
+    overridden = None
+    if (grade1_override if grade1_override is not None else GRADE1_OVERRIDE) \
+            and tier == 2 and usable_ok:
+        _mult = dse_mult if dse_mult is not None else GRADE1_OVERRIDE_DSE
+        u = max(usable_ok,
+                key=lambda r: r["elpd"] if np.isfinite(r["elpd"]) else -np.inf)
+        s = max(strict,
+                key=lambda r: r["elpd"] if np.isfinite(r["elpd"]) else -np.inf)
+        try:
+            _gap = float(u["elpd"]) - float(s["elpd"])
+            _dse = abs(float(s["dse"]))
+            _ok = (np.isfinite(_gap) and np.isfinite(_dse)
+                   and _gap > max(2.0, _mult * _dse))
+        except (TypeError, ValueError, KeyError):
+            _ok = False
+        if _ok:
+            overridden = u
+            pool = list(strict) + [u]
+            tier = 1
+            note.append(
+                f"K={u['K']}（分级 1）的 elpd 高 {_gap:.1f}"
+                f"（超过 {_mult:g}×dse={_dse:.1f}），按「显著证据优先」例外"
+                "纳入选择；但该 K 采样未过严格线（"
+                + "；".join(u.get("grade_bad") or []) + "），"
+                "status=degraded，引用时必须说明并补预算重跑")
+
     # 四档命名按审查意见统一：converged / degraded / rejected / exploratory。
     # 旧结果文件里的 "ok" 视为 converged 的别名，读的时候不用改。
     # R22：`status` 现在跟**被选中的档**走，不再只看「有候选过了硬筛」——
@@ -1362,8 +1408,12 @@ def select_k(res_list, exploratory: bool = False):
         note.append("严格标准下没有 K 全过（分级 1 但被物理有效性/LOO "
                     "规则剔除，或只是采样未达严格线），已降级到「可用」档；"
                     "下面的选择只是相对最好，引用时必须说明它没过严格线。"
-                    if tier == 1 else
-                    "**没有任何 K 达到可用**，下面的选择只是相对最好，不能当结论。")
+                    if tier == 1 and overridden is None else
+                    "**没有任何 K 达到可用**，下面的选择只是相对最好，不能当结论。"
+                    if tier == 0 else
+                    "严格池非空，但按「显著证据优先」例外选中分级 1 的 "
+                    f"K={overridden['K']}；该 K 未过采样严格线，"
+                    "引用时必须说明它是 degraded 结论并补预算重跑。")
     if status == "rejected":
         note.insert(0, "**不输出最优 K 的结论**：所有候选 K 都被硬性剔除或采样不可用；"
                        "下面的 elpd 排名仅是相对排序、无物理意义。请回查 K-K 门禁、"
@@ -1405,6 +1455,10 @@ def select_k(res_list, exploratory: bool = False):
     best["selection_status"] = status
     # R22：把「按哪一档选出来的」一并落盘，事后不用重跑才知道是严格还是降级
     best["selection_tier"] = int(tier)
+    # 例外开关的痕迹：默认关闭时恒为 False/None，落盘字段可省略。
+    best["grade1_override_applied"] = overridden is not None
+    if overridden is not None:
+        best["grade1_override_K"] = int(overridden["K"])
     return best, note
 
 
@@ -2876,6 +2930,12 @@ def save_out(stem, f, Z, res, pres, include_L, zeta, tips, K_sel_note,
                           for k, v in res["s"].items()
                           if k in ("Rw", "Aw", "Rwo", "tauD")},
     )
+    # 可选例外开关的痕迹：默认关闭时 res 里没有这个键，json 逐位不变。
+    if "selection_opts" in res:
+        summary["selection_opts"] = res["selection_opts"]
+        summary["grade1_override_applied"] = bool(
+            res.get("grade1_override_applied"))
+        summary["grade1_override_K"] = res.get("grade1_override_K")
     # 参考性 Rwp（唯读对照，不进任何判定）：**默认不写这个键**，
     # 只有 `--ref-rwp` 显式开启时才落盘，保证默认输出逐位不变。
     if ref_rwp_block is not None:
@@ -2896,7 +2956,7 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
         drt_opts=None, sigma_floor=0.0, auto_mechanism=False,
         auto_mechanism_full=False, adsorption=None, auto_adsorption=False,
         seed=None, ref_rwp=False, likelihood="free", allow_large_k=False,
-        flip_im="auto"):
+        flip_im="auto", select_opts=None):
     """kk_mode: gate(fail 即拒绝定 K) | warn(只报告) | off(不跑门禁)。
     kk_opts 是传给 kk_check 的数值参数（c/max_M/res_tol/auto_L/...），
     不在代码里写死，由 config.json 统一管。
@@ -2923,6 +2983,10 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
       跳过记在结果的 `k_precheck` 块，`k_selection` 写「未试跑」而非「被剔除」。
       True / 显式 --krange / --wide / --K 时恢复旧行为，落 `large_k_opt_in`。
       **这是执行预算收紧，不是判据改动**；A1–A4 / M-a/b/c 全部不动。
+    select_opts：可选 dict，透传 `select_k()` 的例外开关
+      `{'grade1_override': True, 'dse_mult': 2.0}`。默认 None（关闭），
+      不传时所有输出与旧版逐位一致；开启时选中档降为 1/status=degraded，
+      并在落盘 json 记 `grade1_override_applied` / `selection_opts`。
     """
     drt_opts = drt_opts or {}
     sigma_floor = float(sigma_floor or 0.0)
@@ -3136,11 +3200,19 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
             cols = [c for c in ("rank", "elpd_loo", "elpd_diff", "dse", "weight", "p_loo")
                     if c in df.columns]
             print(df[cols].to_string(float_format=lambda v: f"{v:.1f}"))
-            best, note = select_k(res_list, exploratory=bool(quick))
+            _sel_opts = dict(select_opts or {})
+            best, note = select_k(
+                res_list, exploratory=bool(quick),
+                grade1_override=_sel_opts.get("grade1_override"),
+                dse_mult=_sel_opts.get("dse_mult"))
+            if best.get("grade1_override_applied"):
+                best["selection_opts"] = _sel_opts
             print("\n  规则：① 采样/物理硬门禁（分级0 / φζ>1 超 1% /"
                   " Pareto-k>0.7 超 10% / LOO 不可用）"
                   " ② 合格候选按配对 LOO 排序 ③ 差 < max(2, dse) 取更小 K"
-                  " ④ P(峰位出窗) 不再淘汰 K，移到组分可辨识性审查")
+                  " ④ P(峰位出窗) 不再淘汰 K，移到组分可辨识性审查"
+                  + ("；⑤【可选例外】分级1候选 elpd 超 2×dse → 翻转，"
+                     "status=degraded" if best.get("grade1_override_applied") else ""))
             for t in note:
                 print(f"    · {t}")
             st = best.get("selection_status", "converged")
@@ -3483,6 +3555,9 @@ def main():
     ap.add_argument("--auto-adsorption", action="store_true",
                     help="none 家族跑完后过 detect_ad 门控，三闸全过才补跑 ad(RL) "
                          "并配对比较（不修改 select_k 语义）")
+    ap.add_argument("--grade1-override", action="store_true",
+                    help="可选例外：分级1候选 elpd 优势超 2×dse 时允许翻转，"
+                         "选中档降为 degraded（默认关闭）")
     a = ap.parse_args()
     if a.zeta == "free":
         print("** --zeta free：HN 的解析 DRT 在 ζφ>1 时会出负值，"
@@ -3496,7 +3571,9 @@ def main():
         drt_opts={"deinduce": not a.no_deinduce},
         sigma_floor=(a.sigma_floor or 0.0),
         adsorption=ads, auto_adsorption=a.auto_adsorption,
-        allow_large_k=a.allow_large_k)
+        allow_large_k=a.allow_large_k,
+        select_opts=({"grade1_override": True}
+                     if a.grade1_override else None))
 
 
 if __name__ == "__main__":

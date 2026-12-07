@@ -124,7 +124,11 @@ def schedule(jobs, workers):
                 [PY, str(Path(__file__)), '--case', str(idx)],
                 cwd=str(ROOT), stdout=subprocess.DEVNULL,
                 stderr=subprocess.STDOUT)
-            running.append([p, jobs[qi], t_start, rowf])
+            # t0 必须是**这条**的启动时刻。旧版这里写的是整批的 t_start，
+            # 于是 cap 判定变成「开跑以来经过的时间 > 7200s」——串行跑到第 25 条
+            # （累计 1.93h）时，后面每一条一启动就立刻被判超时 kill，18 条
+            # K≥3 全部记成 timeout，看着像"K≥3 跑不动"，其实是计时器错。
+            running.append([p, jobs[qi], time.perf_counter(), rowf])
             qi += 1
         time.sleep(5)
         for item in list(running):
@@ -137,7 +141,8 @@ def schedule(jobs, workers):
                 p.kill()
                 r = dict(case=job[0], K_true=job[2],
                          diff_true=job[3] or 'none', layout=job[1],
-                         noise=job[4], seed=job[5], secs=PER_CASE_CAP,
+                         noise=job[4], seed=job[5],
+                         secs=round(time.perf_counter() - t0, 1),
                          status='timeout', K_got=None, diff_got=None,
                          grade=None, elpd=None, err='killed at cap',
                          K_ok=False, diff_ok=False)

@@ -3010,7 +3010,8 @@ class Handler(BaseHTTPRequestHandler):
             if engine == 'bmdrt_auto':
                 bayes = {k: bayes[k] for k in
                          ('seed', 'fast_k', 'family_route', 'family_route_margin',
-                          'n_warmup', 'n_samples', 'num_chains', 'budget_note')
+                          'n_warmup', 'n_samples', 'num_chains', 'budget_note',
+                          'grade1_override', 'dse_mult')
                          if k in bayes}
             allow_extrapolate = bool(body.get('allow_extrapolate', False))
             if not ids:

@@ -3279,6 +3279,13 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                 kr = f'{int(k_force)},{int(k_force)}'
             else:
                 kr = '1,3'
+            # 可选例外（默认关）：只在 API 显式传 grade1_override=true 时生效。
+            # 不传时 select_opts=None，面板旧结果的 K 口径逐位不变。
+            _sel_opts = None
+            if cfg.get('grade1_override'):
+                _sel_opts = {'grade1_override': True}
+                if cfg.get('dse_mult') is not None:
+                    _sel_opts['dse_mult'] = float(cfg['dse_mult'])
             with contextlib.redirect_stdout(_cap):
                 best = bm_real.run(str(tmp), krange=kr,
                                    auto_mechanism=True, include_L=None,
@@ -3286,7 +3293,7 @@ def fit_spectrum_bmdrt_auto(f, zre, zim, models=None, zim_sign=1, cfg=None,
                                    seed=int(cfg.get('seed', bm_real.KW.get('seed', 0))),
                                    likelihood=('perpoint' if sig_mode == 'modulus'
                                                else 'free'),
-                                   ref_rwp=False)
+                                   ref_rwp=False, select_opts=_sel_opts)
             # bm_real.run 只在控制台打印、在落盘 json 里写 k_selection，
             # 返回值本身不带这段 note。要在 reason 里转述第一手剔除原因
             # （「K=3 剔除：Pareto-k>0.7 占 12%」这类），就得自己读回来。
