@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import time
 import warnings
@@ -868,15 +869,24 @@ def null_thresholds(f, n_rep: int = 2000, deg: int = 2, seed: int = 0):
                 trend99=float(np.percentile(trs, 99)))
 
 
-def adjust_peaks(pk, K, dsplit: float = 0.5):
+def adjust_peaks(pk, K, dsplit: float = 0.5, pk_all=None,
+                 edge_fallback: bool = False, f_range=None):
     """把 DRT 峰列表调成恰好 K 个，作为**初值候选**。
 
     峰数不一致是常态（DRT 的正则化强度、峰重叠、窗口边界都会影响峰数），
     所以不能因为"峰数对不上"就放弃播种：
-      · K 比峰数多 → 把面积最大的峰在 ln τ 上对称**劈开**（默认各偏 0.25
-        decade），面积对半分。这正好对应"DRT 把两个近邻峰合并了"的情形。
+      · K 比峰数多 → 先看 `pk_all` 里**被窗口/面积规则弃掉**的峰能不能复用
+        （`pk_all` 非空时；F1）。复用顺序按「与已有峰的 |Δln f| 最小」——
+        即离界面最近的那个窗外过程，而不是面积最大的那个。
+      · 复用不够才把面积最大的峰在 ln τ 上对称**劈开**（默认各偏 0.25
+        decade），面积对半分。这对应"DRT 把两个近邻峰合并了"的情形。
+      · `edge_fallback=True`（只在重试路径开）时，没有可复用的峰就把元件
+        放到频窗边缘（f_min/10^0.3 或 f_max*10^0.3），而不是劈最大峰——
+        劈峰会直接把初值送进错误的盆地（FIX_SPEC F1，证据 c25）。
       · K 比峰数少 → 把 ln τ 上**最近的一对**合并（面积相加、位置按面积加权）。
 
+    默认（pk_all=None, edge_fallback=False）与旧行为**逐位相同**：这两个开关
+    只在「候选采样未过线、需要重试」时启用，不污染 24 条已合格的条目。
     这只是给 NUTS 一个更好的起点，**不改变先验范围**——后验仍可自由跑到
     别处。劈开/合并哪一侧，由 LOO 在多个 K 之间比较，不是这里定的。
     """
@@ -884,6 +894,29 @@ def adjust_peaks(pk, K, dsplit: float = 0.5):
     if not comps:
         return None
     comps.sort(key=lambda c: -c["R"])
+    # ---- F1 ①：优先复用被弃掉的峰（窗外 / 面积过小）----
+    if len(comps) < K and pk_all:
+        used = {(round(c["f"], 12), round(c["R"], 12)) for c in comps}
+        spare = [dict(f=float(p["f_peak_Hz"]), R=float(p["R_ohm"]))
+                 for p in pk_all
+                 if (round(float(p["f_peak_Hz"]), 12),
+                     round(float(p["R_ohm"]), 12)) not in used]
+        while len(comps) < K and spare:
+            def _near(s):
+                return min(abs(np.log(s["f"] / c["f"])) for c in comps)
+            j = int(np.argmin([_near(s) for s in spare]))
+            comps.append(spare.pop(j))
+            comps.sort(key=lambda c: -c["R"])
+    # ---- F1 ②：仍缺峰时，重试路径放窗边，默认路径劈最大峰 ----
+    if len(comps) < K and edge_fallback and f_range is not None:
+        lo, hi = float(f_range[0]), float(f_range[1])
+        while len(comps) < K:
+            # 哪一端更空就往哪一端放（按现有峰到两端的 ln 距离取大者）
+            d_lo = min(abs(np.log(c["f"] / lo)) for c in comps)
+            d_hi = min(abs(np.log(hi / c["f"])) for c in comps)
+            f_edge = lo / 10 ** 0.3 if d_lo >= d_hi else hi * 10 ** 0.3
+            comps.append(dict(f=f_edge, R=0.5 * min(c["R"] for c in comps)))
+            comps.sort(key=lambda c: -c["R"])
     while len(comps) < K:
         c = comps[0]                       # 面积最大者
         hi = dict(f=c["f"] * 10 ** (dsplit / 2), R=c["R"] / 2)
@@ -903,14 +936,19 @@ def adjust_peaks(pk, K, dsplit: float = 0.5):
     return comps
 
 
-def init_values(pk, res, K, zeta_fixed=1.0, ad_init=None):
+def init_values(pk, res, K, zeta_fixed=1.0, ad_init=None, pk_all=None,
+                edge_fallback: bool = False, f_range=None):
     """DRT 峰 → 模型初值（约束空间）。K 与峰数不一致时先 adjust_peaks。
 
     ad_init：`bm_ad.inv_from_lowfreq` 的返回（M4 接线）。只有显式传入且
     `init_reliable=True` 才播种 Rad/tau_ad —— 不可靠时宁可从先验中位数
     起步（§7.3：初值只影响采样效率，不影响后验）。
+
+    `pk_all` / `edge_fallback` / `f_range`：F1 重试路径用（复用被窗口弃掉的
+    峰、必要时放窗边）。默认 None/False，与旧行为逐位相同。
     """
-    comps = adjust_peaks(pk, K)
+    comps = adjust_peaks(pk, K, pk_all=pk_all,
+                         edge_fallback=edge_fallback, f_range=f_range)
     if not comps:
         return None
     R = np.clip(np.array([c["R"] for c in comps], float), 1e-2, None)
@@ -2956,6 +2994,60 @@ def save_out(stem, f, Z, res, pres, include_L, zeta, tips, K_sel_note,
     return js
 
 
+# --------------------------------------------------------------------------
+# 重试路径（FIX_SPEC 2026-12-07 的 F1 + F2）
+#
+# 文档给的账本（24 + c19 + c24 + c25 = 27/39 双命中）是**离线单例拼接**，
+# 而且明确要求这两条不设全局默认：
+#   · 全局 ta=0.95 会把 c21 的 R̂ 从 1.006 推到 1.668（必须配 F4 有序参数化，
+#     本轮不采用 F4）；
+#   · F1（窗边/复用窗外峰初值）只在「K 比 DRT 峰多」时才有区别。
+# 所以这里只做**重试**：某个 K 的采样没过线（R̂/ESS/发散），才用 ta=0.95 +
+# 窗外峰初值重跑一次，取更好的那个。24 条已合格的条目根本不进这条路径。
+# --------------------------------------------------------------------------
+RETRY_TA = 0.95
+RETRY_MAX_PER_SPECTRUM = 3
+# **默认关闭**，`BMDRT_RETRY=1` 才开。2026-12-11 实测 c24（真 K=2、判成 K=1）
+# 打开后 K 仍判 1，耗时 256 s → 496 s：c24 的 DRT 只给 2 个可用峰、0 个弃峰，
+# F1 在 K=2 上无事可做，剩下只有 ta=0.95 单独起作用，救不回来。文档里 c24 那条
+# 是「手工取 basin A 的中位当初值」，不是通用规则能复现的。
+RETRY_ENABLED = (str(os.environ.get("BMDRT_RETRY", "")).strip().lower()
+                 in ("1", "true", "yes", "on"))
+
+
+def _sampling_failed(r) -> bool:
+    """采样层是否没过线（只看 R̂ / ESS / 发散，不看物理与结构判据）。
+
+    不把「触顶」（frac_cap）算进来：ta 调高只会让树更深、更容易触顶，
+    拿它当重试触发条件会越重试越糟。
+    """
+    try:
+        rh, bm, nd = r.get("rhat_max"), r.get("bulk_min"), r.get("ndiv")
+        if rh is not None and np.isfinite(rh) and rh >= 1.01:
+            return True
+        if bm is not None and np.isfinite(bm) and bm <= 400:
+            return True
+        if nd is not None and int(nd) > 0:
+            return True
+    except Exception:                              # noqa: BLE001
+        return False
+    return False
+
+
+def _retry_better(new, old) -> bool:
+    """重试结果是否更值得留：先比采样分级，同级再比 elpd。"""
+    g_new = int(new.get("grade", 0) or 0)
+    g_old = int(old.get("grade", 0) or 0)
+    if g_new != g_old:
+        return g_new > g_old
+    e_new, e_old = new.get("elpd"), old.get("elpd")
+    try:
+        e_new, e_old = float(e_new), float(e_old)
+    except (TypeError, ValueError):
+        return False
+    return np.isfinite(e_new) and (not np.isfinite(e_old) or e_new > e_old)
+
+
 def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
         include_L=None, zeta="1.0", dry=False, quick=False, ta=None,
         diffusion=None, kk_mode="gate", kk_opts=None, diag=None,
@@ -3178,6 +3270,7 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
         init_reliable 时并入播种（见 init_values）。
         """
         res_list = []
+        retry_left = RETRY_MAX_PER_SPECTRUM
         for K in (list(k_list) if k_list else ks):
             init = init_values(pk, pres, K, ad_init=ad_init) if pk else None
             print(f"\n  --- K={K} 拟合中（播种={'是' if init else '否'}"
@@ -3187,6 +3280,42 @@ def run(path, K_force=None, krange=None, wide=False, kmax=K_MAX,
                         diffusion=diffusion_use, diag=diag,
                         sigma_floor=sigma_floor, adsorption=adsorption_use,
                         sigma=sigma_fixed)
+            # ---- F1+F2 重试路径：只在采样没过线时启用，默认关（BMDRT_RETRY=1）----
+            if RETRY_ENABLED and retry_left > 0 and _sampling_failed(r):
+                retry_left -= 1
+                init2 = (init_values(pk, pres, K, ad_init=ad_init,
+                                     pk_all=pk_all, edge_fallback=True,
+                                     f_range=(float(f.min()), float(f.max())))
+                         if pk else None)
+                kw2 = dict(kw)
+                kw2["target_accept"] = RETRY_TA
+                print(f"      ↻ 采样未过线（R̂={r['rhat_max']:.3f} "
+                      f"bulk={r['bulk_min']:.0f} div={r['ndiv']}）"
+                      f"→ 重试：ta={RETRY_TA} + 窗外峰初值"
+                      f"（剩余重试 {retry_left}）")
+                try:
+                    r2 = fit_one(f, Z, K, include_L, zeta, init=init2, kw=kw2,
+                                 seed=kw.get("seed", KW["seed"]),
+                                 diffusion=diffusion_use, diag=diag,
+                                 sigma_floor=sigma_floor,
+                                 adsorption=adsorption_use,
+                                 sigma=sigma_fixed)
+                    if _retry_better(r2, r):
+                        r2["retry"] = f"ta={RETRY_TA}+窗外峰初值"
+                        r2["retry_from"] = dict(
+                            rhat_max=r["rhat_max"], bulk_min=r["bulk_min"],
+                            ndiv=r["ndiv"], grade=r["grade"], elpd=r["elpd"])
+                        r = r2
+                        print(f"      ↻ 重试采用：R̂={r['rhat_max']:.3f} "
+                              f"bulk={r['bulk_min']:.0f} div={r['ndiv']} "
+                              f"→ 分级 {r['grade']}")
+                    else:
+                        print(f"      ↻ 重试未更优（R̂={r2['rhat_max']:.3f} "
+                              f"bulk={r2['bulk_min']:.0f} "
+                              f"grade={r2['grade']}），保留原结果")
+                except Exception as _e:            # noqa: BLE001
+                    print(f"      ↻ 重试失败（{type(_e).__name__}: {_e}），"
+                          f"保留原结果")
             print(f"      {r['t']:.0f}s  R̂max={r['rhat_max']:.3f} "
                   f"bulk={r['bulk_min']:.0f} tail={r['tail_min']:.0f} "
                   f"div={r['ndiv']} 触顶={r['tds']['frac_cap'] * 100:.1f}% "
