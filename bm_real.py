@@ -717,14 +717,20 @@ def loo_pointwise(ll):
     两处防御（2026-12，用户实测面板报
     `ImportError: cannot import name 'convert_to_dataset' from 'arviz.data'`）：
       ① **入口自检**：arviz 是否可用、`loo` / `from_dict` 是否真能导入。
-         早先 `from arviz.data import convert_to_dataset` 四处都在（源码里
-         确实有），真正出错的是 xarray 拿 `Dataset` 子类时 shape 解析失败，
-         报错串恰好指向 `arviz.data`。这里先确认模块本身没问题，把
-         "环境缺包" 与 "这条谱的数据有问题" 分开，避免同一个错误文案误导。
+         该报错的真实根因是**安装版 arviz/data/ 被打包脚本误删**（Inno 的
+         `Excludes: "data\*"` 匹配到了任意层级的 data 目录），`arviz.data`
+         退化成 unknown location 的命名空间包；不是 xarray 的 shape 问题。
+         这里把"环境缺包"与"这条谱的数据有问题"分开，避免误导。
       ② **形状校验**：`ll` 必须是 (draw, obs) 或 (chain, draw, obs)；
          链轴/样本轴反了会让 arviz 把链数当样本数，LOO 结果不可信且不报错。
     """
-    import arviz as az
+    try:
+        import arviz as az
+    except ImportError as e:
+        raise ImportError(
+            f"arviz 导入失败：{e}。若提示 'convert_to_dataset ... unknown "
+            f"location'，说明安装版 arviz/data/ 不完整，请检查 "
+            f"runtime/Lib/site-packages/arviz/data/__init__.py") from e
     if not (hasattr(az, "loo") and hasattr(az, "from_dict")):
         raise ImportError(f"arviz {getattr(az, '__version__', '?')} 缺少 loo/from_dict")
     try:                                       # 显式确认 convert_to_dataset 在

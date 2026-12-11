@@ -48,9 +48,13 @@ Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; 整个 sidecar 目录原样打包；portable.flag / data 不进安装包
+; 整个 sidecar 目录原样打包；portable.flag / installed.flag 不进安装包
 ; （安装模式由 installed.flag 切到 %LOCALAPPDATA%\bmdrt_fit）。
-Source: "..\dist\bmdrt_fit_sidecar\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "portable.flag,data\*,installed.flag"
+; 不要写 Excludes: "data\*"：recursesubdirs 下它会匹配任意层级的 data 目录，
+; 把 runtime\Lib\site-packages\arviz\data\ 一起删掉，安装版 import arviz
+; 就报 "cannot import name 'convert_to_dataset' from 'arviz.data'
+; (unknown location)"（2026-12-07 实测）。构建产物本来就没有顶层 data\。
+Source: "..\dist\bmdrt_fit_sidecar\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "portable.flag,installed.flag"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\{#AppLauncher}"""; WorkingDir: "{app}"; IconFilename: "{app}\bmdrt_fit.ico"

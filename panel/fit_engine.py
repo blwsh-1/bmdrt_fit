@@ -783,7 +783,7 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
     # 收敛判据：1e-9 与 1e-11 的 Rwp 差 <1e-5 个百分点（实测），
     # 但 nfev 少一半以上。1e-11 已在双精度极限附近空转。
     nfev_cap = int(min(3000, max(800, 160*m['nparam'])))
-    best = None; costs = []; conv_flags = []
+    best = None; costs = []; conv_flags = []; start_sols = []
     for k in range(n_tot):
         if k < len(starts):
             p0 = starts[k]
@@ -796,6 +796,7 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
         except Exception:
             continue
         costs.append(sol.cost)
+        start_sols.append(sol.x.copy())
         # T02：逐起点记录收敛状态（scipy 语义：status=0 为 max_nfev 用尽
         # 且无改进，success=False）。此前只按 sol.cost 选 best，未收敛解
         # 与收敛解无区别地参与排名和采纳。
@@ -814,6 +815,10 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
     if best is None:                    # 全部起点异常：退回初值
         raise RuntimeError(f'{model} 所有起点优化失败')
     costs = np.array(costs)
+    # 多解诊断（2026-12-09）：记录每个收敛起点的参数，供 decide 判断
+    # 「近优但参数不同」的解簇。纯记账——不改变 best 的选择与任何判据。
+    # canonical 化（按 tau 排序）由诊断侧做，这里只存原始向量。
+    all_starts_p = np.array(start_sols) if start_sols else None
     opt = dict(converged=bool(getattr(best, 'success', True))
                and int(getattr(best, 'status', 1)) != 0,
                success=bool(getattr(best, 'success', True)),
@@ -841,7 +846,8 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
     rss_w = 2.0*float(best.cost)
     bic = float(n*np.log(max(rss_w/n, 1e-30))+k*np.log(n))
     out = dict(model=model, params=m['unpack'](p), p=p, rmse=rmse, bic=bic,
-               zmodel=zm, opt=opt)
+               zmodel=zm, opt=opt, all_starts_p=all_starts_p,
+               all_starts_cost=costs)
     if not opt['converged']:
         # 与 bmdrt 链同一键名（2103 行同款）：decide 的采纳池据此把未收敛
         # 候选排除在「全池最优」基准外，候选页 verdict 也据此写明剔除原因。
@@ -1042,6 +1048,88 @@ def _tau_list(p):
     ids = sorted({int(k[1:]) for k in p if re.fullmatch(r'R\d+', k)
                   and f'Q{k[1:]}' in p and f'n{k[1:]}' in p})
     return ids, [(p[f'R{i}']*p[f'Q{i}'])**(1.0/p[f'n{i}']) for i in ids]
+
+
+# ---------------------------------------------------------------------------
+# 多起点解簇诊断（2026-12-09）：纯记账，不改判型
+#
+# frac_best 只统计「落在最优 1% 的起点比例」，分不清两种完全不同的情况：
+#   ① 所有起点收敛到同一个解（唯一解，健康）；
+#   ② 多个起点收敛到参数差很远的近优解（多解，参数不可信）。
+# 本函数按参数特征聚类，只在 ② 时报「近优多解」。关键：必须先 canonical
+# 化（按 τ 排序），否则 K 弧的 R1↔R2 排列对称性会让每条 K2 都假判多解
+# ——已在 14 条 MoO3 谱上验证（`ls_diagnostics/reports/辨识度诊断验证报告.md`）。
+# 只输出告警文本，不进 hard 门，不参与 BIC。
+# ---------------------------------------------------------------------------
+SIG_CLUSTER_RWP_TOL = 1.5   # 近优：Rwp <= 1.5 × 最优
+SIG_CLUSTER_DIST = 0.45     # 参数对数空间距离阈值
+SIG_CLUSTER_MIN_SIZE = 2    # 少于此起点的簇视为数值噪声
+
+
+def _signature_diagnose(g):
+    """Return a warning string if >=2 substantive near-optimal solution clusters."""
+    P = g.get('all_starts_p')
+    C = g.get('all_starts_cost')
+    if P is None or C is None or len(P) < 4:
+        return None
+    P = np.asarray(P, float)
+    C = np.asarray(C, float)
+    k = P.shape[1]
+    n_arc = max(0, (k - 1) // 3)
+
+    def canon(p):
+        if n_arc == 0:
+            return np.asarray(p, float)
+        taus = [(max(p[1 + 3 * i], 1e-9) * max(p[2 + 3 * i], 1e-15))
+                ** (1.0 / max(p[3 + 3 * i], 0.3)) for i in range(n_arc)]
+        order = sorted(range(n_arc), key=lambda i: -taus[i])
+        out = [p[0]]
+        for i in order:
+            out += [p[1 + 3 * i], p[2 + 3 * i], p[3 + 3 * i]]
+        return np.asarray(out)
+
+    def feats(p):
+        if n_arc == 0:
+            return np.log(np.maximum(np.abs(p), 1e-30))
+        out = [np.log(max(p[0], 1e-9))]
+        for i in range(n_arc):
+            R, Q, n_ = p[1 + 3 * i], p[2 + 3 * i], p[3 + 3 * i]
+            tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
+            out += [np.log(max(R, 1e-9)), np.log(max(tau, 1e-12)), np.log(n_)]
+        return np.asarray(out)
+
+    best_c = float(np.min(C))
+    # cost is 0.5*sum(res^2); rwp ratio ~ sqrt(cost ratio), hence square the tol
+    cand = [canon(P[i]) for i in range(len(P))
+            if C[i] <= best_c * SIG_CLUSTER_RWP_TOL ** 2]
+    if len(cand) < SIG_CLUSTER_MIN_SIZE * 2:
+        return None
+    F = [feats(q) for q in cand]
+
+    def dist(a, b):
+        return float(np.sqrt(np.mean((F[a] - F[b]) ** 2)))
+
+    clusters = [0]  # cluster id per candidate
+    members = [[0]]  # member indices per cluster
+    for i in range(1, len(F)):
+        # single-linkage: distance to nearest member of each cluster
+        nearest_ci, nearest_d = 0, np.inf
+        for ci, mem in enumerate(members):
+            d = min(dist(i, j) for j in mem)
+            if d < nearest_d:
+                nearest_ci, nearest_d = ci, d
+        if nearest_d <= SIG_CLUSTER_DIST:
+            clusters.append(nearest_ci)
+            members[nearest_ci].append(i)
+        else:
+            clusters.append(len(members))
+            members.append([i])
+    sizes = {c: len(mem) for c, mem in enumerate(members)}
+    n_sub = sum(1 for v in sizes.values() if v >= SIG_CLUSTER_MIN_SIZE)
+    if n_sub >= 2:
+        return (f'近优多解（{n_sub} 簇参数不同的解，'
+                '参数不可信；仅供诊断，不影响采纳）')
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -1539,8 +1627,13 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                 if _fa < f_lo/2.0:
                     hard.append(f'弧尾外推（最慢过程峰位 {_fa:.3g} Hz < '
                                 f'f_min/2={f_lo/2:.3g} Hz）')
+        # 多解诊断：纯告警，不剔除。见 _signature_diagnose 注释。
+        _sig = _signature_diagnose(dg)
+        if _sig:
+            warn.append(_sig)
         diag[m] = dict(hard=hard, warn=warn, peak_out=peak_out,
-                       tau_sep=tau_sep, rs_dev=rs_dev)
+                       tau_sep=tau_sep, rs_dev=rs_dev,
+                       signature=_sig)
 
     # ---- 弧尾超窗（所有候选的主峰都在窗口外）----
     # 不再一刀切 NONE：f_peak 贴在最低频，只说明「弧没闭合」，不说明「一定
@@ -1742,11 +1835,24 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
     # 返回里带 gates=diag（逐候选的 hard/warn/peak_out/tau_sep）：决策过程是
     # 「哪道门拦了谁」，只给一句 reason 说不清 16 个候选的全貌；诊断脚本和以后
     # 的候选明细面板都从这里取，不进 state（server 只挑固定字段落盘）。
+    # 低频可靠性记账（2026-12-09）：用 chosen 最慢过程的峰位相对 f_min 的
+    # 距离作只读指标，不做额外拟合。已完成的全谱窗口扫描见 ls_diagnostics/
+    # （14 谱验证：7 条从一开始低频不可信，与 DRT 边缘峰互证）。
+    _lfr = 'unknown'
+    if f_lo is not None and chosen in fits:
+        _chosen_params = fits[chosen].get('params') or {}
+        _ts = _slow_tau(_chosen_params)
+        if _ts:
+            _fa = 1.0 / (2 * np.pi * _ts)
+            _ratio = _fa / f_lo
+            _lfr = ('reliable' if _ratio >= 1.0 else
+                    ('near_edge' if _ratio >= 0.5 else 'extrapolated'))
     return dict(chosen=chosen, reason=reason, winner=winner, dbic=dbic,
                 tau_sep=cd['tau_sep'], tau_ok=True,
                 stab_ok=not diag[winner]['hard'], arc_closed=arc_closed,
                 rs_dev_pct=cd['rs_dev'], ranking=ranking, keep=keep,
-                pruned=pruned, adopt=adopt, gates=diag, style='bmdrt')
+                pruned=pruned, adopt=adopt, gates=diag, style='bmdrt',
+                low_f_reliability=_lfr)
 
 
 def _decide_classic(fits, z, rs_hf, f_peak, fallback, allow_extrapolate):
@@ -2149,6 +2255,16 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     if prune_notes and dec.get('reason'):
         # 让结果表的 reason 列能看出「哪些 K 是被剪掉的」而不是「没跑」
         dec['reason'] += '；C4 剪枝跳过 ' + '、'.join(prune_notes)
+        # 扩散顶替弧的告警（2026-12-09，probe_usurp.py 证实）：
+        # 真值 K3、τ 间距 0.7–1.0 dec 时，K2 的参数相关会触发 C4 剪枝，
+        # 更高 K 的「无扩散」档没机会参赛，K2+W 常以 BIC 最优胜出——
+        # 此时 W 顶替了被剪掉的第三个弧，不是真扩散。只告警不改判型。
+        _ch_k = _k_of(dec.get('chosen') or '')
+        _ch_d = MODELS.get(dec.get('chosen'), {}).get('diffusion')
+        if _ch_k and _ch_d and any(f'K{_ch_k+1}' in s for s in prune_notes):
+            dec['reason'] += ('；注意：采纳的是 K%d+扩散而 K%d 被剪枝，'
+                              '扩散可能顶替一个未被拟合的弧（参数不可信）'
+                              % (_ch_k, _ch_k + 1))
     if look_note and dec.get('reason'):
         # 前瞻剪枝的口径单独说一句：它是「按 BIC 打平线算出来的」，不是经验阈值
         dec['reason'] += '；' + look_note

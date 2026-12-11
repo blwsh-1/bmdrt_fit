@@ -185,6 +185,20 @@ def copy_vc_runtime(dist: Path) -> None:
     print(f"[build] vc runtime: {', '.join(versions)} (from System32)")
 
 
+def verify_runtime(dist: Path) -> None:
+    """构建后检查关键第三方文件，把「缺包」挡在安装之前。
+
+    2026-12-07 安装版 arviz/data 被 Inno 的 Excludes 误删，
+    import arviz 直接报 unknown location；这里保证 sidecar 产物本身完整。
+    """
+    site = dist / "runtime" / "Lib" / "site-packages"
+    critical = ("arviz/data/__init__.py", "arviz/data/converters.py",
+                "numpyro/__init__.py")
+    missing = [rel for rel in critical if not (site / rel).is_file()]
+    if missing:
+        raise SystemExit("[build] runtime 缺少关键文件：" + ", ".join(missing))
+
+
 def build(reuse_runtime: bool) -> None:
     cached_runtime = None
     if DIST.exists():
@@ -237,6 +251,7 @@ def build(reuse_runtime: bool) -> None:
 
     # jaxlib 额外依赖 MSVCP140（embeddable 不自带），见函数 docstring
     copy_vc_runtime(DIST)
+    verify_runtime(DIST)
 
     # ---- 说明与标记
     for name in ("LICENSE", "README.md"):
