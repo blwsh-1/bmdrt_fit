@@ -341,6 +341,216 @@ def select_lambda(system, lambda_method='gcv', lam=1e-3,
                                 score=float(scores[i]))
 
 
+def _curve_from_solution(system, x, mode='pyDRTtools', curve_size=None):
+    """系数向量 → γ(logτ) 曲线 + Rp。
+
+    `drt_gaussian` 与 `drt_persistence` 共用这一处映射：MC 重采样要重解
+    50 次系数，如果各自写一遍 exp(-(εΔ)²) 的映射，两处口径迟早漂移，
+    峰位对不上就成了「持久性低」的假象。
+    """
+    offset, m = system['offset'], system['m']
+    coefficients = np.asarray(x, float)[offset:]
+    log_c, eps = system['log_c'], system['epsilon']
+    if curve_size is None:
+        curve_size = 10 * m if mode == 'pyDRTtools' else 4 * m + 1
+    if mode == 'pyDRTtools':
+        lo, hi = log_c[0] - 0.5 * np.log(10), log_c[-1] + 0.5 * np.log(10)
+    else:
+        lo, hi = log_c[0], log_c[-1]
+    lg = np.linspace(lo, hi, curve_size)
+    if system['basis'] == 'pwl':
+        a = np.r_[log_c[0] - (log_c[1] - log_c[0]), log_c[:-1]]
+        b = np.r_[log_c[1:], log_c[-1] + (log_c[-1] - log_c[-2])]
+        gamma = _hat_basis(lg, log_c) @ coefficients
+        rp = float(np.sum(coefficients * 0.5 * (b - a)))
+    else:
+        gamma = np.exp(-((eps * (lg[:, None] - log_c[None, :])) ** 2)) @ coefficients
+        rp = float(np.sum(coefficients) * np.sqrt(np.pi) / eps)
+    return lg, gamma, rp, coefficients
+
+
+def _peak_positions(lg, gamma, rel_prom=0.03):
+    """γ(logτ) 上的峰位（只给位置/高度/prominence，不算区间与 R）。
+
+    阈值与 `analyze_peaks` 同口径：prominence ≥ rel_prom × max(γ)。
+    """
+    g = np.asarray(gamma, float)
+    if not len(g) or not np.isfinite(g).any():
+        return []
+    gmax = float(np.max(g))
+    if not (gmax > 0):
+        return []
+    idx, props = find_peaks(g, prominence=rel_prom * gmax)
+    dlg = float(lg[1] - lg[0]) if len(lg) > 1 else 0.0
+    out = []
+    for k, i in enumerate(idx):
+        i = int(i)
+        # 亚网格细化：γ 网格是离散的（pyDRTtools 模式约 0.1 dec 一格），
+        # 不做抛物线插值的话同一峰在所有重采样里都落在同一格，τ 的
+        # 2.5–97.5% 区间会退化成零宽度——看起来像「极稳」，实际是分辨率。
+        delta = 0.0
+        if 0 < i < len(g) - 1:
+            y0, y1, y2 = float(g[i-1]), float(g[i]), float(g[i+1])
+            den = y0 - 2.0*y1 + y2
+            if den < 0:                       # 凹峰才插值
+                delta = float(np.clip(0.5*(y0 - y2)/den, -0.5, 0.5))
+        lgt = float(lg[i]) + delta*dlg
+        out.append(dict(i=i, delta=delta, log10_tau=float(lgt/np.log(10)),
+                        tau=float(np.exp(lgt)), height=float(g[i]),
+                        prominence=float(props['prominences'][k])))
+    return out
+
+
+def _relative_noise(f, Z, res, noise='auto', noise_rel=None):
+    """标定重采样用的相对模量噪声 k（σ_i = k·|Z_i|）。
+
+    三种来源，返回值里必须带 source，否则「92% 重现率」以后没人能复现：
+      · 数值      —— 调用方直接给 k（noise='manual' 或 noise_rel 非空）
+      · 'kk'      —— Lin-KK 残差（模型无关，首选）
+      · 'auto'    —— KK 可用就用 KK；不可用退回本次 DRT 的残差
+                     （模型相关，会把噪声估小，须在结果里标明）
+    """
+    f = np.asarray(f, float)
+    Z = np.asarray(Z, complex)
+    if noise_rel is not None:
+        return float(noise_rel), 'manual', ''
+    if str(noise).lower() in ('kk', 'auto'):
+        try:
+            import bm_kk
+            g = bm_kk.lin_kk(f, Z)
+            err = np.asarray(g['res_re'], float) + 1j*np.asarray(g['res_im'], float)
+            k = float(np.sqrt(np.mean(np.abs(err) ** 2)))
+            if np.isfinite(k) and k > 0:
+                return k, 'kk', f"Lin-KK M={g.get('M')} 相对残差 RMS"
+        except Exception as e:                      # noqa: BLE001
+            if str(noise).lower() == 'kk':
+                raise
+            note = f'KK 不可用（{type(e).__name__}），退回 DRT 残差'
+    else:
+        note = ''
+    k = float(res.get('relative_rmse') or 0.0)
+    if not (np.isfinite(k) and k > 0):
+        k = 1e-3
+    return k, 'drt_residual', (note + '；模型相关，噪声被低估' if note else
+                               '模型相关，噪声被低估')
+
+
+def drt_persistence(f, Z, n_mc=50, noise='auto', noise_rel=None,
+                    delta_dex=0.15, seed=0, lam=1e-3,
+                    mode='pyDRTtools', lambda_method='manual',
+                    derivative_order=1, shape_coeff=0.5, include_L=False,
+                    fast_dec=2, slow_dec=1, basis='gaussian',
+                    rel_prom=0.03, curve_size=None, return_replicas=False):
+    """MC 峰持久性：给定噪声模型下，每个 DRT 峰在重采样中的重现率。
+
+    做法（与 ADAPT-ECM 的 `monte_carlo_persistence` 同思路，口径自定）：
+      1. 名义解：按 `lambda_method` 选一次 λ，之后**所有重采样固定这个 λ**。
+         不固定就会变成「λ 选择 + 噪声」两件事混在一起，重现率没有意义。
+      2. 噪声：默认取 Lin-KK 相对残差（模型无关），不可用才退回 DRT 残差。
+         逐点 σ_i = k·|Z_i|/√2 加在实部与虚部上，使模量扰动的量级为 k·|Z_i|。
+      3. 每个重采样重解一次（A、M、λ 都不变，只换 b，所以是一次 NNLS）。
+      4. 匹配：重采样峰与名义峰的 |Δlog10 τ| ≤ delta_dex 记一次命中；
+         未命中任何名义峰的重采样峰计为「多出来的峰」。
+
+    返回的 `persistence` 是**条件概率**：只在上述噪声假设下成立，不能当
+    「该峰物理存在」的证据。`noise_model` 与 `noise_rel` 必须随结果落盘。
+
+    复杂度：一次 NNLS 约几毫秒（n≈60），50 次重采样约 0.2–1 s/谱。
+    """
+    f = np.asarray(f, float)
+    Z = np.asarray(Z, complex)
+    n_mc = int(max(1, min(int(n_mc), 2000)))
+    delta_dex = float(max(1e-3, delta_dex))
+
+    system = build_system(f, Z, mode=mode, shape_coeff=shape_coeff,
+                          derivative_order=derivative_order,
+                          include_L=include_L, fast_dec=fast_dec,
+                          slow_dec=slow_dec, basis=basis)
+    A, M, b = system['A'], system['M'], system['b']
+    chosen, sel = select_lambda(system, lambda_method, lam)
+    amp = max(float(np.max(np.abs(b))), 1e-300)
+    H = A.T @ A + chosen * M
+    x0 = _solve_nn(H, A.T @ (b / amp)) * amp
+    lg, g0, rp, _ = _curve_from_solution(system, x0, mode, curve_size)
+    nominal = _peak_positions(lg, g0, rel_prom)
+    rel_rmse = float(np.linalg.norm(A @ x0 - b) / np.linalg.norm(b))
+
+    k, noise_src, noise_note = _relative_noise(system['f'], system['Z'],
+                                               dict(relative_rmse=rel_rmse),
+                                               noise=noise, noise_rel=noise_rel)
+    zs = system['Z']
+    sigma = k * np.abs(zs) / np.sqrt(2.0)
+    rng = np.random.default_rng(int(seed))
+
+    n_hit = np.zeros(len(nominal), int)
+    tau_hits = [[] for _ in nominal]
+    counts = []
+    spurious = []
+    n_ok = n_fail = 0
+    replicas = []
+    for _ in range(n_mc):
+        zk = zs + sigma * (rng.standard_normal(zs.size)
+                           + 1j*rng.standard_normal(zs.size))
+        bk = np.concatenate([zk.real, zk.imag])
+        try:
+            xk = _solve_nn(H, A.T @ (bk / amp)) * amp
+            _, gk, _, _ = _curve_from_solution(system, xk, mode, curve_size)
+        except Exception:                           # noqa: BLE001
+            n_fail += 1
+            continue
+        pk = _peak_positions(lg, gk, rel_prom)
+        n_ok += 1
+        counts.append(len(pk))
+        used = set()
+        for j, nom in enumerate(nominal):
+            best, bd = None, np.inf
+            for m_, p_ in enumerate(pk):
+                d = abs(p_['log10_tau'] - nom['log10_tau'])
+                if d <= delta_dex and d < bd:
+                    best, bd = m_, d
+            if best is not None:
+                n_hit[j] += 1
+                tau_hits[j].append(pk[best]['log10_tau'])
+                used.add(best)
+        spurious.append(len(pk) - len(used))
+        if return_replicas:
+            replicas.append([p_['log10_tau'] for p_ in pk])
+
+    peaks = []
+    for j, nom in enumerate(nominal):
+        frac = float(n_hit[j] / n_ok) if n_ok else float('nan')
+        if tau_hits[j]:
+            lo, hi = np.percentile(np.asarray(tau_hits[j], float), [2.5, 97.5])
+            tau_lo, tau_hi = float(10.0**lo), float(10.0**hi)
+        else:
+            tau_lo = tau_hi = float('nan')
+        # 分档只是描述重现性，不是物理判据；阈值固定写在文档里，避免各处自造
+        label = ('高' if frac >= 0.90 else '中' if frac >= 0.60 else '低')
+        peaks.append(dict(index=len(peaks) + 1, tau=nom['tau'],
+                          f=1.0 / (2*np.pi*nom['tau']),
+                          log10_tau=nom['log10_tau'],
+                          height=nom['height'], prominence=nom['prominence'],
+                          persistence=frac, label=label,
+                          n_hit=int(n_hit[j]),
+                          tau_lo=tau_lo, tau_hi=tau_hi))
+
+    cnt = np.asarray(counts, int) if counts else np.array([0])
+    return dict(peaks=peaks, n_nominal=len(nominal),
+                n_mc=n_mc, n_ok=int(n_ok), n_fail=int(n_fail),
+                noise_model=noise_src, noise_rel=float(k),
+                noise_note=noise_note, delta_dex=delta_dex,
+                lambda_=float(chosen), lambda_method=str(lambda_method),
+                lambda_selection=sel, rel_rmse=rel_rmse, rp=rp,
+                peak_count_median=float(np.median(cnt)),
+                peak_count_p05=float(np.percentile(cnt, 5)),
+                peak_count_p95=float(np.percentile(cnt, 95)),
+                spurious_mean=(float(np.mean(spurious)) if spurious else 0.0),
+                replicas=replicas if return_replicas else None,
+                mode=str(mode), basis=str(system['basis']),
+                derivative_order=int(derivative_order),
+                include_L=bool(include_L), rel_prom=float(rel_prom))
+
+
 def drt_gaussian(f, Z, mode='pyDRTtools', lam=1e-3,
                  lambda_method='manual', derivative_order=1,
                  shape_coeff=0.5, include_L=False,
@@ -364,7 +574,6 @@ def drt_gaussian(f, Z, mode='pyDRTtools', lam=1e-3,
     y = _solve_nn(H, g)
     x = y * amp
     offset, m = system['offset'], system['m']
-    coefficients = x[offset:]
     rs = float(x[0])
     L = float(x[1]) if include_L else 0.0
     fitted = A @ x
@@ -372,29 +581,14 @@ def drt_gaussian(f, Z, mode='pyDRTtools', lam=1e-3,
     rmse = float(np.sqrt(np.mean(resid ** 2)))
     relative = float(np.linalg.norm(resid) / np.linalg.norm(b))
 
-    log_c, eps = system['log_c'], system['epsilon']
-    if curve_size is None:
-        curve_size = 10 * m if mode == 'pyDRTtools' else 4 * m + 1
-    if mode == 'pyDRTtools':
-        lo, hi = log_c[0] - 0.5 * np.log(10), log_c[-1] + 0.5 * np.log(10)
-    else:
-        lo, hi = log_c[0], log_c[-1]
-    lg = np.linspace(lo, hi, curve_size)
-    if system['basis'] == 'pwl':
-        lo = np.r_[log_c[0] - (log_c[1] - log_c[0]), log_c[:-1]]
-        hi = np.r_[log_c[1:], log_c[-1] + (log_c[-1] - log_c[-2])]
-        gamma = _hat_basis(lg, log_c) @ coefficients
-        rp = float(np.sum(coefficients * 0.5 * (hi - lo)))
-    else:
-        # (nc, m) → γ
-        gamma = np.exp(-((eps * (lg[:, None] - log_c[None, :])) ** 2)) @ coefficients
-        rp = float(np.sum(coefficients) * np.sqrt(np.pi) / eps)
+    lg, gamma, rp, coefficients = _curve_from_solution(system, x, mode, curve_size)
     tau = np.exp(lg)
     return dict(tau=tau, gamma=gamma, coefficients=coefficients,
                 solution=x, rs=rs, inductance=L, rp=rp, rmse=rmse,
                 relative_rmse=relative, lambda_=chosen,
-                lambda_selection=sel, epsilon=eps, centers=np.exp(log_c),
-                log_centers=log_c, mode=mode, basis=system['basis'],
+                lambda_selection=sel, epsilon=system['epsilon'],
+                centers=np.exp(system['log_c']),
+                log_centers=system['log_c'], mode=mode, basis=system['basis'],
                 derivative_order=derivative_order,
                 f=system['f'], Z=system['Z'], fitted=fitted,
                 warnings=[])

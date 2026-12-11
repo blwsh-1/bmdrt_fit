@@ -1307,6 +1307,7 @@ if($('autobudget'))$('autobudget').addEventListener('change',syncAutoBudgetInput
 syncAutoBudgetInputs();
 $('engine').onchange=()=>{updateEngine();fillFamilies();};
 if($('bayessig'))$('bayessig').addEventListener('change',updateEngine);
+
 updateEngine();
 let lastSpecSig='', lastResSig='';
 // 服务端一旦把 inf/nan 写进 JSON（字面量 Infinity/NaN），JSON.parse 会整段拒绝，
@@ -1598,6 +1599,12 @@ function poll(id){
         if(selectedIds().length)show('compare');
       });
       return;
+    }
+    if(j.state==='cancelled'){
+      stopFitFake();$('progtxt').textContent=`已取消（完成 ${j.done}/${j.total} 条）`;
+      msg($('fmsg'),`已取消：完成 ${j.done}/${j.total} 条`+((j.errors||[]).length?'；'+j.errors.join(' | '):''),true);
+      $('st').textContent='就绪';
+      refresh();return;
     }
     if(j.state==='error'){
       stopFitFake();$('progtxt').textContent='拟合失败';

@@ -11,6 +11,8 @@
   GET  /api/spectra         已导入谱列表
   POST /api/fit             批量拟合（后台线程，返回 job id；models 可填 V/NA）
   GET  /api/job?id=         进度
+  POST /api/job/cancel {id} 取消 job：不再开始下一条谱，已完成的结果保留
+                            （单条谱内部不可中断，state 置 cancelled）
   GET  /api/results         结果表（参数 + 门判据）
   GET  /api/candidates?id=  候选模型页：全池候选 + AICc/Δ + 可辨识性判定
   GET  /api/plot?kind=&ids=&data=&fit=&order=
@@ -20,6 +22,11 @@
                                   tafel / rpol（模型无关特征对比）
   GET  /api/drtpeaks?ids=&drtlambda=&drtgrid=&drtlmode=&order=&drtL=
                             DRT 逐峰表：积分电阻/λ 敏感性/窗口边缘/内部峰
+  GET  /api/drtpersist?ids=&nmc=&noise=&rel=&dex=&drtlmode=...
+                            MC 峰持久性：噪声重采样下每个峰的再现率 +
+                            τ 的 2.5–97.5% 区间 + 峰数分布 + 多出的峰数
+                            （只读，不改结果；persistence 是条件概率，
+                             必须连同 noise_model / noise_rel 一起解读）
   GET  /api/export?ids=&what=&fmt=&header=&fitall=&model=
                             导出：ids=all|a|b（| 分隔）；what=summary,params,
                             nyquist,bode,resid,drt,peaks,kk,rpol；fmt=xlsx|zip|csv；
@@ -620,12 +627,21 @@ def _run_fit(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
 
 def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                    allow_extrapolate=False, custom_spec=None):
+    cancelled = False
     try:
         with LOCK:
             STATE['jobs'][job_id]['state'] = 'running'
             STATE['jobs'][job_id]['total'] = len(ids)
         done = []
         for i, sid in enumerate(ids):
+            # 取消只在**谱与谱之间**生效：单条谱内部的 LS 多起点 / NUTS 采样
+            # 没有中断点，硬杀会留下半截结果。所以这里查到标志就停在这一条
+            # 之前，已完成的结果原样保留，done 报实际完成数而不是 total。
+            with LOCK:
+                if STATE['jobs'][job_id].get('cancel'):
+                    cancelled = True
+            if cancelled:
+                break
             with LOCK:
                 rec = STATE['spectra'].get(sid)
             if rec is None:
@@ -765,6 +781,9 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                               (round(float(out['dec']['dbic']), 2)
                                if np.isfinite(out['dec']['dbic']) else None)),
                         adopt=(out['dec'].get('adopt') or None),
+                        # 低频可靠性只读诊断（2026-12-09）：reliable/near_edge/
+                        # extrapolated，不参与判型，仅提示参数是否靠外推。
+                        low_f_reliability=out['dec'].get('low_f_reliability'),
                         Rs_hf=round(out['Rs_hf'], 4),
                         Rpol=round(out['Rpol'], 4),
                         f_peak=round(out['f_peak'], 4),
@@ -801,8 +820,16 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                 STATE['jobs'][job_id]['done'] = i+1
                 STATE['jobs'][job_id]['current'] = sid
         with LOCK:
-            STATE['jobs'][job_id].update(state='done', done=len(ids),
-                                         finished=time.time(), results=done)
+            STATE['jobs'][job_id].update(
+                state=('cancelled' if cancelled else 'done'),
+                done=(len(done) if cancelled else len(ids)),
+                finished=time.time(), results=done,
+                cancelled=bool(cancelled))
+        if cancelled:
+            with LOCK:
+                STATE['jobs'][job_id]['errors'].append(
+                    f'已取消：完成 {len(done)}/{len(ids)} 条（'
+                    f'单条谱内部不可中断，停在当前谱之前）')
         sw = _save_warn()
         if sw:
             with LOCK:
@@ -1623,6 +1650,62 @@ def _mm_opt(opts, key):
     return v / 25.4 if v > 0 else None
 
 
+def _nice_upper(v):
+    """把坐标上限抬到一个整齐刻度（1/1.2/1.5/2/2.5/3/4/5/6/8 ×10^k）。"""
+    if not np.isfinite(v) or v <= 0:
+        return v
+    e = math.floor(math.log10(v))
+    for m in (1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0):
+        if v <= m * 10**e:
+            return m * 10**e
+    return 10.0**(e + 1)
+
+
+def _nyquist_limit(recs, ratio=3.0):
+    """Nyquist 等比例轴上限；**只在真的出现离群长尾时**才返回数值。
+
+    为什么需要：一条 OCV 阻塞谱的尾巴可以比半圆高一个数量级，autoscale
+    会把所有半圆压成贴着横轴的一条线——图没画错，是坐标被一个点定了。
+
+    判据（与 ElectrochemMaster 的 robust axis limit 同思路，阈值自定）：
+    若 全谱最大坐标 > max(各谱最大值的中位数×ratio, 全体 p95×2.5)，
+    认定存在离群尾，把上限收到核心尺度（中位数×1.15 与 p95×1.35 取大）；
+    否则返回 None，保持 autoscale——正常谱不该被这条规则改坐标。
+
+    有负的 Z' 时直接放弃（等比例轴从 0 起会把负区裁掉，那种谱留给 autoscale）。
+    """
+    vals, per_max = [], []
+    for rec in recs:
+        zr = np.asarray(rec.get('z_all') or rec.get('z') or [], float)
+        zi = np.asarray(rec.get('zi_all') or rec.get('zi') or [], float)
+        if not zr.size or not zi.size:
+            continue
+        if float(np.nanmin(zr)) < 0:
+            return None
+        v = np.concatenate([zr, -zi])
+        v = v[np.isfinite(v) & (v >= 0)]
+        if not v.size:
+            continue
+        vals.append(v)
+        per_max.append(float(np.max(v)))
+    if not vals:
+        return None
+    n = len(vals)
+    if n < 2:
+        # 单条谱的尾巴就是它自己的信息（阻塞尾/扩散尾要看形状），不裁。
+        return None
+    allv = np.concatenate(vals)
+    abs_max = float(np.max(allv))
+    # 核心尺度：≥3 条取各谱最大值的中位数（单条离群谱不会污染中位）；
+    # 只有 2 条时取较小者——由「干净的那条」定义半圆尺度。
+    core = float(np.median(per_max)) if n >= 3 else float(np.min(per_max))
+    if not (core > 0):
+        return None
+    if abs_max <= core * 5.0:
+        return None
+    return _nice_upper(core * 1.6)
+
+
 def _fig(kind, nrows=1, sharex=False, height=None):
     """按图种取画幅。height 覆盖高度（电路图按层数长高）。
 
@@ -2077,6 +2160,13 @@ def _draw(kind, ids, opts, meta=None):
             ax.set_title('Nyquist Plot — 多条谱对比（数据点 + 采纳拟合）'
                          if gm in ('', 'auto')
                          else f"Nyquist Plot — 多条谱对比（统一模型：{gm}）")
+        # 离群尾把半圆压平时才收坐标；正常谱保持 autoscale。
+        # 「出图样式」里 nyqclip=0 可关掉这条规则。
+        if str(opts.get('nyqclip', '1')).lower() not in ('0', 'false', 'no', 'off'):
+            _lim = _nyquist_limit(use)
+            if _lim:
+                ax.set_xlim(0.0, _lim)
+                ax.set_ylim(0.0, _lim)
         _legend(ax, opts, ncol=2)
     elif kind == 'candall':
         # 候选叠图（05 候选模型页）：一条谱的实测点 + 全部候选拟合曲线。
@@ -2106,6 +2196,11 @@ def _draw(kind, ids, opts, meta=None):
         ax.set_title(f"Nyquist — {Path(rec['name']).stem} — "
                      + ('指定候选' if picked else '全部候选')
                      + f"（{len(order)} 条）")
+        if str(opts.get('nyqclip', '1')).lower() not in ('0', 'false', 'no', 'off'):
+            _lim = _nyquist_limit([rec])
+            if _lim:
+                ax.set_xlim(0.0, _lim)
+                ax.set_ylim(0.0, _lim)
         # 图例固定放左上：弧顶在右上，数据点全在弧上，左上这块是空的；
         # 用默认的 _legend（居中偏上）会压在弧顶的数据点上。
         _legend(ax, opts, loc='upper left', ncol=1,
@@ -2801,6 +2896,86 @@ class Handler(BaseHTTPRequestHandler):
                     rows.append(dict(id=sid, name=rec.get('name', sid),
                                      error=f'{type(e).__name__}: {e}', peaks=[]))
             return self._json({'ok': True, 'rows': rows, 'params': pkw})
+        if u.path == '/api/drtpersist':
+            """MC 峰持久性：给定噪声模型下每个 DRT 峰的重现率（只读）。
+
+            与 /api/drtpeaks 同一套 DRT 参数，另加：
+              nmc=50      重采样次数（上限 2000）
+              noise=auto  auto|kk|manual；auto=KK 可用就用 KK，否则退回 DRT 残差
+              rel=        手动相对噪声（noise=manual 或给了它就直接用它）
+              dex=0.15    峰匹配容差（log10 τ）
+              seed=0
+            返回的 persistence 是**条件概率**（只在 noise_model 假设下成立），
+            noise_model / noise_rel 必须跟着结果一起展示，否则数字无法复现。
+            """
+            ids_raw = one('ids')
+            ids = ([x for x in ids_raw.split('|') if x] if '|' in ids_raw
+                   else [x for x in ids_raw.split(',') if x])
+
+            def _num3(key, dflt):
+                try:
+                    return float(one(key, str(dflt)))
+                except ValueError:
+                    return float(dflt)
+            try:
+                pL = one('drtL', '0').lower() in ('1', 'true', 'yes', 'on')
+            except Exception:
+                pL = False
+            pkw = dict(lam=_num3('drtlambda', 1e-3),
+                       mode=str(one('drtgrid', 'pyDRTtools')),
+                       lambda_method=str(one('drtlmode', 'cv1se')).lower(),
+                       derivative_order=int(_num3('order', 1)),
+                       shape_coeff=_num3('drtshape', 0.5),
+                       include_L=pL,
+                       fast_dec=_num3('drtfastdec', 2),
+                       slow_dec=_num3('drtslowdec', 1),
+                       basis=('pwl' if str(one('drtmodel', 'gauss')).lower()
+                              in ('pwl', 'piecewise', 'piecewise_linear')
+                              else 'gaussian'))
+            if pkw['derivative_order'] not in (1, 2):
+                pkw['derivative_order'] = 1
+            if pkw['basis'] == 'pwl' and pkw['mode'] not in ('padded',):
+                pkw['mode'] = 'pyDRTtools'
+            noise = str(one('noise', 'auto')).lower()
+            rel_raw = one('rel', '')
+            noise_rel = None
+            if rel_raw not in ('', 'nan'):
+                try:
+                    noise_rel = float(rel_raw)
+                except ValueError:
+                    noise_rel = None
+            if noise_rel is not None and noise_rel <= 0:
+                noise_rel = None
+            if noise_rel is not None:
+                noise = 'manual'
+            n_mc = int(max(1, min(2000, _num3('nmc', 50))))
+            dex = float(max(1e-3, _num3('dex', 0.15)))
+            seed = int(_num3('seed', 0))
+            from drt_gaussian import drt_persistence
+            rows = []
+            for sid in ids:
+                rec = _result(sid)
+                if rec is None:
+                    continue
+                t0 = time.time()
+                try:
+                    f = np.asarray(rec['f'], float)
+                    z = np.asarray(rec['z'], float) + 1j*np.asarray(rec['zi'], float)
+                    r = drt_persistence(f, z, n_mc=n_mc, noise=noise,
+                                        noise_rel=noise_rel, delta_dex=dex,
+                                        seed=seed, **pkw)
+                    r['id'] = sid
+                    r['name'] = rec.get('name')
+                    r['elapsed_s'] = round(time.time() - t0, 3)
+                    rows.append(r)
+                except Exception as e:
+                    rows.append(dict(id=sid, name=rec.get('name', sid),
+                                     error=f'{type(e).__name__}: {e}',
+                                     peaks=[]))
+            return self._json({'ok': True, 'rows': rows,
+                               'params': dict(pkw, n_mc=n_mc, noise=noise,
+                                              noise_rel=noise_rel, dex=dex,
+                                              seed=seed)})
         if u.path == '/api/export':
             """导出：范围 / 内容 / 格式 / 表头都由前端传，默认「勾选的全部表」。
 
@@ -3020,6 +3195,7 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 STATE['jobs'][job_id] = dict(id=job_id, state='queued', total=len(ids),
                                              done=0, current='', errors=[],
+                                             cancel=False, cancelled=False,
                                              started=time.time())
                 _prune_jobs()
             th = threading.Thread(target=_run_fit,
@@ -3152,6 +3328,31 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({'ok': True, 'mask': mask,
                                'note': '重新拟合后生效',
                                **({'persist_error': sw} if sw else {})})
+        if u.path == '/api/job/cancel':
+            """请求取消一个正在跑的拟合 job（幂等）。
+
+            语义是「不再开始下一条谱」，不是「立刻停」：单条谱内部的 LS
+            多起点 / NUTS 采样没有中断点。已完成的结果全部保留，job 的
+            done 报实际完成数，state 置 'cancelled'。
+            """
+            try:
+                body = json.loads(raw.decode('utf-8') or '{}')
+            except Exception:
+                body = {}
+            jid = str(body.get('id') or one('id', '') or '')
+            with LOCK:
+                j = STATE['jobs'].get(jid)
+                if j is None:
+                    return self._json({'ok': False, 'error': 'job 不存在'}, 404)
+                if j.get('state') in ('done', 'error', 'cancelled'):
+                    return self._json({'ok': True, 'job': j,
+                                       'note': 'job 已结束，无需取消'})
+                j['cancel'] = True
+                j['cancel_at'] = time.time()
+                snap = dict(j)
+            return self._json({'ok': True, 'job': snap,
+                               'note': '取消已登记：将在当前这条谱结束后生效'
+                                       '（单条谱内部不可中断）'})
         if u.path == '/api/set_condition':
             try:
                 body = json.loads(raw.decode('utf-8'))
