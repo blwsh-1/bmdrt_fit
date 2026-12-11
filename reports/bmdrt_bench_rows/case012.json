@@ -1,1 +1,1 @@
-{"case": 12, "K_true": 1, "diff_true": "none", "layout": "close", "noise": 0.01, "seed": 232, "secs": 825.8, "status": "converged", "K_got": 1, "diff_got": "none", "grade": 2, "elpd": -22.30924584541079, "err": null, "mech_status": "guard_degraded", "K_ok": true, "diff_ok": true}
+{"case": 12, "K_true": 1, "diff_true": "none", "layout": "close", "noise": 0.01, "seed": 232, "secs": 135.4, "status": "converged", "K_got": 1, "diff_got": "none", "grade": 2, "elpd": -22.30924584541079, "err": null, "mech_status": "guard_degraded", "K_ok": true, "diff_ok": true}

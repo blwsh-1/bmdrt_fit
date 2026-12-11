@@ -1,0 +1,2306 @@
+{
+  "MoO3-OER-0.7V": {
+    "K1": {
+      "best_rwp": 2.059,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 2.059,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 0.39811,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.059,
+          "se_med": 0.015,
+          "se_max": 0.026
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.687,
+          "se_med": 0.022,
+          "se_max": 0.038
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.303,
+          "se_med": 0.033,
+          "se_max": 0.061
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.131,
+          "se_med": 0.053,
+          "se_max": 0.1
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.262,
+          "se_med": 0.086,
+          "se_max": 0.167
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 2.341,
+          "se_med": 0.095,
+          "se_max": 0.183
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 4.789,
+          "se_med": 0.109,
+          "se_max": 0.21
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 6.746,
+          "se_med": 0.125,
+          "se_max": 0.241
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 7.435,
+          "se_med": 0.141,
+          "se_max": 0.274
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 2.965,
+      "cluster": {
+        "n_clusters": 3,
+        "n_substantive": 2,
+        "n_cand": 24,
+        "max_dist": 3.574,
+        "best_rwp": 2.06,
+        "cluster_sizes": [
+          15,
+          1,
+          8
+        ],
+        "verdict": "multi_signature"
+      },
+      "window_verdict": "low_f_unreliable_from_start",
+      "suggested_f_min": 0.1,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.965,
+          "se_med": 0.188,
+          "se_max": 74.721
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 2.195,
+          "se_med": 0.104,
+          "se_max": 33.422
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 2.48,
+          "se_med": 0.093,
+          "se_max": 12.82
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 3.213,
+          "se_med": 0.088,
+          "se_max": 3.93
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 2.787,
+          "se_med": 0.068,
+          "se_max": 0.952
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.995,
+          "se_med": 0.135,
+          "se_max": 0.471
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.215,
+          "se_med": 0.102,
+          "se_max": 0.725
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.44,
+          "se_med": 0.459,
+          "se_max": 35.413
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.442,
+          "se_med": 1.588,
+          "se_max": 131.247
+        }
+      ]
+    }
+  },
+  "MoO3-OER-0.8V": {
+    "K1": {
+      "best_rwp": 1.528,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 1.528,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 0.39811,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 1.528,
+          "se_med": 0.012,
+          "se_max": 0.019
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 0.868,
+          "se_med": 0.017,
+          "se_max": 0.028
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 0.984,
+          "se_med": 0.026,
+          "se_max": 0.047
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 0.98,
+          "se_med": 0.044,
+          "se_max": 0.083
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.558,
+          "se_med": 0.081,
+          "se_max": 0.157
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 2.416,
+          "se_med": 0.098,
+          "se_max": 0.189
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 5.183,
+          "se_med": 0.111,
+          "se_max": 0.215
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 7.087,
+          "se_med": 0.127,
+          "se_max": 0.245
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 7.585,
+          "se_med": 0.143,
+          "se_max": 0.277
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 2.932,
+      "cluster": {
+        "n_clusters": 2,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 2.352,
+        "best_rwp": 2.836,
+        "cluster_sizes": [
+          23,
+          1
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_unreliable_from_start",
+      "suggested_f_min": 0.1,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.932,
+          "se_med": 0.108,
+          "se_max": 40.635
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.855,
+          "se_med": 0.072,
+          "se_max": 18.486
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 2.152,
+          "se_med": 0.063,
+          "se_max": 8.201
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.62,
+          "se_med": 0.063,
+          "se_max": 2.871
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 2.196,
+          "se_med": 0.057,
+          "se_max": 0.805
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.761,
+          "se_med": 0.106,
+          "se_max": 0.445
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.324,
+          "se_med": 0.118,
+          "se_max": 1.004
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.701,
+          "se_med": 0.504,
+          "se_max": 38.597
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.499,
+          "se_med": 2.551,
+          "se_max": 231.146
+        }
+      ]
+    }
+  },
+  "MoO3-OER-0.9V": {
+    "K1": {
+      "best_rwp": 2.3,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 2.3,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 1.5849,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.3,
+          "se_med": 0.007,
+          "se_max": 0.009
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.787,
+          "se_med": 0.008,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.956,
+          "se_med": 0.01,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.46,
+          "se_med": 0.012,
+          "se_max": 0.017
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 3.052,
+          "se_med": 0.016,
+          "se_max": 0.025
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 3.602,
+          "se_med": 0.024,
+          "se_max": 0.041
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 3.906,
+          "se_med": 0.043,
+          "se_max": 0.08
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 3.798,
+          "se_med": 0.119,
+          "se_max": 0.231
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 3.318,
+          "se_med": 0.144,
+          "se_max": 0.281
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 0.992,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 23,
+        "max_dist": 0.0,
+        "best_rwp": 0.992,
+        "cluster_sizes": [
+          23
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_unreliable_from_start",
+      "suggested_f_min": 0.1,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 0.992,
+          "se_med": 0.021,
+          "se_max": 2.14
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 0.89,
+          "se_med": 0.021,
+          "se_max": 1.644
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.133,
+          "se_med": 0.021,
+          "se_max": 1.317
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 0.995,
+          "se_med": 0.032,
+          "se_max": 2.253
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 0.451,
+          "se_med": 0.043,
+          "se_max": 0.555
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.377,
+          "se_med": 0.044,
+          "se_max": 0.687
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.465,
+          "se_med": 0.051,
+          "se_max": 0.798
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 0.8,
+          "se_med": 0.091,
+          "se_max": 0.709
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 0.91,
+          "se_med": 0.504,
+          "se_max": 1.048
+        }
+      ]
+    }
+  },
+  "MoO3-OER-1.0V": {
+    "K1": {
+      "best_rwp": 3.418,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 3.418,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 25.119,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 3.418,
+          "se_med": 0.009,
+          "se_max": 0.01
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 3.169,
+          "se_med": 0.009,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 2.994,
+          "se_med": 0.009,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.853,
+          "se_med": 0.009,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 2.755,
+          "se_med": 0.01,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 2.696,
+          "se_med": 0.011,
+          "se_max": 0.015
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 2.646,
+          "se_med": 0.012,
+          "se_max": 0.018
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 2.578,
+          "se_med": 0.015,
+          "se_max": 0.024
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 2.464,
+          "se_med": 0.02,
+          "se_max": 0.034
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 2.794,
+      "cluster": {
+        "n_clusters": 2,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 5.84,
+        "best_rwp": 2.794,
+        "cluster_sizes": [
+          1,
+          23
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 1.5849,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.794,
+          "se_med": 0.096,
+          "se_max": 0.131
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 2.504,
+          "se_med": 0.087,
+          "se_max": 0.141
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 2.272,
+          "se_med": 0.083,
+          "se_max": 0.156
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.066,
+          "se_med": 0.08,
+          "se_max": 0.192
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.993,
+          "se_med": 2.192,
+          "se_max": 2.565
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.827,
+          "se_med": 3.483,
+          "se_max": 4.661
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.668,
+          "se_med": 3.898,
+          "se_max": 6.624
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.505,
+          "se_med": 3.193,
+          "se_max": 4.317
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.354,
+          "se_med": 3.484,
+          "se_max": 9.529
+        }
+      ]
+    }
+  },
+  "MoO3-OER-1.1V": {
+    "K1": {
+      "best_rwp": 2.862,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 2.862,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_residual_band",
+      "suggested_f_min": 0.19953,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.862,
+          "se_med": 0.01,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 2.268,
+          "se_med": 0.009,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.825,
+          "se_med": 0.008,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.536,
+          "se_med": 0.008,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.418,
+          "se_med": 0.008,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.4,
+          "se_med": 0.009,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.446,
+          "se_med": 0.01,
+          "se_max": 0.015
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.521,
+          "se_med": 0.012,
+          "se_max": 0.019
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.596,
+          "se_med": 0.015,
+          "se_max": 0.025
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 1.861,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 23,
+        "max_dist": 0.0,
+        "best_rwp": 1.861,
+        "cluster_sizes": [
+          23
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 3.1623,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 1.861,
+          "se_med": 0.057,
+          "se_max": 0.17
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.406,
+          "se_med": 0.056,
+          "se_max": 0.163
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.091,
+          "se_med": 0.059,
+          "se_max": 0.156
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 0.889,
+          "se_med": 0.069,
+          "se_max": 0.146
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 0.823,
+          "se_med": 0.09,
+          "se_max": 0.137
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.562,
+          "se_med": 1.348,
+          "se_max": 5.481
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.428,
+          "se_med": 1.131,
+          "se_max": 4.608
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 0.382,
+          "se_med": 1.064,
+          "se_max": 4.337
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 0.366,
+          "se_med": 1.023,
+          "se_max": 4.16
+        }
+      ]
+    }
+  },
+  "MoO3-OER-1.2V": {
+    "K1": {
+      "best_rwp": 4.0,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 4.0,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_residual_band",
+      "suggested_f_min": 0.19953,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 4.0,
+          "se_med": 0.028,
+          "se_max": 0.033
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 3.103,
+          "se_med": 0.019,
+          "se_max": 0.024
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 2.457,
+          "se_med": 0.015,
+          "se_max": 0.019
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.808,
+          "se_med": 0.011,
+          "se_max": 0.015
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.437,
+          "se_med": 0.01,
+          "se_max": 0.014
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.209,
+          "se_med": 0.01,
+          "se_max": 0.014
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.091,
+          "se_med": 0.01,
+          "se_max": 0.015
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.088,
+          "se_med": 0.011,
+          "se_max": 0.017
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.143,
+          "se_med": 0.014,
+          "se_max": 0.021
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 1.19,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 1.19,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 3.1623,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 1.19,
+          "se_med": 0.029,
+          "se_max": 0.381
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.067,
+          "se_med": 0.026,
+          "se_max": 0.298
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.018,
+          "se_med": 0.022,
+          "se_max": 0.285
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.032,
+          "se_med": 0.042,
+          "se_max": 0.22
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 0.857,
+          "se_med": 0.046,
+          "se_max": 0.264
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.81,
+          "se_med": 0.057,
+          "se_max": 0.336
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.814,
+          "se_med": 0.078,
+          "se_max": 0.398
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 0.57,
+          "se_med": 0.916,
+          "se_max": 1.296
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 0.475,
+          "se_med": 0.426,
+          "se_max": 0.845
+        }
+      ]
+    }
+  },
+  "MoO3-OER-1.3V": {
+    "K1": {
+      "best_rwp": 10.26,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 10.26,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_residual_band",
+      "suggested_f_min": 0.19953,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 10.26,
+          "se_med": 0.075,
+          "se_max": 0.096
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 6.285,
+          "se_med": 0.055,
+          "se_max": 0.068
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 4.025,
+          "se_med": 0.044,
+          "se_max": 0.053
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.716,
+          "se_med": 0.034,
+          "se_max": 0.042
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 2.153,
+          "se_med": 0.024,
+          "se_max": 0.031
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.816,
+          "se_med": 0.02,
+          "se_max": 0.027
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.625,
+          "se_med": 0.018,
+          "se_max": 0.026
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.472,
+          "se_med": 0.018,
+          "se_max": 0.026
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.368,
+          "se_med": 0.019,
+          "se_max": 0.028
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 2.656,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 23,
+        "max_dist": 0.0,
+        "best_rwp": 2.656,
+        "cluster_sizes": [
+          23
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_unreliable_from_start",
+      "suggested_f_min": 0.1,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.656,
+          "se_med": 0.061,
+          "se_max": 0.847
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 2.21,
+          "se_med": 0.076,
+          "se_max": 0.711
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.887,
+          "se_med": 0.069,
+          "se_max": 0.391
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.657,
+          "se_med": 0.086,
+          "se_max": 0.504
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.637,
+          "se_med": 0.05,
+          "se_max": 0.346
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.448,
+          "se_med": 0.058,
+          "se_max": 0.41
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.411,
+          "se_med": 0.061,
+          "se_max": 0.57
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.366,
+          "se_med": 0.068,
+          "se_max": 0.85
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.259,
+          "se_med": 1.01,
+          "se_max": 3.342
+        }
+      ]
+    }
+  },
+  "MoO3-环氧化-0.7V": {
+    "K1": {
+      "best_rwp": 3.69,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 3.69,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 12.589,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 3.69,
+          "se_med": 0.107,
+          "se_max": 0.207
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.9,
+          "se_med": 0.124,
+          "se_max": 0.239
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 2.004,
+          "se_med": 0.129,
+          "se_max": 0.25
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 3.117,
+          "se_med": 0.142,
+          "se_max": 0.274
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 5.292,
+          "se_med": 0.156,
+          "se_max": 0.302
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 7.598,
+          "se_med": 0.172,
+          "se_max": 0.334
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 9.315,
+          "se_med": 0.186,
+          "se_max": 0.361
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 9.68,
+          "se_med": 0.204,
+          "se_max": 0.397
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 8.586,
+          "se_med": 0.231,
+          "se_max": 0.449
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 5.242,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 17,
+        "max_dist": 0.0,
+        "best_rwp": 3.274,
+        "cluster_sizes": [
+          17
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_unreliable_from_start",
+      "suggested_f_min": 0.1,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 5.242,
+          "se_med": 0.195,
+          "se_max": 12.871
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 4.62,
+          "se_med": 0.146,
+          "se_max": 4.177
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 4.0,
+          "se_med": 0.116,
+          "se_max": 1.412
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.982,
+          "se_med": 0.112,
+          "se_max": 0.558
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.1,
+          "se_med": 0.161,
+          "se_max": 0.642
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.458,
+          "se_med": 0.229,
+          "se_max": 1.299
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.728,
+          "se_med": 0.849,
+          "se_max": 49.752
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 2.306,
+          "se_med": 1.182,
+          "se_max": 58.412
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 2.398,
+          "se_med": 1.75,
+          "se_max": 71.315
+        }
+      ]
+    }
+  },
+  "MoO3-环氧化-0.8V": {
+    "K1": {
+      "best_rwp": 3.838,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 3.838,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 0.39811,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 3.838,
+          "se_med": 0.014,
+          "se_max": 0.021
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 4.334,
+          "se_med": 0.019,
+          "se_max": 0.03
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 4.762,
+          "se_med": 0.027,
+          "se_max": 0.047
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 5.256,
+          "se_med": 0.047,
+          "se_max": 0.086
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 5.766,
+          "se_med": 0.114,
+          "se_max": 0.22
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 5.077,
+          "se_med": 0.144,
+          "se_max": 0.28
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 7.751,
+          "se_med": 0.15,
+          "se_max": 0.292
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 8.662,
+          "se_med": 0.158,
+          "se_max": 0.306
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 7.189,
+          "se_med": 0.165,
+          "se_max": 0.321
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 1.155,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 21,
+        "max_dist": 0.0,
+        "best_rwp": 1.155,
+        "cluster_sizes": [
+          21
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_unreliable_from_start",
+      "suggested_f_min": 0.1,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 1.155,
+          "se_med": 0.021,
+          "se_max": 1.9
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 0.818,
+          "se_med": 0.025,
+          "se_max": 2.118
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 0.819,
+          "se_med": 0.125,
+          "se_max": 16.017
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 0.766,
+          "se_med": 0.219,
+          "se_max": 24.205
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 0.599,
+          "se_med": 0.652,
+          "se_max": 64.43
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.57,
+          "se_med": 1.517,
+          "se_max": 144.046
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.697,
+          "se_med": 3.025,
+          "se_max": 274.389
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.03,
+          "se_med": 7.318,
+          "se_max": 387.388
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.448,
+          "se_med": 24.007,
+          "se_max": 1057.646
+        }
+      ]
+    }
+  },
+  "MoO3-环氧化-0.9V": {
+    "K1": {
+      "best_rwp": 6.062,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 6.062,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 6.3096,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 6.062,
+          "se_med": 0.008,
+          "se_max": 0.01
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 4.387,
+          "se_med": 0.008,
+          "se_max": 0.01
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 3.319,
+          "se_med": 0.008,
+          "se_max": 0.01
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.325,
+          "se_med": 0.009,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 2.189,
+          "se_med": 0.011,
+          "se_max": 0.016
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 2.692,
+          "se_med": 0.014,
+          "se_max": 0.023
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 3.104,
+          "se_med": 0.022,
+          "se_max": 0.038
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 2.911,
+          "se_med": 0.04,
+          "se_max": 0.074
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 2.21,
+          "se_med": 0.097,
+          "se_max": 0.188
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 2.514,
+      "cluster": {
+        "n_clusters": 2,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.585,
+        "best_rwp": 2.514,
+        "cluster_sizes": [
+          23,
+          1
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 0.79433,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.514,
+          "se_med": 0.061,
+          "se_max": 0.085
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 0.718,
+          "se_med": 0.065,
+          "se_max": 0.227
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 0.353,
+          "se_med": 0.107,
+          "se_max": 0.27
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 0.394,
+          "se_med": 0.113,
+          "se_max": 0.192
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 0.43,
+          "se_med": 0.188,
+          "se_max": 0.232
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.561,
+          "se_med": 0.271,
+          "se_max": 0.493
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.759,
+          "se_med": 1.853,
+          "se_max": 17.773
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.282,
+          "se_med": 1.928,
+          "se_max": 128.872
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.593,
+          "se_med": 2.526,
+          "se_max": 10.103
+        }
+      ]
+    }
+  },
+  "MoO3-环氧化-1.1V": {
+    "K1": {
+      "best_rwp": 2.933,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 2.933,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_residual_band",
+      "suggested_f_min": 0.19953,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.933,
+          "se_med": 0.01,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 2.311,
+          "se_med": 0.009,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.934,
+          "se_med": 0.008,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.75,
+          "se_med": 0.008,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.693,
+          "se_med": 0.009,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.712,
+          "se_med": 0.01,
+          "se_max": 0.015
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.759,
+          "se_med": 0.012,
+          "se_max": 0.017
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.801,
+          "se_med": 0.014,
+          "se_max": 0.022
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.811,
+          "se_med": 0.018,
+          "se_max": 0.029
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 2.208,
+      "cluster": {
+        "n_clusters": 3,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 4.897,
+        "best_rwp": 2.208,
+        "cluster_sizes": [
+          22,
+          1,
+          1
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 0.39811,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.208,
+          "se_med": 0.076,
+          "se_max": 0.198
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.656,
+          "se_med": 0.077,
+          "se_max": 0.161
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.527,
+          "se_med": 3.526,
+          "se_max": 14.493
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.177,
+          "se_med": 2.953,
+          "se_max": 12.217
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 0.95,
+          "se_med": 2.63,
+          "se_max": 10.932
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.839,
+          "se_med": 2.479,
+          "se_max": 10.319
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.8,
+          "se_med": 2.398,
+          "se_max": 9.948
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 0.787,
+          "se_med": 2.299,
+          "se_max": 9.481
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 0.753,
+          "se_med": 2.115,
+          "se_max": 8.63
+        }
+      ]
+    }
+  },
+  "MoO3-环氧化-1.2V": {
+    "K1": {
+      "best_rwp": 4.465,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 4.465,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_residual_band",
+      "suggested_f_min": 0.19953,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 4.465,
+          "se_med": 0.027,
+          "se_max": 0.032
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 3.279,
+          "se_med": 0.018,
+          "se_max": 0.023
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 2.408,
+          "se_med": 0.013,
+          "se_max": 0.017
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.644,
+          "se_med": 0.01,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.286,
+          "se_med": 0.009,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.092,
+          "se_med": 0.009,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.019,
+          "se_med": 0.009,
+          "se_max": 0.014
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.048,
+          "se_med": 0.011,
+          "se_max": 0.016
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.119,
+          "se_med": 0.013,
+          "se_max": 0.02
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 1.247,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 1.247,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 0.79433,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 1.247,
+          "se_med": 0.018,
+          "se_max": 0.21
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 0.97,
+          "se_med": 0.017,
+          "se_max": 0.273
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 0.933,
+          "se_med": 0.017,
+          "se_max": 0.355
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 0.956,
+          "se_med": 0.045,
+          "se_max": 0.227
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 0.756,
+          "se_med": 0.05,
+          "se_max": 0.257
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.693,
+          "se_med": 0.065,
+          "se_max": 0.289
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.689,
+          "se_med": 0.092,
+          "se_max": 0.295
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 0.326,
+          "se_med": 0.47,
+          "se_max": 0.672
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 0.268,
+          "se_med": 0.28,
+          "se_max": 0.497
+        }
+      ]
+    }
+  },
+  "MoO3-环氧化-1.3V": {
+    "K1": {
+      "best_rwp": 8.121,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 8.121,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_residual_band",
+      "suggested_f_min": 0.19953,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 8.121,
+          "se_med": 0.067,
+          "se_max": 0.079
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 4.791,
+          "se_med": 0.049,
+          "se_max": 0.056
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 3.065,
+          "se_med": 0.039,
+          "se_max": 0.044
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.379,
+          "se_med": 0.029,
+          "se_max": 0.034
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.765,
+          "se_med": 0.02,
+          "se_max": 0.025
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 1.408,
+          "se_med": 0.016,
+          "se_max": 0.021
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 1.215,
+          "se_med": 0.014,
+          "se_max": 0.02
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.1,
+          "se_med": 0.014,
+          "se_max": 0.021
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.022,
+          "se_med": 0.015,
+          "se_max": 0.023
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 2.033,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 2.033,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_unreliable_from_start",
+      "suggested_f_min": 0.1,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 2.033,
+          "se_med": 0.051,
+          "se_max": 1.755
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 1.5,
+          "se_med": 0.059,
+          "se_max": 0.79
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 1.218,
+          "se_med": 0.046,
+          "se_max": 0.297
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 1.198,
+          "se_med": 0.057,
+          "se_max": 0.473
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 1.183,
+          "se_med": 0.035,
+          "se_max": 0.271
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 0.942,
+          "se_med": 0.038,
+          "se_max": 0.3
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 0.901,
+          "se_med": 0.051,
+          "se_max": 0.393
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 0.898,
+          "se_med": 0.077,
+          "se_max": 0.542
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 0.849,
+          "se_med": 4.937,
+          "se_max": 5.225
+        }
+      ]
+    }
+  },
+  "MoO3-环氧化-1V": {
+    "K1": {
+      "best_rwp": 4.382,
+      "cluster": {
+        "n_clusters": 1,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 0.0,
+        "best_rwp": 4.382,
+        "cluster_sizes": [
+          24
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 12.589,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 4.382,
+          "se_med": 0.009,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 4.161,
+          "se_med": 0.01,
+          "se_max": 0.011
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 3.955,
+          "se_med": 0.01,
+          "se_max": 0.012
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 3.686,
+          "se_med": 0.01,
+          "se_max": 0.013
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 3.594,
+          "se_med": 0.011,
+          "se_max": 0.015
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 3.612,
+          "se_med": 0.013,
+          "se_max": 0.018
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 3.49,
+          "se_med": 0.015,
+          "se_max": 0.023
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 3.269,
+          "se_med": 0.019,
+          "se_max": 0.032
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 2.876,
+          "se_med": 0.029,
+          "se_max": 0.052
+        }
+      ]
+    },
+    "K2": {
+      "best_rwp": 3.637,
+      "cluster": {
+        "n_clusters": 2,
+        "n_substantive": 1,
+        "n_cand": 24,
+        "max_dist": 6.96,
+        "best_rwp": 3.515,
+        "cluster_sizes": [
+          23,
+          1
+        ],
+        "verdict": "unique"
+      },
+      "window_verdict": "low_f_drives_fit",
+      "suggested_f_min": 12.589,
+      "scan": [
+        {
+          "frac": 1.0,
+          "f_min": 0.1,
+          "rwp": 3.637,
+          "se_med": 0.072,
+          "se_max": 0.191
+        },
+        {
+          "frac": 0.951,
+          "f_min": 0.1995,
+          "rwp": 3.346,
+          "se_med": 0.069,
+          "se_max": 0.208
+        },
+        {
+          "frac": 0.902,
+          "f_min": 0.3981,
+          "rwp": 3.051,
+          "se_med": 0.072,
+          "se_max": 0.256
+        },
+        {
+          "frac": 0.852,
+          "f_min": 0.7943,
+          "rwp": 2.64,
+          "se_med": 0.069,
+          "se_max": 0.298
+        },
+        {
+          "frac": 0.803,
+          "f_min": 1.5849,
+          "rwp": 2.41,
+          "se_med": 0.077,
+          "se_max": 0.34
+        },
+        {
+          "frac": 0.754,
+          "f_min": 3.1623,
+          "rwp": 2.302,
+          "se_med": 0.092,
+          "se_max": 0.389
+        },
+        {
+          "frac": 0.705,
+          "f_min": 6.3096,
+          "rwp": 2.058,
+          "se_med": 0.112,
+          "se_max": 0.385
+        },
+        {
+          "frac": 0.656,
+          "f_min": 12.589,
+          "rwp": 1.947,
+          "se_med": 0.55,
+          "se_max": 1.296
+        },
+        {
+          "frac": 0.607,
+          "f_min": 25.119,
+          "rwp": 1.621,
+          "se_med": 3.073,
+          "se_max": 4.848
+        }
+      ]
+    }
+  }
+}

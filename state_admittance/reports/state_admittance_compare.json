@@ -1,0 +1,38 @@
+[
+  {
+    "case": "MoO3-OER-1.0V",
+    "best": "Ln3",
+    "rwp": 2.042341495340607,
+    "Rp": -290.5870663212697,
+    "tau1": null,
+    "tau2": null,
+    "T2_over_4D": null
+  },
+  {
+    "case": "MoO3-环氧化-1V",
+    "best": "Ln3",
+    "rwp": 2.863485425354239,
+    "Rp": 111.5858808120445,
+    "tau1": null,
+    "tau2": null,
+    "T2_over_4D": null
+  },
+  {
+    "case": "MoO3-环氧化-0.9V",
+    "best": "Ln3",
+    "rwp": 2.4807030302965765,
+    "Rp": 47.71261193835864,
+    "tau1": null,
+    "tau2": null,
+    "T2_over_4D": null
+  },
+  {
+    "case": "MoO3-OER-0.9V",
+    "best": "Ln3",
+    "rwp": 2.0083129865770486,
+    "Rp": 36.515240742954056,
+    "tau1": null,
+    "tau2": null,
+    "T2_over_4D": null
+  }
+]
