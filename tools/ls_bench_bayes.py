@@ -66,7 +66,8 @@ def run_case(idx, layout, K, diff, noise, seed, budget='full'):
     row = dict(case=idx, K_true=truth['K'], diff_true=truth['diff'] or 'none',
                layout=truth['layout'], noise=truth['noise'], seed=truth['seed'],
                secs=None, status=None, K_got=None, diff_got=None,
-               grade=None, elpd=None, err=None, budget=budget)
+               grade=None, elpd=None, err=None, budget=budget,
+               retry_on=RETRY_ON)
     t0 = time.perf_counter()
     try:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -109,6 +110,10 @@ BUDGETS = {
     'full': None,
     'screen': dict(n_warmup=1500, n_samples=600, num_chains=2),
 }
+#: F1+F2 重试路径默认关（bm_real.RETRY_ENABLED）。跑基准时必须记进行里，
+#: 否则开了重试的行与没开的行混在同一张命中率表里，数字没有解释。
+RETRY_ON = str(os.environ.get('BMDRT_RETRY', '')).strip().lower() in (
+    '1', 'true', 'yes', 'on')
 
 
 def schedule(jobs, workers, budget='full'):
@@ -193,6 +198,10 @@ def report(results):
     import numpy as np
     import pandas as pd
     df = pd.DataFrame(results).sort_values('case')
+    if df.get('retry_on', pd.Series(dtype=bool)).nunique(dropna=False) > 1:
+        print('⚠ 本批混有开/关 F1+F2 重试的行，命中率不可直接解读')
+    if df.get('budget', pd.Series(dtype=str)).nunique(dropna=False) > 1:
+        print('⚠ 本批混有 full/screen 预算的行，命中率不可直接解读')
     csv = ROOT / 'reports' / 'ls_bench_bayes_rows.csv'
     df.to_csv(csv, index=False, encoding='utf-8-sig')
     n = len(df)
