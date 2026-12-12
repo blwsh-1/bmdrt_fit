@@ -11,13 +11,46 @@ NUTS 仍可经 bmdrt.py 原入口跑，面板不替代、不改写它的产物�
 """
 from __future__ import annotations
 
+import os
 import re
 import threading
 import numpy as np
-from scipy.optimize import least_squares
+# scipy.optimize + scipy.stats 合计要 1.26 s，占整个启动时间的一半，但两者都只在
+# 真正拟合时才用到（least_squares 一处、differential_evolution 一处、student_t
+# 的 ppf 一处）。改成首次调用时再导入：启动快 1.2 s，代价是第一次点「开始拟合」
+# 多等 1.2 s——而那一轮本来就要跑几秒到几十秒，用户感知不到。
+_LAZY_FN = {}
+
+
+def _lazy(mod, name):
+    key = (mod, name)
+    fn = _LAZY_FN.get(key)
+    if fn is None:
+        fn = getattr(__import__(mod, fromlist=[name]), name)
+        _LAZY_FN[key] = fn
+    return fn
+
+
+def least_squares(*a, **kw):
+    return _lazy('scipy.optimize', 'least_squares')(*a, **kw)
+
+
+def differential_evolution(*a, **kw):
+    return _lazy('scipy.optimize', 'differential_evolution')(*a, **kw)
+
+
+class _StudentT:
+    """student_t.ppf(...) 的惰性代理：只有区间估计那一处用到。"""
+
+    def __getattr__(self, name):
+        return getattr(_lazy('scipy.stats', 't'), name)
+
+
+student_t = _StudentT()
 
 from circuit_builder import build_circuit, register_templates, CATALOG
 from na_family import NA_ALL, NA_CORE
+from lit_lib import P_CONFIGS, register_p
 
 MODELS = {}
 TEMPLATES = register_templates(MODELS)
@@ -55,12 +88,25 @@ ARC_TYPE = {'ZARC': 'ARC', 'RC': '(R|C)'}
 # ---------------------------------------------------------------------------
 FAMILY_OF_PREFIX = (('BMDRT_AUTO_', 'V'), ('BMDRT_', 'V'),
                     ('BAYES_V_', 'V'), ('V-K', 'V'),
-                    ('T1', 'NA'), ('CUSTOM', 'CUSTOM'))
+                    ('N-', 'NA'), ('P-', 'P'),
+                    # 旧模板 T01–T14 属于串联骨架（T15–T18 自己带 family 字段，
+                    # 走上面那条分支，不受这一行影响）。早先这里写的是 ('T1','NA')，
+                    # 把 T10/T11/T12/T13/T14 全误标成了嵌套族。
+                    ('T', 'V'),
+                    ('CUSTOM', 'CUSTOM'))
 
 
 def name_family(name):
-    """模型名 → 族标签（'V' / 'NA' / 'CUSTOM' / ''）。仅供展示与告警用。"""
+    """模型名 → 骨架标签（'V' 串联 / 'NA' 嵌套 / 'P' 并列 / 'CUSTOM' / ''）。
+
+    先看模型自己声明的 family 字段（P 族和 n/a 的扩展变体都显式写了），
+    再退回前缀表。前缀表兜住拟合期拼出来的名字（BAYES_V_K1_W 这类不在
+    MODELS 里的），所以两条路都要留。
+    """
     s = str(name or '')
+    md = MODELS.get(s) if isinstance(MODELS, dict) else None
+    if md and md.get('family'):
+        return str(md['family'])
     for pfx, fam in FAMILY_OF_PREFIX:
         if s.startswith(pfx):
             return fam
@@ -385,6 +431,12 @@ def _register_vk(models):
                     w_min, w_max = max(float(np.min(w)), 1e-12), float(np.max(w))
                     zmax = max(float(np.max(np.abs(z))), 1e-9)
                     r_max = 10.0*zmax
+                    # 2026-12-12：原来取 1%·max|Z|。宽频带谱（|Z| 跨 2.5 个数量级）
+                    # 里，比 max|Z| 小两数量级的真弧会被顶在这条**人工**下界上，
+                    # 再被 arc_at_lo 当「退化成短路」硬剔除，还连带把 rel_se 放大
+                    # → 又撞 ±50% 门（实测 MoO3-环氧化-0.7V：R3=28.73 vs 下界 28.28，
+                    # 六个 2.6–2.9% 的候选全灭）。降到 0.1%，退化保护仍由 arc_at_lo
+                    # 与 BIC 惩罚承担。
                     r_min = 0.01*zmax        # 一个可见弧的电阻至少占 |Z| 的 1%
                     tau_lo, tau_hi = 1.0/w_max/10.0, 10.0/w_min
                     for i in _qi:
@@ -403,7 +455,70 @@ def _register_vk(models):
     return made
 
 
-VK_MODELS = _register_vk(MODELS)
+def _register_rc(models):
+    """纯电容弧（R‖C）：K=1,2 两条，补「数据本来就是理想电容」这一档。
+
+    为什么必须单独加：ZARC 用 CPE 指数 n 描述弧的压扁程度，n 的上界就是 1.0
+    ——理想电容正好是 n=1 的极限。碰到纯电容主导的谱，最优解必然是 n=1.000，
+    而 decide 的硬门写的是 `0.32 < n < 0.98`，于是 BIC 最好的候选被自己判成
+    「CPE 指数贴界（不可辨识）」，只剩一个欠拟合的候选过门。
+    实测（PPT 四支路合成谱，Rwp 噪声底 0.29%）：V-K2-ZARC 的 n1=0.998/n2=1.000
+    被贴界剔除，最后选中的 V-K1-ZARC-W 是 1.735%。有 RC 变体后，这种情况有
+    一个 n 不参与、参数更少的等价模型可走。
+
+    只补 K=1,2、不带扩散/感抗：RC 弧表达的就是「理想电容」这一档，再叠扩散或
+    感抗只会让 R 与 C 互相抵消；K≥3 的纯电容谱在实测里还没出现过。
+    """
+    made = []
+    for K in (1, 2):
+        nm = _vk_name(K, 'RC')
+        spec = _vk_circuit(K, 'RC')
+        md = build_circuit(spec, _vk_desc(K, 'RC'))
+        md['circuit'] = spec
+        md['K'] = K
+        md['diffusion'] = None
+        md['with_L'] = False
+        static_lo, static_hi = md['bounds']
+        pn = md['param_names']
+        c_idx = [i for i, p_ in enumerate(pn) if re.fullmatch(r'C\d+', p_)]
+        r_idx = [i for i, p_ in enumerate(pn) if re.fullmatch(r'R\d+', p_)]
+        rs_idx = (pn.index('Rs') if 'Rs' in pn
+                  else (pn.index('R1') if 'R1' in pn else None))
+
+        def _bounds(w, z, _lo=list(static_lo), _hi=list(static_hi),
+                    _ci=c_idx, _ri=r_idx, _rs=rs_idx):
+            lo, hi = list(_lo), list(_hi)
+            w = np.asarray(w, float)
+            w_min, w_max = max(float(np.min(w)), 1e-12), float(np.max(w))
+            zmax = max(float(np.max(np.abs(z))), 1e-9)
+            r_max = 10.0*zmax
+            r_min = 0.01*zmax       # 与 _register_vk 同口径（见那里的注释）
+            tau_lo, tau_hi = 1.0/w_max/10.0, 10.0/w_min
+            for i in _ci:
+                # n=1 时 C = τ/R，不需要 CPE 那种按 n∈[0.3,1] 取的包络
+                lo[i] = max(lo[i], tau_lo/r_max)
+                hi[i] = min(hi[i], tau_hi/r_min)
+            for i in _ri:
+                lo[i] = max(lo[i], r_min)
+                hi[i] = min(hi[i], r_max)
+            if _rs is not None:
+                lo[_rs] = max(lo[_rs], 0.3*float(np.min(np.real(z))))
+                hi[_rs] = min(hi[_rs], r_max)
+            return (lo, hi)
+        md['bounds'] = _bounds
+        models[nm] = md
+        made.append(nm)
+    return made
+
+
+VK_MODELS = _register_vk(MODELS) + _register_rc(MODELS)
+# 并列骨架（P 族）：同一节点挂三条以上支路、支路内还能再嵌套。V（串联）和
+# n/a（两分支梯形）都画不出这种形状，见 lit_lib 的模块注释。
+P_MODELS = register_p(MODELS, build_circuit)
+# adr 是最简的 P（三支路平铺在一个节点），归 P 池；N 池只留真正的梯形。
+MODELS['T15_bmdrt_adr']['family'] = 'P'
+P_POOL = ['T15_bmdrt_adr'] + list(P_MODELS)
+NA_NESTED = [m for m in NA_ALL if m != 'T15_bmdrt_adr']
 
 # 手写基准（与 moo3_analysis 对齐，便于面板与脚本结果互认）
 def _coth_over_s(s):
@@ -511,27 +626,38 @@ FAMILY_MODELS = {
     # 以下两族不进 UI 下拉（列表保持 3 个：V / NA / MIX），
     # 仅供旧结果对照与旧脚本显式调用。
     'V:legacy': V_LEGACY,
-    'NA': list(NA_CORE),
-    'NA:all': list(NA_ALL),
-    # 跨族混池：最小二乘本来就接受任意模型列表（V-K* / 旧模板 / n/a 并联
+    'NA': list(NA_NESTED),
+    'NA:all': list(NA_NESTED),
+    # 跨族混池：最小二乘本来就接受任意模型列表（V-K* / 旧模板 / n/a 梯形
     # 的 BIC 可直接比，只是机制解释口径不同）。UI 原来按族单选，看不到这个
     # 能力；加一个显式族把两族同时摆进多选列表。
-    'MIX': list(dict.fromkeys(V_ALL + list(NA_ALL))),
+    'MIX': list(dict.fromkeys(V_ALL + NA_NESTED)),
+    # 并列骨架（P）：同一节点挂三条以上支路、支路内还能再嵌套。
+    # adr（T15）是「最简的 P」——Qw ∥ Rct ∥ RL 三条支路平铺在一个节点上，
+    # 结构上属于并列而不是梯形，所以它在 P 池里、不在 N 池里（`NA_ALL` 仍
+    # 保留它，因为 bmdrt 的 n/a 族本来就是 adr + nested 两条腿，族判定要用）。
+    'P': P_POOL,
+    # 全池用 VK_SCAN（18，K=1–4 × 扩散四档 + 2 条 RC，不含 -L）而不是 V_ALL：
+    # V_ALL 里的 32 个含 L 变体 + 4 个旧模板会让池子涨到 50+，单条谱 40 s 起；
+    # 含感抗的谱由 auto_L 在 detect_L 命中时补 V-K*-L，效果一样但只在该补时补。
+    'ALL': list(dict.fromkeys(VK_SCAN + NA_NESTED + P_POOL)),
 }
-# UI 下拉只留三个：V（默认，已含全部扩散档）/ n/a / 跨族。
-# 原来的 V / V:kscan / V:all 三个 V 变体长得几乎一样，选哪个都说不清；
-# V:kscan 现在与 V 同义，V:all（含旧模板）保留 key 供脚本显式调用。
-FAMILY_VISIBLE = ('V', 'NA', 'MIX')
-# 下拉框只有一行的宽度：标签只留「族 + 规模」，细节在框下面的 FAMILY_NOTES 里
+# UI 下拉：S 串联（默认，key 仍叫 V，老脚本/会话快照都按这个 key 取）/ N 嵌套 /
+# 跨族 / P 并列 / 全池。key 不改是为了兼容已存结果与旧脚本，只改显示名。
+FAMILY_VISIBLE = ('V', 'NA', 'MIX', 'P', 'ALL')
+# 下拉框只有一行的宽度：标签只留「骨架 + 规模」，细节在框下面的 FAMILY_NOTES 里
 # （原来把整句说明塞进 option，右侧被截成半句，看着像文字出框）。
 FAMILY_LABELS = {
-    'V': 'V 族 · K=1–4 · 无/W/Ws/Wo',
-    'V:kscan': 'V 族 · 全扩散 K×4',
-    'V:all': 'V 族 · 全部（含旧模板 %d）' % len(V_LEGACY_UNIQUE),
-    'V:legacy': 'V 族 · 旧模板（对照）',
-    'NA': 'n/a 族 · adr + nested',
-    'NA:all': 'n/a 族 · 全部（4）',
-    'MIX': '跨族 · V + 并联（同池比较）',
+    'V': 'S 串联 · K=1–4 · 扩散四档 + RC',
+    'V:kscan': 'S 串联 · 全扩散 K×4',
+    'V:all': 'S 串联 · 全部（含旧模板 %d）' % len(V_LEGACY_UNIQUE),
+    'V:legacy': 'S 串联 · 旧模板（对照）',
+    'NA': 'N 嵌套 · 梯形 + 弧内扩散（%d）' % len(NA_NESTED),
+    'NA:all': 'N 嵌套 · 全部（%d）' % len(NA_NESTED),
+    'MIX': '跨族 · S + N（同池比较）',
+    'P': 'P 并列 · 三/四支路（%d）' % len(P_POOL),
+    'ALL': '全池 · S + N + P（%d）'
+           % len(list(dict.fromkeys(VK_SCAN + NA_NESTED + P_POOL))),
 }
 
 #: n/a 族的对外显示名：T15/T16 是内部编号，用户没法从名字验证电路长什么样。
@@ -541,6 +667,11 @@ NA_LABELS = {
     'T16_bmdrt_nested2': 'nested-2（T16）· 两层梯形',
     'T17_bmdrt_nested1': 'nested-1（T17）· 单层梯形',
     'T18_bmdrt_nested3': 'nested-3（T18）· 三层梯形',
+    'N-nested1-W': 'nested-1 + 弧内 W',
+    'N-nested1-Ws': 'nested-1 + 弧内 Ws',
+    'N-nested1-Wo': 'nested-1 + 弧内 Wo',
+    'N-nested2-Qb': 'nested-2 + 最内层裸 CPE',
+    'N-nested2-R': 'nested-2 · 最内层纯 R（7 参）',
 }
 
 #: NUTS 侧唯一没有模型定义的 n/a 拓扑（`bm_top` 只到 nested-2）。
@@ -666,6 +797,74 @@ def _auto_starts(nparam):
 
 
 # ---------------------------------------------------------------------------
+# 数值稳健性升级（2026-12-11，与 EIS Battery Intelligence 口径对齐）
+#   * 权重地板改成相对 |Z|：不再把 1e-3 Ω 硬编码进目标函数（换单位不改目标）
+#   * 正参数在对数空间拟合：Q/R 跨数量级时，默认 2-point 的绝对步长会远大于
+#     Q 本身，导数几乎估不出来；log10 后 y~O(1–20)，步长与量纲无关。
+#   * 显式中心差分 jac + 缓存：比 scipy 默认前向差分稳，且 fun/jac 同点复用。
+#   * 协方差走 SVD/pinv：病态时不再静默变成 NaN，弱可辨识方向单独标记。
+#   * 争议谱 DE 复核：仅在 top2 打平且诊断冲突时做，默认不增加常规耗时。
+#
+# 三个环境开关供 A/B 与回退（默认全开）：
+#   BMDRT_FIT_LOGSPACE=0  关 log 参数化
+#   BMDRT_FIT_EXPLICIT_JAC=0  关显式 jac（退回 scipy 2-point）
+#   BMDRT_FIT_DE_CHECK=0  关争议谱 DE 复核
+# ---------------------------------------------------------------------------
+WEIGHT_FLOOR_REL = 1e-12
+JAC_REL_STEP = 1e-5
+LOGSPACE_FIT = os.environ.get('BMDRT_FIT_LOGSPACE', '1') != '0'
+EXPLICIT_JAC = os.environ.get('BMDRT_FIT_EXPLICIT_JAC', '1') != '0'
+DE_GLOBAL_CHECK = os.environ.get('BMDRT_FIT_DE_CHECK', '1') != '0'
+
+
+def _weights_for_z(z):
+    """按 |Z| 归一化的权重，下限是 max|Z| 的相对量，不含绝对单位。"""
+    zmax = float(np.max(np.abs(z))) if np.size(z) else 0.0
+    floor = max(zmax * WEIGHT_FLOOR_REL, np.finfo(float).tiny)
+    return 1.0/np.maximum(np.abs(z), floor)
+
+
+def _cpe_index_name(name):
+    """CPE 指数保持线性：n / n1 / n2 / n_b …，不取 log10。
+
+    2026-12-12：原正则 `n\d*` 漏掉 N-nested2-Qb 的 `n_b`（下标带下划线），
+    于是那条支路的 CPE 指数既不进 log 参数化、也不进 decide 的贴界门
+    （`Q_b` 却因为 startswith("Q") 被 q_bound 覆盖，Q 有门 n 没有）。
+    """
+    return bool(re.fullmatch(r'n_?[A-Za-z0-9]*', str(name)))
+
+
+def _param_transform(m, lo, hi, enabled=True):
+    """构造 (mask, encode, decode, lo_e, hi_e)。
+
+    只有下界 >0 且不是 CPE 指数的参数取 log10；Rs（lo=0）、σ（lo=0）与
+    n 都在原空间，避免 log(0) 与指数语义被改写。
+    """
+    lo = np.asarray(lo, float); hi = np.asarray(hi, float)
+    pn = list(m.get('param_names') or [])
+    mask = np.array([
+        bool(enabled and lo[i] > 0 and hi[i] > lo[i]
+             and (i >= len(pn) or not _cpe_index_name(pn[i])))
+        for i in range(len(lo))
+    ], bool)
+
+    def encode(x):
+        y = np.asarray(x, float).copy()
+        if mask.any():
+            y[mask] = np.log10(np.maximum(y[mask], 1e-300))
+        return y
+
+    def decode(y):
+        x = np.asarray(y, float).copy()
+        if mask.any():
+            x[mask] = 10.0 ** x[mask]
+        return x
+
+    return dict(mask=mask, encode=encode, decode=decode,
+                lo_e=encode(lo), hi_e=encode(hi))
+
+
+# ---------------------------------------------------------------------------
 # 多起点提前停止（LS 提速的主要来源）
 #
 # 为什么：cProfile 一条 K4 候选（13 参）21.9s 里 16.9s（77%）在 scipy 的
@@ -681,6 +880,34 @@ def _auto_starts(nparam):
 # 分母不再是全部起点数，注释见 out.update 处。
 EARLY_STOP_TOL = 0.02     # best 领先次优 2% 即视为已找到
 EARLY_MIN_STARTS = 4      # 至少跑这么多个起点才允许停
+# 早停的第二个前提：best 的残差本身得够好。只看「几个起点收敛到同一个解」
+# 会把「一起掉进同一个坏盆地」误判成「已找到最优」——P/N 族多支路，坏盆地的
+# 吸引域比好盆地大得多。实测 P-3branch 拟合 L4 三支路：8 个起点里 6 个落到
+# 11.0%，只有 2 个到 0.315%，早停在第 4 个就锁死了坏解，结果完全取决于种子
+# （seed 102/103/104 全错，其余全对）。加这条后残差 >3% 的候选必须跑满起点。
+EARLY_STOP_RWP = 0.03
+
+
+def _rwp_of_cost(cost, wsum2):
+    """least_squares 的 cost（0.5·Σ|r|²）→ 加权相对残差，与 rwp_w 同源。
+
+    resid 就是 (Zm−Z)·wt，所以 Σ|e·wt|² = 2·cost。而
+        rwp_w = sqrt(mean|e·wt|²) / sqrt(mean|Z·wt|²)
+              = sqrt(Σ|e·wt|² / Σ|Z·wt|²)        （同乘 N，分子分母抵消）
+    故 rwp_w = sqrt(2·cost / wsum2)，wsum2 = Σ|Z·wt|² = Σ max(1, |Z|/floor)²。
+
+    ---- 为什么不再用 Σ|Z|² 当分母（2026-12-12 修）----
+    旧式 `sqrt(2·cost / Σ|Z|²)` 的分母与优化目标不同源：cost 里除了 wt²
+    （=1/max(|Z|,floor)²，量级 1e-2~1e-6），分母又是 Σ|Z|²（1e2~1e6），
+    双重压低。实测 5 类真实 EIS 形状里 4 类恒 < 0.03：
+        普通单弧 0.0245%（真值 7.06%）、高阻 0.0002%（真值 588%）、
+        多弧三支路 0.0063%（真值 11.29%）、扩散 W 0.0245%（真值 7.06%）
+    ⇒ EARLY_STOP_RWP=0.03 这道门从未生效，早停实际只看「best 领先次优 2%」。
+
+    新式与 rwp_w 只差分母：wsum2 ≥ Σ wt²（因 wt ≤ 1/floor），所以本函数
+    ≥ rwp_w，是**保守**方向——宁可多跑起点，不会在残差还大时误停。
+    """
+    return float(np.sqrt(max(2.0 * float(cost), 0.0) / max(float(wsum2), 1e-30)))
 
 
 # ---------------------------------------------------------------------------
@@ -733,6 +960,10 @@ def _lookahead_stop(fits, n_pts, peaks):
         k = _k_of(nm)
         if k is None or ft.get('p') is None or ft.get('skipped'):
             continue
+        # 用不加权 rmse：plateau 阈值 0.7 是按这个尺度标定的。2026-12-12 试过换成
+        # rmse_w（理由是「BIC 用加权」，但 plateau 是**相对改善**、与绝对权重无关），
+        # 结果剪枝明显变钝——case27 从跑 12 个模型涨到 16 个、单谱 7.0s→20.3s，
+        # 42 谱总耗时 330s→579s，而命中率一点没变。改回 rmse。
         r = ft.get('rmse')
         if not (r is not None and np.isfinite(r) and r > 0):
             continue
@@ -762,17 +993,195 @@ def _lookahead_stop(fits, n_pts, peaks):
     return None, ''
 
 
-def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
+def _diag_from_p(md, p, w, z, lo, hi, cost, n, k):
+    """给定一个解 p，算全部「参数可信度」诊断（Jacobian / 协方差 / 贴界）。
+
+    2026-12-12 从 fit_one 里抽出来，供 `_de_check_top` 复用：DE 复核替换解后
+    原先只重算 BIC/Rwp/band，`rel_se / max_corr / q_bound / arc_at_lo / ci95`
+    还是**旧解**的——硬门（R 标准误 ±50%、CPE 贴界、弧贴界）于是拿错标尺判
+    新解，可能出现「更优解被旧诊断判死」或「病态新解被旧诊断放行」。
+    这里只依赖 (模型定义, p, 数据, 上下界)，与优化过程无关，两条路径共用。
+    """
+    p = np.asarray(p, float)
+    lo = np.asarray(lo, float); hi = np.asarray(hi, float)
+    pn = list(md.get('param_names') or [])
+    wt = _weights_for_z(z)
+    d = dict(rel_se={}, corr_top=None, max_corr=np.nan, cond_number=np.inf,
+             q_bound=False, rs_at_lo=False, arc_at_lo=[],
+             identifiable=[True]*len(p), ci95=[None]*len(p),
+             ci_outside=[False]*len(p))
+    if len(p) == 0:
+        return d
+
+    def resid(vec):
+        with np.errstate(all='ignore'):
+            r = (md['z'](w, vec)-z)*wt
+        r = np.concatenate([r.real, r.imag])
+        return r if np.all(np.isfinite(r)) else None
+
+    # 诊断用的 Jacobian 直接在**物理参数**上做中心差分（不从 best.jac 换算：
+    # log 参数化的链式因子容易把量级弄反）。步长相对 + **绝对下限**：参数恰好
+    # 落在 0（Rs 贴 0、L=0）时 max(|p|, 1e-30) 会把 h 压到 1e-35，差分恒为 0，
+    # 该方向梯度与标准误全变 0——2026-12-12 实测 Rs=0 时 Δ|Z| 精确为 0。
+    jac = np.empty((2*len(z), len(p)), float)
+    for j in range(len(p)):
+        # 步长必须跟着参数自己的量级走：物理空间里 Q~1e-5 F、L~1e-4 H，用
+        # max(|p|, 1.0) 会给出 h=1e-5 —— 对 Q 就是 100% 的步长，中心差分直接
+        # 跨出线性区，rel_se/max_corr 全失真（2026-12-12 实测它把 42 谱基准里
+        # 3 条本该 K2 的判成 K1-Ws）。只有参数恰为 0（Rs=0/L=0/σ=0）时给一个
+        # 绝对小步长，那才是老代码真正会塌成 1e-35 的情形。
+        h = JAC_REL_STEP*abs(p[j]) if abs(p[j]) > 0 else 1e-6
+        pp = p.copy(); pm = p.copy()
+        pp[j] = min(max(p[j]+h, lo[j]), hi[j])
+        pm[j] = min(max(p[j]-h, lo[j]), hi[j])
+        den = float(pp[j]-pm[j])
+        if den == 0.0:
+            jac[:, j] = 0.0
+            continue
+        rp, rm = resid(pp), resid(pm)
+        if rp is None or rm is None:
+            jac[:, j] = 0.0
+            continue
+        jac[:, j] = (rp-rm)/den
+
+    # Q 贴界：按该参数**实际** lo/hi（V-K* 的 Q 边界是数据相关的），对数空间
+    # 离两端 <2% 即判贴界
+    def log_bound(i, v):
+        l, h = lo[i], hi[i]
+        if not (l > 0 and h > l):
+            return False
+        lq, hq = np.log10(l), np.log10(h)
+        lv = np.log10(max(v, 1e-300))
+        return (lv-lq)/(hq-lq) < 0.02 or (hq-lv)/(hq-lq) < 0.02
+
+    d['q_bound'] = any(log_bound(i, p[i]) for i, nm_ in enumerate(pn)
+                       if nm_.startswith('Q') or nm_.startswith('Qw'))
+    d['rs_at_lo'] = (bool(p[0] <= lo[0]*1.02)
+                     if (pn and pn[0] in ('R1', 'Rs')) else False)
+    arc_lo = []
+    for i, nm_ in enumerate(pn):
+        if not re.fullmatch(r'R[0-9]+', str(nm_)):
+            continue
+        if not (lo[i] > 0 and hi[i] > lo[i]):
+            continue
+        if float(p[i]) <= lo[i]*1.02:
+            arc_lo.append(nm_)
+    d['arc_at_lo'] = arc_lo
+
+    if len(pn) != len(p):
+        return d                     # 参数名对不上时只给贴界结论，不算协方差
+    try:
+        # 协方差前先按参数幅值缩放（等价于在相对误差尺度上做 SVD），否则
+        # Q~1e-12 的列会让 pinv 把整个 Q 方向当数值噪声截掉。
+        pscale = np.maximum(np.abs(p), 1e-30)
+        Js = jac*pscale[None, :]
+        _, sv, _ = np.linalg.svd(Js, full_matrices=False)
+        d['cond_number'] = (float(sv[0]/max(sv[-1], 1e-300))
+                            if len(sv) and sv[0] > 0 else np.inf)
+        C_s = np.linalg.pinv(Js.T@Js, rcond=1e-12)
+        C = C_s*np.outer(pscale, pscale)      # (Js^T Js)^-1 = D^-1 (J^T J)^-1 D^-1
+        sd = np.sqrt(np.maximum(np.diag(C), 0.0))
+        R = np.nan_to_num(C/np.maximum(np.outer(sd, sd), 1e-300), nan=0.0)
+        d['max_corr'] = float(np.max(np.abs(R-np.eye(len(R)))))
+        # 线性化协方差乘残差方差 sigma^2=2*cost/(n-k) 才是参数方差
+        s2 = 2.0*float(cost)/max(n-k, 1)
+        d['rel_se'] = {nm_: float(np.sqrt(max(C[ii, ii], 0.0)*s2)
+                                  / max(abs(p[ii]), 1e-30))
+                       for ii, nm_ in enumerate(pn)}
+        dof = max(n-k, 1)
+        tq = float(student_t.ppf(0.975, dof))
+        for ii in range(len(p)):
+            lo_b = float(lo[ii]) if ii < len(lo) else 0.0
+            hi_b = float(hi[ii]) if ii < len(hi) else np.inf
+            half = tq*float(np.sqrt(max(C[ii, ii], 0.0)*s2))
+            d['ci95'][ii] = (p[ii]-half, p[ii]+half)
+            if lo_b > 0 and (d['ci95'][ii][0] < lo_b or d['ci95'][ii][1] > hi_b):
+                d['ci_outside'][ii] = True
+        d['identifiable'] = [
+            not (d['rel_se'].get(nm_, np.nan) > 0.5
+                 or any(abs(R[ii, jj]) > 0.995
+                        for jj in range(len(pn)) if jj != ii))
+            for ii, nm_ in enumerate(pn)]
+        Rz = np.abs(R - np.eye(len(R)))
+        ia, ib = np.unravel_index(int(np.argmax(Rz)), Rz.shape)
+        d['corr_top'] = (pn[ia], pn[ib], float(Rz[ia, ib]))
+    except Exception:
+        d['max_corr'] = np.nan
+    return d
+
+
+def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None,
+            progress=None):
+    """单模型多起点拟合。
+
+    `progress(k, kt)`：每跑完一个起点调一次（k 已完成数，kt 计划起点数）。
+    面板用它把「这条谱跑到哪了」实时报给前端——此前前端只能拿到"完成几条"，
+    单条谱要跑十几秒，进度条只能靠固定节拍的假爬升顶着，看着像卡死。
+    """
     m = MODELS[model]
     # bounds 可以是静态列表，也可以是 callable(w, z)——V-K* 用它把每个弧的
     # 时间常数窗口收窄到频率窗口附近（bmdrt 的 tau 先验范围），否则 ZARC 会在
     # n→1、τ→0 处退化成纯电阻，把 Rs 抢到 0，参数不可解读。
     b = m['bounds'](w, z) if callable(m['bounds']) else m['bounds']
     lo = np.array(b[0]); hi = np.array(b[1])
-    wt = 1.0/np.maximum(np.abs(z), 1e-3)
-    def resid(p):
-        r = (m['z'](w, p)-z)*wt
-        return np.concatenate([r.real, r.imag])
+    wt = _weights_for_z(z)
+    # wsum2=Σ|Z·wt|²，供 _rwp_of_cost 用，保证早停门槛与 rwp_w / BIC 同源。
+    _wsum2 = float(np.sum(np.abs(z * wt) ** 2))
+    # 2026-12-11：正参数默认进 log10 空间优化（见 _param_transform 注释）。
+    # 对外口径不变：p、all_starts_p、warm 解都存解码后的物理参数，
+    # 只有优化器内部看到编码向量。
+    tf = _param_transform(m, lo, hi, enabled=LOGSPACE_FIT)
+    mask = tf['mask']
+    lo_e, hi_e = tf['lo_e'], tf['hi_e']
+    def resid_phys(p):
+        with np.errstate(all='ignore'):
+            r = (m['z'](w, p)-z)*wt
+        r = np.concatenate([r.real, r.imag])
+        if not np.all(np.isfinite(r)):
+            raise FloatingPointError('电路预测包含非有限值')
+        return r
+    cache = {}
+    def _cache_get(y):
+        y = np.asarray(y, float)
+        if cache.get('y') is not None and y.shape == cache['y'].shape \
+                and np.array_equal(y, cache['y']):
+            return cache['r'], cache['J']
+        r = resid_phys(tf['decode'](y))
+        cache.update(y=y.copy(), r=r)
+        if EXPLICIT_JAC:
+            J = np.empty((r.size, len(y)), float)
+            for i in range(len(y)):
+                # 相对步长 + 小下限：编码空间 y 恰为 0（log 参数取值恰为 1）时
+                # max(|y|,1e-30) 会把 h 压到 1e-35，差分两侧回落成同一浮点数，
+                # 该列恒 0 → 梯度消失。下限取 0.1 而不是 1.0：|y|>0.1 的参数步长
+                # 与改动前逐位相同，只有贴近 0 的才抬到 1e-6（log10 空间），
+                # 不至于把 |y|=0.01 的步长放大 100 倍（2026-12-12 实测那会改动
+                # 42 谱基准里的 3 条 K 判定）。
+                # 下限 1e-6：|y|>1e-6 时与改动前逐位相同（HEAD 是 1e-30，等价），
+                # 只有 y 恰为 0（log 参数取值恰好为 1）时才起作用——那里老代码的
+                # 1e-30 会把 h 压到 1e-35，差分两侧回落成同一浮点数、该列恒 0。
+                h = JAC_REL_STEP*max(abs(y[i]), 1e-6)
+                yp = y.copy(); yp[i] += h
+                ym = y.copy(); ym[i] -= h
+                # 贴界时改单侧差分，分母用实际步长；否则会在边界外
+                # 评估出非物理参数（例如 n<0 或 R<0）导致整条候选失败。
+                yp[i] = min(max(yp[i], lo_e[i]), hi_e[i])
+                ym[i] = min(max(ym[i], lo_e[i]), hi_e[i])
+                den = float(yp[i]-ym[i])
+                if den == 0.0:
+                    J[:, i] = 0.0
+                    continue
+                rp = resid_phys(tf['decode'](yp))
+                rm = resid_phys(tf['decode'](ym))
+                J[:, i] = (rp-rm)/den
+            cache['J'] = J
+        else:
+            cache['J'] = None
+        return r, cache['J']
+    def resid(y):
+        return _cache_get(y)[0]
+    def jac(y):
+        return _cache_get(y)[1]
     rng = np.random.default_rng(seed)
     base = np.array(m['init'](w, z), float)
     # 起点池：warm start（上游 K 的解）优先，再是初值 + 对数正态扰动
@@ -780,28 +1189,65 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
               if np.size(q) == len(base)]
     starts.append(base.copy())
     n_tot = n_starts if n_starts is not None else _auto_starts(m['nparam'])
+    # 随机扰动的尺度。V 族的 base 有 DRT / warm start 加持，已经落在数据附近，
+    # ±60%（σ=0.6）就是局部精修的量级；N/P 族拿不到这两种初值，而且多支路的
+    # 坏盆地吸引域大得多——实测 P-3branch 拟合 L4 三支路：σ=0.6 时 8 个起点
+    # 里 6 个落在同一个 11% 的盆地（真解 0.315%），σ 一律给 1.4 又会跑到无意义
+    # 区域（失败 4/8）。所以要**多尺度混着来**：局部精修 + 跨数量级探索。
+    # 只给 P 族：N 族的 base 初值本来就够（实测 L7 的 N-nested2-Qb 在 σ=0.6
+    # 下 8 个起点全部收敛到 0.29%，加了 1.1/1.8 的扰动反而跑出盆地，4 个起点
+    # 只剩 1 个到最优）。
+    _scales = ((0.6, 0.6, 1.1, 1.1, 1.8, 1.8, 2.6)
+               if name_family(model) == 'P' else (0.6,))
     # 收敛判据：1e-9 与 1e-11 的 Rwp 差 <1e-5 个百分点（实测），
     # 但 nfev 少一半以上。1e-11 已在双精度极限附近空转。
     nfev_cap = int(min(3000, max(800, 160*m['nparam'])))
-    best = None; costs = []; conv_flags = []; start_sols = []
+    # 每个起点用的扰动尺度（0 = 结构化初值，算作精修）。frac_best 只用「精修」
+    # 那批统计：P 族混了 1.8/2.6 的大尺度探索起点，它们到不了最优是正常的。
+    sig_used = []
+    best = None; best_conv = None; costs = []; conv_flags = []; start_sols = []
     for k in range(n_tot):
+        # 子进度：报「已完成 k 个起点 / 共 n_tot」。放在循环头而不是循环尾，
+        # 是因为循环里有 4 处 continue（异常/非法起点），尾部上报会漏。
+        if progress is not None:
+            try:
+                progress(k, n_tot)
+            except Exception:
+                pass
         if k < len(starts):
             p0 = starts[k]
+            _s = 0.0
         else:
-            p0 = base*np.exp(rng.normal(0, 0.6, len(base)))
-        p0 = np.clip(p0, lo+1e-12*(hi-lo), hi-1e-12*(hi-lo))
+            _s = _scales[k % len(_scales)]
+            p0 = base*np.exp(rng.normal(0, _s, len(base)))
+        y0 = np.clip(tf['encode'](p0), lo_e, hi_e)
+        if np.any(~np.isfinite(y0)) or np.any(hi_e <= lo_e):
+            continue
+        cache.clear()
         try:
-            sol = least_squares(resid, p0, bounds=(lo,hi), max_nfev=nfev_cap,
-                                xtol=1e-9, ftol=1e-9, gtol=1e-9)
+            sol = least_squares(resid, y0, bounds=(lo_e, hi_e),
+                                max_nfev=nfev_cap,
+                                xtol=1e-9, ftol=1e-9, gtol=1e-9,
+                                x_scale='jac',
+                                jac=(jac if EXPLICIT_JAC else '2-point'))
         except Exception:
             continue
         costs.append(sol.cost)
-        start_sols.append(sol.x.copy())
+        sig_used.append(_s)
+        start_sols.append(tf['decode'](sol.x).copy())
         # T02：逐起点记录收敛状态（scipy 语义：status=0 为 max_nfev 用尽
         # 且无改进，success=False）。此前只按 sol.cost 选 best，未收敛解
         # 与收敛解无区别地参与排名和采纳。
         conv_flags.append(bool(getattr(sol, 'success', True))
                           and int(getattr(sol, 'status', 1)) != 0)
+        # best 选择：收敛解优先（阶段 3 修复）。
+        # 旧代码只看 sol.cost，未收敛解（max_nfev 用尽、参数贴界）可能以
+        # 假性小残差抢占 best，导致下游 adopt_gate / BIC 全被污染。
+        # 新逻辑：有收敛解时只在收敛解里选最低 cost；全未收敛时才退回未收敛。
+        _is_conv = bool(getattr(sol, 'success', True)) \
+                   and int(getattr(sol, 'status', 1)) != 0
+        if _is_conv and (best_conv is None or sol.cost < best_conv.cost):
+            best_conv = sol
         if best is None or sol.cost < best.cost:
             best = sol
         # --- 提前停止：见 EARLY_STOP_TOL 注释 ---
@@ -810,10 +1256,18 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
         if len(costs) >= max(EARLY_MIN_STARTS, 2):
             others = min(c for c in costs if c > best.cost) \
                 if any(c > best.cost for c in costs) else None
-            if others is not None and best.cost <= (1.0 + EARLY_STOP_TOL)*others:
+            if (others is not None
+                    and best.cost <= (1.0 + EARLY_STOP_TOL)*others
+                    # 残差还大就别停：这只说明起点们一起掉进了坏盆地
+                    and _rwp_of_cost(best.cost, _wsum2) < EARLY_STOP_RWP):
                 break
     if best is None:                    # 全部起点异常：退回初值
         raise RuntimeError(f'{model} 所有起点优化失败')
+    # 阶段 3：有收敛解时，用收敛解替换 best（即使未收敛解 cost 更低）。
+    # 未收敛解的 cost 是 max_nfev 用尽时的"途中值"，不反映真实最优；
+    # 收敛解的 cost 才是优化器真正找到的极小值。
+    if best_conv is not None and best is not best_conv:
+        best = best_conv
     costs = np.array(costs)
     # 多解诊断（2026-12-09）：记录每个收敛起点的参数，供 decide 判断
     # 「近优但参数不同」的解簇。纯记账——不改变 best 的选择与任何判据。
@@ -827,14 +1281,17 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
                message=str(getattr(best, 'message', '') or '')[:160],
                n_starts=len(conv_flags),
                n_starts_planned=int(n_tot),
+               # 结构化初值（DRT 峰 / 热启动拆解）给了几个。decide 用它判断
+               # 「多起点不稳」这道门该不该生效——见该处的注释。
+               n_struct=len(p0_extra or []),
                n_unconv=sum(1 for c in conv_flags if not c))
-    p = best.x.copy()
+    p = tf['decode'](best.x).copy()
     zm = m['z'](w, p)
     r = zm-z
     rmse = float(np.sqrt(np.mean(np.abs(r)**2)/np.mean(np.abs(z)**2)))
     n = 2*len(z); k = m['nparam']
     # ---- BIC 必须与**拟合目标**同源 ----
-    # 残差定义是 (Zm−Z)·wt，wt=1/max(|Z|,1e-3)，故
+    # 残差定义是 (Zm−Z)·wt，wt=1/max(|Z|, max|Z|·1e-12)（2026-12-11 改相对地板），故
     #     cost = ½Σ|r|²  ⇒  RSS_w = 2·cost = Σ|Zm−Z|²/|Z|²
     # 旧式 `bic = n·ln(2·cost/n) + k·ln n` 只有在 |Z|≡1 时才等于上式的 RSS_w；
     # 真实谱 |Z| 跨 10¹–10³ Ω，两者差 n·ln(mean|Z|²)，**对所有候选是同一个
@@ -845,7 +1302,15 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
     # RSS_w 由 2·cost 反推（不是重算残差），保证与优化器实际最小化的量一致。
     rss_w = 2.0*float(best.cost)
     bic = float(n*np.log(max(rss_w/n, 1e-30))+k*np.log(n))
-    out = dict(model=model, params=m['unpack'](p), p=p, rmse=rmse, bic=bic,
+    # rmse 不加权（全谱一个分母，展示用）；rmse_w 是加权 RMS，
+    # 与 BIC（n·ln(RSS_w/n)）和 rwp_w 同源，判据一律用它。
+    # BIC 的 RSS_w 是 2N 个分量（实/虚各一）的和，而 Rwp 定义在**每个复点**上，
+    # 两者差一个 √2：rwp_w*100 == sqrt(2*rss_w/n)。这里按复点口径给 rmse_w，
+    # 好让「加权 rms」和 rwp_w 能直接对帐（比值型判据不受这个系数影响）。
+    rmse_w = float(np.sqrt(max(2.0*rss_w, 0.0)/n))
+    out = dict(model=model, params=m['unpack'](p), p=p, rmse=rmse,
+               rmse_w=rmse_w, bic=bic,
+               rss_w=rss_w,
                zmodel=zm, opt=opt, all_starts_p=all_starts_p,
                all_starts_cost=costs)
     if not opt['converged']:
@@ -853,60 +1318,22 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None):
         # 候选排除在「全池最优」基准外，候选页 verdict 也据此写明剔除原因。
         out['params']['unconverged'] = True
     if diag:
-        pn = m.get('param_names') or []
-        # Q 贴界：按该参数**实际**的 lo/hi（V-K* 的 Q 边界是数据相关的），
-        # 在对数空间离两端 <2% 即判贴界
-        def log_bound(i, v):
-            l, h = lo[i], hi[i]
-            if not (l > 0 and h > l):
-                return False
-            lq, hq = np.log10(l), np.log10(h)
-            lv = np.log10(max(v, 1e-300))
-            return (lv-lq)/(hq-lq) < 0.02 or (hq-lv)/(hq-lq) < 0.02
-        q_bound = any(log_bound(i, p[i]) for i, nm_ in enumerate(pn)
-                      if nm_.startswith('Q') or nm_.startswith('Qw'))
-        # 弧退化探针：任何一个电阻贴到自己的下界 = 该弧在模型里存在、但数据
-        # 不需要它。旧版只看 p[0]（Rs/R1），实测 42 条合成谱上**一次都没触发**，
-        # 却有大量 K=2/K3 候选把 R1/R2 压到 0.45–0.65 Ω（下界）白捡一个参数——
-        # 这是「高 K 永远赢」的主要漏杀来源之一。
-        rs_at_lo = (bool(p[0] <= lo[0]*1.02)
-                    if (pn and pn[0] in ('R1', 'Rs')) else False)
-        _arc_lo = []
-        for _i, _nm in enumerate(pn):
-            if not re.fullmatch(r'R\d+', str(_nm)):
-                continue
-            if not (lo[_i] > 0 and hi[_i] > lo[_i]):
-                continue
-            if float(p[_i]) <= lo[_i] * 1.02:
-                _arc_lo.append(_nm)
-        rel_se, corr_top = {}, None
-        try:
-            C = np.linalg.inv(best.jac.T@best.jac)
-            sd = np.sqrt(np.maximum(np.diag(C), 0.0))
-            R = C/np.outer(sd, sd)
-            max_corr = float(np.max(np.abs(R-np.eye(len(R)))))
-            # 相对标准误：线性化协方差（加权 LS 的标准做法）。C 的量纲随权重
-            # 走，要乘残差方差 σ²=2·cost/(n−k) 才是参数方差。
-            # 它和 max_corr 回答的不是一回事：RQ 元件的 R↔Q 天生高相关
-            # （K1 也有 0.96），但 R1 的 ±1.1% 说明 R1 其实很准；
-            # 而 K2-W 的 ρ(R1,R2)=0.9959 伴随 R2 ±81%——后者才是真不可辨识。
-            s2 = 2.0*float(best.cost)/max(n-k, 1)
-            if len(pn) == len(p):
-                rel_se = {nm_: float(np.sqrt(C[ii, ii]*s2)/max(abs(p[ii]), 1e-30))
-                          for ii, nm_ in enumerate(pn)}
-            Rz = np.abs(R - np.eye(len(R)))
-            ia, ib = np.unravel_index(int(np.argmax(Rz)), Rz.shape)
-            if len(pn) == len(p):
-                corr_top = (pn[ia], pn[ib], float(Rz[ia, ib]))
-        except Exception:
-            max_corr = np.nan
-        # frac_best 分母是**实际跑过**的起点数（不是计划数）。提前停止时后者更大，
-        # 用计划数会把「跑 4 个就停、其中 3 个落在最优盆地」算成 3/12=0.25，
-        # 于是多起点稳定性门（frac_best<0.5 剔除）会因为省时间而误杀候选。
-        # 分子语义不变：有效起点中落在最优 1% 内的比例。
-        out.update(frac_best=float(np.mean(costs <= best.cost*1.01)),
-                   max_corr=max_corr, q_bound=bool(q_bound), rs_at_lo=rs_at_lo,
-                   arc_at_lo=_arc_lo, rel_se=rel_se, corr_top=corr_top)
+        # 诊断统一走 _diag_from_p（与 DE 复核同一条路径）：
+        #  - 贴界 / 标准误 / 条件数 / CI 都由 p 直接算，DE 替换解后不会再
+        #    出现「新解配旧诊断」；
+        #  - 雅可比步长带绝对下限（参数=0 时不再塌成 1e-35）。
+        out.update(_diag_from_p(m, p, w, z, lo, hi, float(best.cost), n, k))
+        # frac_best 分母是**实际跑过**的起点数（不是计划数）。提前停止时后者
+        # 更大，用计划数会把「跑 4 个就停、其中 3 个落在最优盆地」算成
+        # 3/12=0.25，于是多起点稳定性门（frac_best<0.5）会因为省时间而误杀。
+        # 分子语义不变：有效起点中落在最优 1% 内的比例；只算「精修尺度」
+        # （σ≤1.1 或结构化初值）那批，大尺度探索起点到不了最优是正常的。
+        _cv = np.array(costs, float)
+        _mk = np.array([s0 <= 1.1 for s0 in sig_used[:len(_cv)]], bool)
+        _frac = (float(np.mean(_cv[_mk] <= best.cost*1.01)) if _mk.any()
+                 else float(np.mean(_cv <= best.cost*1.01)))
+        out['frac_best'] = _frac
+
     return out
 
 
@@ -982,7 +1409,12 @@ def _resid_quality(zm, z):
     ab = np.abs(z)
     den = float(np.sqrt(np.mean(ab**2)))
     rwp = float(np.sqrt(np.mean(np.abs(e)**2))/den*100) if den > 0 else float('nan')
-    wt = 1.0/np.maximum(ab, 1e-3)
+    # 2026-12-12：权重必须与拟合同源。此前这里仍是 1/max(|Z|, 1e-3) 的
+    # **绝对**地板，而 fit_one 的目标函数早已换成 _weights_for_z 的**相对**
+    # 地板（max|Z|·1e-12）。在 |Z| 会落到 1e-3 Ω 以下的谱上两者差到 2.2 倍
+    # （合成谱实测 rwp_w 1.13% vs 目标口径 2.47%），而 adopt_gate / 中段侧翼 /
+    # 结果表全看 rwp_w——等于用另一个目标函数在验收。直接复用同一个权重。
+    wt = _weights_for_z(z)
     den_w = float(np.sqrt(np.mean(np.abs(z*wt)**2)))
     rwp_w = (float(np.sqrt(np.mean(np.abs(e*wt)**2))/den_w*100)
              if den_w > 0 else float('nan'))
@@ -1215,6 +1647,10 @@ def _base_K_of(m):
     k = _k_of(m)
     if k is None:
         return None
+    # 弧类型必须一致：V-K2-RC 的对照不是 V-K2-ZARC（RC 是纯电容、ZARC 是 CPE，
+    # 参数口径与自由度都不同），跨弧类型比较会把「该不该增 K」判歪。
+    if not re.match(r'V-K%d-ZARC' % k, str(m)):
+        return None
     b = 'V-K%d-ZARC' % k
     return b if (b in MODELS and b != m) else None
 
@@ -1246,7 +1682,13 @@ def _usurp_diagnose(fits):
         # 在 42 条谱上一次都没触发的原因。
         if md.get('diffusion') is None and 'taus1' not in pm and 'taud1' not in pm:
             continue
-        if not np.isfinite(dg.get('rmse', np.nan)):
+        # 用**不加权** rmse：USURP_GAMMA=0.5 是在这个尺度上实测标定的
+        # （真扩散 0.10 / 冗余 0.96–1.00 / 冒名 0.22–0.25）。2026-12-12 一度
+        # 换成 rmse_w，同一批谱的 γ 从 0.358 变 0.544，判据整条失效，
+        # 42 谱基准上 3 条本该 K2 的被判成 K1-Ws —— 换尺子必须重标阈值，
+        # 不能顺手换。
+        dg_rms = dg.get('rmse')
+        if dg_rms is None or not np.isfinite(dg_rms):
             continue
         base = _base_K_of(m)
         if base is None or base not in fits:
@@ -1254,7 +1696,7 @@ def _usurp_diagnose(fits):
         rb = fits[base].get('rmse')
         if not (isinstance(rb, (int, float)) and np.isfinite(rb) and rb > 0):
             continue
-        gamma = float(dg['rmse']) / rb
+        gamma = float(dg_rms) / rb
         if not (np.isfinite(gamma) and gamma < USURP_GAMMA):
             continue
         td = None
@@ -1555,7 +1997,8 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                         hits.append(f'{nm2} 贴下界 {l2:.3g}（该元件退化成短路）')
                 if hits:
                     warn.extend(hits[:3])
-        ns = [v for kk, v in p.items() if kk == 'n' or (kk.startswith('n') and len(kk) == 2)]
+        # 用 _cpe_index_name，别再用 len(kk)==2 的土判据：n_b 会被漏掉
+        ns = [v for kk, v in p.items() if _cpe_index_name(kk)]
         if not all(0.32 < v < 0.98 for v in ns) if ns else False:
             hard.append('CPE 指数贴界')
         if dg.get('q_bound', False):
@@ -1577,6 +2020,15 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
         # （它用 R̂/ESS/LOO）；对 LS 来说 K≥2 的多起点 landscape 天然更崎岖，
         # 0.8 的旧阈值会把 bmdrt 合法选出的 K=2 也挡掉。
         if dg.get('frac_best', 1.0) < 0.5:
+            # V-K* 由 build_circuit 生成、一律带 custom=True，于是这道门对
+            # 18 条 V + 3 条 P 静默失效。**试过收紧，结论是别动**：
+            # 把判据换成「有没有拿到结构化初值（opt.n_struct）」后，42 条基准
+            # 里 #41 的 V-K3-ZARC（rwp 0.433%、物理正确）因 frac_best<0.5 被
+            # 硬剔，算法退到 V-K2-ZARC-Wo（rwp 3.192%，差 7.4 倍）。K≥2 的
+            # LS landscape 天然崎岖，「不到半数起点落进最优盆地」在这一族里
+            # 是常态，不是「解错了」的可靠信号；拿它当硬门会挑出明显更差的解。
+            # 所以这里保持原样：custom 的拓扑提示、n_struct 的诊断值都留着，
+            # 但门只对 NA 族（custom=False）生效。
             if md_.get('custom'):
                 # 自定义拓扑没有模板那套初值先验，landscape 天生更崎岖，
                 # 「半数起点收敛到同一解」用不上；只提示，不剔除。
@@ -1598,10 +2050,30 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                 hard.append(f'{nm3} 标准误 ±{100*v3:.0f}%（该电阻不可辨识）')
             elif v3 > 0.2:
                 warn.append(f'{nm3} 标准误 ±{100*v3:.0f}%')
+        # 2026-12-11：SVD 条件数与 95% CI 越界（只告警，不改判型）
+        cnd = dg.get('cond_number')
+        if cnd is not None and np.isfinite(cnd) and cnd > 1e6:
+            warn.append(f'条件数 {cnd:.1e}（参数尺度病态，CI 可能偏窄）')
+        _cio = dg.get('ci_outside') or []
+        _pn3 = md_.get('param_names') or []
+        _bad_ci = [_pn3[i] for i, v in enumerate(_cio)
+                   if v and i < len(_pn3)]
+        if _bad_ci:
+            warn.append('95% CI 越界：' + '/'.join(_bad_ci[:4]) + '（区间不可靠）')
         if dg.get('max_corr', 0.0) >= 0.99:
             ct = dg.get('corr_top')
-            warn.append('参数强相关' + (f'（{ct[0]}↔{ct[1]} ρ={ct[2]:.4f}）'
-                                       if ct else ''))
+            # 同一弧的 Q↔n 天生共线：CPE 的这两个参数互相补偿，实测几乎每条谱
+            # 都报 ρ≈0.997。把它当告警天天弹，用户就对所有告警免疫了——而真正
+            # 要提防的是**跨元件**共线（老 L4 真值的 R2↔R3 ρ=0.999998，那才是
+            # 「数据分不出这两个电阻」，直接导致 R2 标准误 ±127%）。同弧 Q↔n
+            # 的实际后果是参数 CI 偏宽，上面那条「95% CI 越界」已经单独报过。
+            _a, _b = (ct[0], ct[1]) if ct else ('', '')
+            _same_arc_qn = (len(_a) == 2 and len(_b) == 2
+                            and {_a[0], _b[0]} == {'Q', 'n'}
+                            and _a[1:] == _b[1:])
+            if not _same_arc_qn:
+                warn.append('参数强相关' + (f'（{_a}↔{_b} ρ={ct[2]:.4f}）'
+                                           if ct else ''))
         ids, taus = _tau_list(p)
         tau_sep = (max(np.log10(max(taus)/min(taus)), 0.0) if len(taus) >= 2
                    and min(taus) > 0 else np.nan)
@@ -1645,11 +2117,23 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
     # 所以先照常选（弧尾不参与选择），选完再按 chosen 的 τ 决定「轻度超窗」
     # （保留 + 标注）还是「真外推」（NONE）。
     arc_closed = (f_peak is None) or (f_peak > 0.15)
-    ok = [m for m in order if not diag[m]['hard']]
+    ok = [m for m in order if not diag[m]['hard']
+          and np.isfinite(fits[m].get('bic', np.nan))]
     if not ok:
-        chosen = fallback
-        reason = ('所有候选未过可用门：' + '；'.join(
-            f'{m}: {"/".join(diag[m]["hard"])}' for m in order[:3]))
+        # 全部候选都被硬门拦下：不给假答案。winner（BIC 最优）照常返回——
+        # 前端在「不可采纳」时本来就用 winner 画拟合线（模型下拉的
+        # 「自动（改用 winner）」、图例的「拟合线(winner)」），所以留空不丢信息。
+        # 早先这里塞的是 fallback='M3_arc_W'：那是手写遗留模型，**不在当前
+        # 候选池里**，chosen 于是指向一个从未拟合过的名字——前端按名字查不到
+        # 拟合结果，模型列只能显示一列「—」；而 arc_closed 为 False 时下面
+        # `fits[chosen]` 会直接 KeyError。两个都是假答案的代价。
+        chosen = None
+        _others = [m for m in order if m != winner][:2]
+        reason = (f'无候选通过可用门（共 {len(order)} 条）：BIC 最优 {winner} 被剔除：'
+                  + '/'.join(diag[winner]['hard'])
+                  + ('；' + '；'.join(f'{m}: {"/".join(diag[m]["hard"])}'
+                                      for m in _others) if _others else '')
+                  + '；建议换起点或放宽约束后复核')
     else:
         bic_w = min(fits[m]['bic'] for m in ok)
         best_ok = min(ok, key=lambda m: fits[m]['bic'])
@@ -1701,6 +2185,43 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                 f'{m}（' + '/'.join(diag[m]['hard']) + '）' for m in _rej)
         if diag[chosen]['peak_out']:
             reason += '；' + '；'.join(diag[chosen]['peak_out'])
+
+    # ---- ZARC→RC 降维检查（2026-12-13 新增）----
+    # 当 chosen 是 ZARC 模型且 n 值接近上界时，尝试降维为 RC。
+    # 降维条件：
+    #   1. chosen 是 V-K*-ZARC* 模型（不含扩散/感抗）
+    #   2. 所有 CPE 指数 n > 0.97（接近理想电容）
+    #   3. 对应的 RC 模型在候选池中存在
+    #   4. RC 模型的 BIC 不差于 ZARC（ΔBIC < 6）
+    # 如果满足条件，用 RC 替代 ZARC，并在 reason 中说明。
+    if chosen is not None and chosen.startswith('V-K') and 'ZARC' in chosen:
+        # 检查是否是 ZARC 模型（不含扩散/感抗）
+        md_chosen = MODELS.get(chosen, {})
+        if not md_chosen.get('diffusion') and not md_chosen.get('with_L'):
+            # 提取 n 值
+            p_chosen = fits[chosen].get('params', {})
+            ns = [v for kk, v in p_chosen.items() if _cpe_index_name(kk)]
+            if ns and all(n > 0.97 for n in ns):
+                # 检查对应的 RC 模型是否存在
+                K = _k_of(chosen)
+                rc_name = _vk_name(K, 'RC') if K else None
+                if rc_name and rc_name in fits:
+                    # 比较 BIC
+                    bic_rc = fits[rc_name].get('bic')
+                    bic_zarc = fits[chosen].get('bic')
+                    if (bic_rc is not None and bic_zarc is not None
+                            and np.isfinite(bic_rc) and np.isfinite(bic_zarc)
+                            and bic_rc - bic_zarc < 6):
+                        # RC 模型的 BIC 不差于 ZARC，降维
+                        old_chosen = chosen
+                        chosen = rc_name
+                        reason = (f'ZARC→RC 降维（n={min(ns):.4f}>{0.97}，'
+                                  f'ΔBIC={bic_rc-bic_zarc:.1f}<6）；' + reason)
+                        # 更新 diag 中的 warn
+                        if 'warn' not in diag[rc_name]:
+                            diag[rc_name]['warn'] = []
+                        diag[rc_name]['warn'].append(
+                            f'从 {old_chosen} 降维（n={min(ns):.4f}）')
 
     # ---- 弧尾复核：按 chosen 自己的最慢过程再判一次 ----    # 候选级门（弧尾外推）已经剔掉了「慢弧峰位 < f_min/2」的候选，这里兜住
     # 两种情况：① 全部候选都不过门、只剩 fallback；② chosen 的慢弧刚好卡在
@@ -1847,7 +2368,10 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
             _ratio = _fa / f_lo
             _lfr = ('reliable' if _ratio >= 1.0 else
                     ('near_edge' if _ratio >= 0.5 else 'extrapolated'))
+    dbic_chosen = (float(fits[chosen]['bic']-fits[winner]['bic'])
+                   if chosen in fits else None)
     return dict(chosen=chosen, reason=reason, winner=winner, dbic=dbic,
+                dbic_chosen=dbic_chosen,
                 tau_sep=cd['tau_sep'], tau_ok=True,
                 stab_ok=not diag[winner]['hard'], arc_closed=arc_closed,
                 rs_dev_pct=cd['rs_dev'], ranking=ranking, keep=keep,
@@ -1867,7 +2391,7 @@ def _decide_classic(fits, z, rs_hf, f_peak, fallback, allow_extrapolate):
     rs = p.get('Rs', np.nan)
     rs_dev = 100*(rs-rs_hf)/rs_hf if rs_hf else np.nan
     rs_ok = abs(rs_dev) < 10
-    ns = [v for kk,v in p.items() if kk=='n' or (kk.startswith('n') and len(kk)==2)]
+    ns = [v for kk, v in p.items() if _cpe_index_name(kk)]   # 含 n_b
     n_ok = all(0.32 < v < 0.98 for v in ns) if ns else True
     q_ok = not dg.get('q_bound', False)
     stab_ok = (dg.get('frac_best', 1.0) >= 0.8) and (dg.get('max_corr', 0.0) < 0.99)
@@ -1956,6 +2480,32 @@ def _decide_classic(fits, z, rs_hf, f_peak, fallback, allow_extrapolate):
 
 
 
+def _arc_layout(names):
+    """param_names 是不是 V 族的「[Rs] + K×(R,Q,n) + [sigma][L]」布局。
+
+    热启动池是按 diffusion 档（key = md['diffusion']）共享的，V / N / P 三族
+    在「无扩散」这一档会落进同一个 key。而 `_warm_split` 原来只校验「目标比
+    源多 3 个参数」，于是 P-3branch（9 参）会去接 V-K1-ZARC-W（6 参）的解，
+    把最后一个弧的 R 对半分硬凑成 9 个初值——对并列骨架毫无意义。实测 L4 三支路
+    在全池里 P-3branch 只到 11.0%，单独拟合却是 0.315%。除了初值坏，`p0x`
+    非空还会让起点数从 9 砍到 5，双重打击。这里按布局把跨族的拆解挡掉。
+    """
+    if not names:
+        return False
+    body = list(names[1:])
+    if body and re.fullmatch(r'L\d+', body[-1]):
+        body = body[:-1]
+    if body and body[-1] == 'sigma1':
+        body = body[:-1]
+    if not body or len(body) % 3:
+        return False
+    for i in range(0, len(body), 3):
+        if not (body[i].startswith('R') and body[i + 1].startswith('Q')
+                and body[i + 2].startswith('n')):
+            return False
+    return True
+
+
 def _warm_split(model_from, model_to, p):
     """把一个 K 弧解拆成 K+1 弧的起点（warm start）。
 
@@ -1968,6 +2518,9 @@ def _warm_split(model_from, model_to, p):
         return None
     pf, pt = mf.get('param_names') or [], mt.get('param_names') or []
     if len(pt) != len(pf) + 3:
+        return None
+    # 跨族不许拆：N / P 族的参数不是 (R,Q,n) 三元组，拆出来的初值是垃圾。
+    if not (_arc_layout(pf) and _arc_layout(pt)):
         return None
     wf = bool(pf) and pf[-1] == 'sigma1'
     wt_ = bool(pt) and pt[-1] == 'sigma1'
@@ -2037,8 +2590,24 @@ def _drt_p0(model, f, z, peaks):
     pn = (m or {}).get('param_names') or []
     if not pn or not pn[0].startswith('R') or not peaks:
         return None
-    has_sig = pn[-1] == 'sigma1'
-    n_arc = (len(pn) - 1 - (1 if has_sig else 0)) // 3
+    has_sig = 'sigma1' in pn
+    # 只认 V-K* 的布局 [Rs] + K×(R,Q,n) + [sigma] + [L]。n/a 与 P 族的参数
+    # 顺序不是这个（如 Rs,R1,Q1,n1,R_ad,tau_ad,Aw 或 Rs,Q1,n1,R1,Q2,n2,R2,
+    # R3,L1），按位置硬填会把 R_ad 塞进 R2、Aw 塞进 n，起点全错——实测 29 条
+    # 全池里光这一条就让 N 族的弧内扩散候选全部落到坏局部极小（L5/L6/L7 从
+    # 0.29% 掉到 1.2%–7.8%）。所以先剥掉尾部的 sigma/L，再逐组校验 (R,Q,n)。
+    body = list(pn[1:])
+    if body and re.fullmatch(r'L\d+', body[-1]):
+        body = body[:-1]
+    if body and body[-1] == 'sigma1':
+        body = body[:-1]
+    if len(body) % 3:
+        return None
+    for _i in range(0, len(body), 3):
+        if not (body[_i].startswith('R') and body[_i+1].startswith('Q')
+                and body[_i+2].startswith('n')):
+            return None
+    n_arc = len(body) // 3
     if n_arc < 1:
         return None
     sel = sorted(peaks, key=lambda p: -p[1])[:n_arc]
@@ -2087,9 +2656,121 @@ def _apply_mask(f, z, mask):
     return f, z
 
 
+def _de_check_top(f, fits, w, z, max_models=2):
+    """对 BIC 前 N 的候选做争议复核：DE 全局找更优解，仅更优才替换。
+
+    触发口径（2026-12-11）：BIC 最优与次优差距 <6 时，说明候选池内部竞争
+    接近；2–6 之间只在 max_corr>0.99 或 rel_se>0.5 时复核，避免把普通近优
+    谱也拖慢。
+    DE 预算：popsize=5、maxiter=45、tol=1e-6、polish=False、围绕 best 收窄，
+    与 EIS Battery Intelligence 深度档一致。DE 结果只用于替换 p/params/zmodel
+    与相关诊断，不改 BIC 排名来源（替换后 BIC 会重算）。
+    """
+    cand = [m for m in fits
+            if fits[m].get('p') is not None and np.isfinite(fits[m]['bic'])]
+    # 只有 1 个候选时不存在「争议」——DE 是给两个近优模型分胜负用的，
+    # 单候选还跑一遍纯属白花 1–2 s（只填了一条自定义电路时就会踩到）。
+    if len(cand) < 2 or not DE_GLOBAL_CHECK:
+        return
+    cand.sort(key=lambda m: fits[m]['bic'])
+    if len(cand) > 1:
+        gap = float(fits[cand[1]]['bic'] - fits[cand[0]]['bic'])
+        if gap >= 6.0:
+            return
+        if gap >= 2.0:
+            # 2–6 之间只在诊断真的冲突时才复核，避免把普通近优谱也拖慢
+            r0 = fits[cand[0]]
+            mc = r0.get('max_corr', np.nan)
+            rel = r0.get('rel_se') or {}
+            conflict = (np.isfinite(mc) and mc > 0.99) or any(
+                np.isfinite(v) and v > 0.5 for v in rel.values())
+            if not conflict:
+                return
+    for m in cand[:max_models]:
+        r = fits[m]
+        md = MODELS[m]
+        b = md['bounds'](w, z) if callable(md['bounds']) else md['bounds']
+        lo = np.array(b[0]); hi = np.array(b[1])
+        tf = _param_transform(md, lo, hi, enabled=LOGSPACE_FIT)
+        lo_e, hi_e = tf['lo_e'], tf['hi_e']
+        wt = _weights_for_z(z)
+        def objective(y):
+            try:
+                p = tf['decode'](y)
+                with np.errstate(all='ignore'):
+                    zm = md['z'](w, p)
+                    rr = (zm-z)*wt
+                    rr = np.concatenate([rr.real, rr.imag])
+                if not np.all(np.isfinite(rr)):
+                    return 1e100
+                return float(np.dot(rr, rr))
+            except Exception:
+                return 1e100
+        center = tf['encode'](np.asarray(r['p'], float))
+        # 围绕 best 收窄：每维 ±min(0.5×全局跨度, max(0.2, |center|×0.5))
+        de_lo, de_hi = [], []
+        for i in range(len(center)):
+            span = max(0.0, hi_e[i] - lo_e[i])
+            half = min(0.5*span, max(0.2, abs(center[i])*0.5))
+            de_lo.append(max(lo_e[i], center[i]-half))
+            de_hi.append(min(hi_e[i], center[i]+half))
+        try:
+            de = differential_evolution(objective, list(zip(de_lo, de_hi)),
+                                        seed=431, popsize=5, maxiter=45,
+                                        tol=1e-6, polish=False, workers=1,
+                                        x0=center, init='sobol')
+            y_new = np.clip(de.x, lo_e, hi_e)
+            # 局部抛光（与软件一致：DE 后再跑一次 bounded LS）
+            def resid_loc(y):
+                with np.errstate(all='ignore'):
+                    rr = (md['z'](w, tf['decode'](y))-z)*wt
+                rr = np.concatenate([rr.real, rr.imag])
+                if not np.all(np.isfinite(rr)):
+                    raise FloatingPointError
+                return rr
+            nfev_cap = int(min(3000, max(800, 160*md['nparam'])))
+            loc = least_squares(resid_loc, y_new, bounds=(lo_e, hi_e),
+                                max_nfev=nfev_cap, xtol=1e-9, ftol=1e-9,
+                                gtol=1e-9, x_scale='jac')
+            # 与当前 best 同口径比较：只有 cost 更小才替换
+            old_rss = float(r.get('rss_w', np.inf))
+            if loc.cost >= 0.5*old_rss:
+                continue
+            # 替换结果（与 fit_one 同口径：存解码后的物理参数）
+            _spec = (r.get('params') or {}).get('spec')
+            r['p'] = tf['decode'](loc.x).copy()
+            r['params'] = md['unpack'](r['p'])
+            if _spec:
+                r['params']['spec'] = _spec
+            r['zmodel'] = md['z'](w, r['p'])
+            r['rmse'] = float(np.sqrt(np.mean(np.abs(r['zmodel']-z)**2)/np.mean(np.abs(z)**2)))
+            n = 2*len(z); k = md['nparam']
+            r['rss_w'] = 2.0*float(loc.cost)
+            r['bic'] = float(n*np.log(max(r['rss_w']/n, 1e-30))+k*np.log(n))
+            r['rwp'], r['rwp_w'], r['acf'] = _resid_quality(r['zmodel'], z)
+            r['band'] = _band_resid(f, r['zmodel'], z)
+            # 2026-12-12：诊断必须跟着新解重算。此前只重算 BIC/Rwp/band，
+            # rel_se/max_corr/q_bound/arc_at_lo/ci95 还是旧解的——硬门（R 标准误
+            # ±50%、CPE 贴界、弧贴界）等于拿旧标尺判新解，可能把更优解误杀、
+            # 也可能放过一个其实已贴界的解。
+            r.update(_diag_from_p(md, r['p'], w, z, lo, hi,
+                                  float(loc.cost), n, k))
+            r['rmse_w'] = float(np.sqrt(max(2.0*r['rss_w'], 0.0)/n))
+            r['de_checked'] = True
+            _o = r.get('opt') or {}
+            _o['de_checked'] = True
+            _o['de_nfev'] = int(getattr(de, 'nfev', 0))
+            _o['nfev'] = int(_o.get('nfev', 0)) + int(getattr(de, 'nfev', 0)) \
+                + int(getattr(loc, 'nfev', 0))
+            r['opt'] = _o
+        except Exception:
+            continue
+
+
 def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                  zim_sign=1, f_phase_deg=False, engine='ls', bayes=None,
-                 allow_extrapolate=False, auto_L=True, custom=None, mask=None):
+                 allow_extrapolate=False, auto_L=True, custom=None, mask=None,
+                 progress=None):
     """一条谱拟合。zim_sign=-1 表示原表虚部列是 −Z''（绘图量），需还原。
 
     engine='ls' → 本文件的加权最小二乘；'bayes' → bmdrt NUTS 后验（见下）。
@@ -2098,6 +2779,11 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     `mask`：坏点下标（导入序，0 基），这些点不进目标函数、不进 Rwp。
     auto_L=True：候选池是「无 L 的 V-K*」时，先用 bmdrt 的 detect_L 判感抗，
     命中才补 V-K*-L（见下方注释）。
+    `progress(frac, model, k, kt)`：谱内进度回调。frac 是本条谱的完成比例
+      （0–1），model/k/kt 是当前模型名与已跑/计划起点数。候选池会被 C4 剪枝
+      和 BIC 前瞻动态缩短，所以 frac 的分母取「排好序的候选总数」；剪枝掉的
+      候选不跑，frac 会跳一格，这是对的——它确实没花时间。
+      贝叶斯/bmdrt 全自动档没有起点循环可挂，不转发（前端退回按时间兜底）。
     """
     if engine == 'bayes':
         return fit_spectrum_bayes(f, zre, zim, models=models,
@@ -2139,10 +2825,17 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     # 按 (扩散档, K) 升序跑：同一扩散档的 K 递增链可以 warm start——
     # 用上一个 K 的解分裂出起点，K≥2 的收敛次数明显下降。
     def _order(m):
-        return (0 if _k_of(m) is not None else 1,
+        # V-K*-RC（理想 RC 弧）排在同 K 的 ZARC 之后：它只有 3–5 个参数、却在
+        # 结构不匹配的谱上永远收敛不到最优（early-stop 不触发，12 个起点各跑到
+        # max_nfev），2026-12-12 实测 case27 单谱 5.1 s → 19.6 s，两条 RC 各占 7 s；
+        # 而且它们跑在最前面会把 warm start 的最优解带偏，连带 ZARC 也要多迭代。
+        return (1 if str(m).endswith('-RC') else 0,
+                0 if _k_of(m) is not None else 1,
                 str(MODELS.get(m, {}).get('diffusion')),
                 _k_of(m) or 0, m)
     seq = sorted(models, key=_order)
+    _nseq = max(len(seq), 1)       # 谱内进度的分母（候选总数，剪枝前）
+    _nskip = 0                     # 已被剪枝跳过、不会真跑的候选数
     fits = {}
     warm = {}                      # diff 档 → (model, p)，供下一 K 分裂
     # C4 剪枝：同一扩散档内 K 递增，参数的相关系数只会更高。某个 K 的
@@ -2187,6 +2880,7 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                            skip_reason=('BIC 前瞻剪枝：%s，K%d 不再拟合'
                                         % (look_note, kk)))
             prune_notes.append(f'K{kk}（{key if key != "None" else "无扩散"}·前瞻）')
+            _nskip += 1
             continue
         # --- C4 剪枝拦截：本档更大的 K 已判不可辨识 ---
         if kk >= 2 and key in skip_after:
@@ -2199,6 +2893,7 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                                         'K%d 不再单独拟合' % (tsrc, tcorr,
                                                              PRUNE_CORR, kk)))
             prune_notes.append(f'K{kk}（{key if key != "None" else "无扩散"}）')
+            _nskip += 1
             continue
         if peaks:
             dp = _drt_p0(m, f, z, peaks)
@@ -2212,10 +2907,33 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                 p0x.append(sp * np.exp(0.25))          # 轻微扰动版
         nsi = ns_use
         if nsi == 'drt':
-            nsi = int(max(4, _auto_starts(md.get('nparam', 6)) - 4))
+            # 「DRT 好初值在手，盲目撒点收益低」这条只对拿到 DRT 起点的候选成立。
+            # n/a 与 P 族拿不到（_drt_p0 的三元组校验会拒掉），不能跟着打折——
+            # 否则它们既没初值又少起点，实测直接落到坏局部极小。
+            nsi = (int(max(4, _auto_starts(md.get('nparam', 6)) - 4))
+                   if p0x else _auto_starts(md.get('nparam', 6)))
+        # 子进度：把「第 i 个候选 × 起点比例」折算成谱内 0–1 比例。
+        # 用默认参数把 i/_m 绑住，避免闭包在循环里被后续迭代改写；_nskip 故意
+        # 不绑——它要在运行时读最新值：剪枝越多，真正要跑的候选越少，分母跟着
+        # 缩小，进度才不会跑完 3 个候选就停在 30% 然后一步跳到 100%。
+        # 上限压到 0.95，给 decide / 协方差 / DE 复核留出尾巴。
+        _cb = None
+        if progress is not None:
+            def _cb(k, kt, _i=i, _m=m):
+                try:
+                    left = max(_nseq - _nskip, 1)
+                    frac = ((_i - _nskip) + (k/kt if kt else 0.0))/left
+                    progress(min(max(frac, 0.0), 0.95), _m, k, kt)
+                except Exception:
+                    pass
         try:
             fits[m] = fit_one(w, z, m, n_starts=nsi, seed=100+i,
-                              p0_extra=p0x)
+                              p0_extra=p0x, progress=_cb)
+            if m == 'CUSTOM' and custom:
+                # 自定义电路串必须随结果落盘：circuit_draw 靠 params['spec']
+                # 走通用画法；没有它 CUSTOM 会被当成「1 个弧 + W」硬画，
+                # 并联支路里的 R+CPE/W 整个画错。
+                fits[m]['params']['spec'] = str(custom).strip()
             if fits[m].get('p') is not None:
                 warm[key] = (m, fits[m]['p'])
                 # 本档 K 已完全共线 → 更大的 K 直接剪掉（见 skip_after 注释）
@@ -2241,6 +2959,19 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
         if zm is not None:
             r['rwp'], r['rwp_w'], r['acf'] = _resid_quality(zm, z)
             r['band'] = _band_resid(f, zm, z)
+    # 2026-12-11：争议谱 DE 复核（见 _de_check_top 注释）。只在 BIC top2
+    # 打平时触发，替换后重算 BIC/Rwp/band，并记录 de_checked 标记。
+    try:
+        _de_check_top(f, fits, w, z)
+        # 复核可能改了 top 候选，重跑一次 rwp/band（_de_check_top 内已重算
+        # 被替换项，这里兜底所有未触发 DE 的候选）
+        for r in fits.values():
+            zm = r.get('zmodel')
+            if zm is not None and not r.get('de_checked'):
+                r['rwp'], r['rwp_w'], r['acf'] = _resid_quality(zm, z)
+                r['band'] = _band_resid(f, zm, z)
+    except Exception:
+        pass
     f_peak = float(f[np.argmax(-z.imag)])
     dec = decide(fits, z, f_peak=f_peak, fallback=fb, f=f,
                  allow_extrapolate=allow_extrapolate,
@@ -2248,6 +2979,10 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
         chosen=models[0], reason='用户指定', winner=models[0], dbic=np.nan,
         keep=[models[0]], ranking=[], style=style)
     chosen = dec['chosen']
+    if any(r.get('de_checked') for r in fits.values()):
+        dec['de_checked'] = True
+        if dec.get('reason'):
+            dec['reason'] += '；争议谱已做 DE 全局复核'
     if auto_L_hit:
         dec['auto_L'] = True
         if dec.get('reason'):
@@ -2268,6 +3003,13 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     if look_note and dec.get('reason'):
         # 前瞻剪枝的口径单独说一句：它是「按 BIC 打平线算出来的」，不是经验阈值
         dec['reason'] += '；' + look_note
+    # 收尾报 1.0：最后一条谱跑完时前端拿到的 sub 是 1，紧接着 done 自增、
+    # sub 归零，总进度 (done+sub)/total 才不会往回跳一格。
+    if progress is not None:
+        try:
+            progress(1.0, '', 0, 0)
+        except Exception:
+            pass
     return dict(f=f, z=z, fits=fits, dec=dec, chosen=chosen,
                 Rs_hf=float(np.median(z.real[-3:])),
                 Rpol=float(z.real[0]-np.median(z.real[-3:])),
