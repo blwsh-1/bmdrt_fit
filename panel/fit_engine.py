@@ -1999,8 +1999,18 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                     warn.extend(hits[:3])
         # 用 _cpe_index_name，别再用 len(kk)==2 的土判据：n_b 会被漏掉
         ns = [v for kk, v in p.items() if _cpe_index_name(kk)]
-        if not all(0.32 < v < 0.98 for v in ns) if ns else False:
+        # 上界不再按数值剔除。n→1 时 ZARC 是否该降为 RC，属嵌套模型检验
+        # （ΔBIC / RWP），交给 decide 末尾的降维路径判定；硬删只会把统计上
+        # 显著更优的 ZARC 换成更差的 RC。
+        # 依据 tools/B325_n_boundary_probe.json：60 dB、同 seed/网格下，
+        # n=0.985 的 ZARC 比 RC 好 183.1 BIC，n=0.995 好 33.8；而 RC 在
+        # n=0.985/0.99 的 RWP 是预算的 2.3×/1.5×。上界仅在 n 越过拟合
+        # 上界（1.0，即模型边界失守）时仍判硬界。
+        if any(v <= 0.32 or v > 1.0 for v in ns):
             hard.append('CPE 指数贴界')
+        elif any(v >= 0.98 for v in ns):
+            warn.append(f'CPE 指数接近理想电容（n={max(ns):.4f}≥0.98），'
+                        f'降维待 ΔBIC/RWP 证据判定')
         if dg.get('q_bound', False):
             hard.append('Q 贴界（对数空间）')
         if dg.get('rs_at_lo', False):
@@ -2222,6 +2232,44 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
                             diag[rc_name]['warn'] = []
                         diag[rc_name]['warn'].append(
                             f'从 {old_chosen} 降维（n={min(ns):.4f}）')
+
+    # ZARC→RC 简化：在 decide() 返回前调用
+    # 使用两层决策机制 + 真重拟合 + 支持 per-arc 简化
+    try:
+        from zarc_rc_reduction_integration import try_zarc_to_rc_reduction
+        
+        # 尝试降维
+        reduction_result = try_zarc_to_rc_reduction(chosen, fits, f, z)
+        
+        if reduction_result and reduction_result['accepted']:
+            # 降维被接受，更新 chosen 和 reason
+            old_chosen = chosen
+            chosen = reduction_result['target_model']
+            reason = (f'ZARC→RC 降维（{reduction_result["decision"]["reason"]}）；' + reason)
+            
+            # 记录降维信息到诊断
+            if 'zarc_rc_reduction' not in diag:
+                diag['zarc_rc_reduction'] = []
+            diag['zarc_rc_reduction'].append({
+                'original_model': old_chosen,
+                'target_model': chosen,
+                'arcs_to_reduce': reduction_result['arcs_to_reduce'],
+                'decision': reduction_result['decision'],
+            })
+            
+            print(f'[ZARC→RC 简化] 接受：{old_chosen} → {chosen}')
+        elif reduction_result:
+            # 降维被拒绝，记录原因
+            print(f'[ZARC→RC 简化] 拒绝：{reduction_result["decision"]["reason"]}')
+        else:
+            # 不适用降维（非 ZARC 模型等）
+            pass
+            
+    except Exception as e:
+        # 简化失败不影响主流程
+        print(f'[ZARC→RC 简化] 跳过（异常: {e}）')
+        import traceback
+        traceback.print_exc()
 
     # ---- 弧尾复核：按 chosen 自己的最慢过程再判一次 ----    # 候选级门（弧尾外推）已经剔掉了「慢弧峰位 < f_min/2」的候选，这里兜住
     # 两种情况：① 全部候选都不过门、只剩 fallback；② chosen 的慢弧刚好卡在
