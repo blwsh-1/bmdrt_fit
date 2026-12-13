@@ -1,0 +1,2092 @@
+[
+  {
+    "scan": "A",
+    "test_id": "A_tau30_60_mid",
+    "spectrum_id": 1,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 3.476796345307246e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 30,
+    "tau_ratio_actual": 29.999999999999986,
+    "tau0": 0.002580878942270425,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 61.66695403074007,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 1000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau30_60_wide",
+    "spectrum_id": 2,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 3.476796345307246e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 30,
+    "tau_ratio_actual": 29.999999999999986,
+    "tau0": 0.002580878942270425,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 61.66695403074007,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 2000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau30_40_mid",
+    "spectrum_id": 3,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 3.476796345307246e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 30,
+    "tau_ratio_actual": 29.999999999999986,
+    "tau0": 0.002580878942270425,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 61.66695403074007,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 3000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau30_40_wide",
+    "spectrum_id": 4,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 3.476796345307246e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 30,
+    "tau_ratio_actual": 29.999999999999986,
+    "tau0": 0.002580878942270425,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 61.66695403074007,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 4000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau20_60_mid",
+    "spectrum_id": 5,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 5.110530076758701e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 20,
+    "tau_ratio_actual": 19.99999999999999,
+    "tau0": 0.0038713184134056377,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 41.11130268716004,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 5000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau20_60_wide",
+    "spectrum_id": 6,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 5.110530076758701e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 20,
+    "tau_ratio_actual": 19.99999999999999,
+    "tau0": 0.0038713184134056377,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 41.11130268716004,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 6000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau20_40_mid",
+    "spectrum_id": 7,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 5.110530076758701e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 20,
+    "tau_ratio_actual": 19.99999999999999,
+    "tau0": 0.0038713184134056377,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 41.11130268716004,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 7000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau20_40_wide",
+    "spectrum_id": 8,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 5.110530076758701e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 20,
+    "tau_ratio_actual": 19.99999999999999,
+    "tau0": 0.0038713184134056377,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 41.11130268716004,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 8000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau10_60_mid",
+    "spectrum_id": 9,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 9.872893322408618e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999995,
+    "tau0": 0.007742636826811275,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 20.55565134358002,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 9000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau10_60_wide",
+    "spectrum_id": 10,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 9.872893322408618e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999995,
+    "tau0": 0.007742636826811275,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 20.55565134358002,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 10000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau10_40_mid",
+    "spectrum_id": 11,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 9.872893322408618e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999995,
+    "tau0": 0.007742636826811275,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 20.55565134358002,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 11000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau10_40_wide",
+    "spectrum_id": 12,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 9.872893322408618e-05,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999995,
+    "tau0": 0.007742636826811275,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 20.55565134358002,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 12000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau5_60_mid",
+    "spectrum_id": 13,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00019073172663428004,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 5,
+    "tau_ratio_actual": 4.999999999999998,
+    "tau0": 0.015485273653622547,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 10.277825671790012,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 13000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau5_60_wide",
+    "spectrum_id": 14,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00019073172663428004,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 5,
+    "tau_ratio_actual": 4.999999999999998,
+    "tau0": 0.015485273653622547,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 10.277825671790012,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 14000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau5_40_mid",
+    "spectrum_id": 15,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00019073172663428004,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 5,
+    "tau_ratio_actual": 4.999999999999998,
+    "tau0": 0.015485273653622547,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 10.277825671790012,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 15000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau5_40_wide",
+    "spectrum_id": 16,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00019073172663428004,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 5,
+    "tau_ratio_actual": 4.999999999999998,
+    "tau0": 0.015485273653622547,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 10.277825671790012,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 16000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau3_60_mid",
+    "spectrum_id": 17,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00030986980044550604,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 3,
+    "tau_ratio_actual": 2.999999999999999,
+    "tau0": 0.025808789422704245,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 6.166695403074008,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 17000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau3_60_wide",
+    "spectrum_id": 18,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00030986980044550604,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 3,
+    "tau_ratio_actual": 2.999999999999999,
+    "tau0": 0.025808789422704245,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 6.166695403074008,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 18000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau3_40_mid",
+    "spectrum_id": 19,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00030986980044550604,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 3,
+    "tau_ratio_actual": 2.999999999999999,
+    "tau0": 0.025808789422704245,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 6.166695403074008,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 19000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau3_40_wide",
+    "spectrum_id": 20,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00030986980044550604,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 3,
+    "tau_ratio_actual": 2.999999999999999,
+    "tau0": 0.025808789422704245,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 6.166695403074008,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 20000,
+    "is_challenge": false,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau2_60_mid",
+    "spectrum_id": 21,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0004554764725271915,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 2,
+    "tau_ratio_actual": 1.9999999999999993,
+    "tau0": 0.03871318413405637,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 4.111130268716005,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 21000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau2_60_wide",
+    "spectrum_id": 22,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0004554764725271915,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 2,
+    "tau_ratio_actual": 1.9999999999999993,
+    "tau0": 0.03871318413405637,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 4.111130268716005,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 22000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau2_40_mid",
+    "spectrum_id": 23,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0004554764725271915,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 2,
+    "tau_ratio_actual": 1.9999999999999993,
+    "tau0": 0.03871318413405637,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 4.111130268716005,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 23000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau2_40_wide",
+    "spectrum_id": 24,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0004554764725271915,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 2,
+    "tau_ratio_actual": 1.9999999999999993,
+    "tau0": 0.03871318413405637,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 4.111130268716005,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 24000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau1.5_60_mid",
+    "spectrum_id": 25,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0005986289949740131,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 1.5,
+    "tau_ratio_actual": 1.4999999999999996,
+    "tau0": 0.051617578845408484,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 3.0833477015370043,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 25000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau1.5_60_wide",
+    "spectrum_id": 26,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0005986289949740131,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 1.5,
+    "tau_ratio_actual": 1.4999999999999996,
+    "tau0": 0.051617578845408484,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 3.0833477015370043,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 26000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau1.5_40_mid",
+    "spectrum_id": 27,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0005986289949740131,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 1.5,
+    "tau_ratio_actual": 1.4999999999999996,
+    "tau0": 0.051617578845408484,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 3.0833477015370043,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 27000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "A",
+    "test_id": "A_tau1.5_40_wide",
+    "spectrum_id": 28,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0005986289949740131,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 1.5,
+    "tau_ratio_actual": 1.4999999999999996,
+    "tau0": 0.051617578845408484,
+    "tau1": 0.07742636826811271,
+    "f_peak0": 3.0833477015370043,
+    "f_peak1": 2.055565134358003,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 28000,
+    "is_challenge": true,
+    "research_question": "At what tau separation does parameter recovery degrade?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:100_60_mid",
+    "spectrum_id": 29,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.0010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:100",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 29000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:100_60_wide",
+    "spectrum_id": 30,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.0010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:100",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 30000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:100_40_mid",
+    "spectrum_id": 31,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.0010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:100",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 31000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:100_40_wide",
+    "spectrum_id": 32,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.0010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:100",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 32000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:200_60_mid",
+    "spectrum_id": 33,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200,
+      "Q": 0.0005060962999734398,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:200",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 33000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:200_60_wide",
+    "spectrum_id": 34,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200,
+      "Q": 0.0005060962999734398,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:200",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 34000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:200_40_mid",
+    "spectrum_id": 35,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200,
+      "Q": 0.0005060962999734398,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:200",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 35000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:200_40_wide",
+    "spectrum_id": 36,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200,
+      "Q": 0.0005060962999734398,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:200",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 36000,
+    "is_challenge": false,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:500_60_mid",
+    "spectrum_id": 37,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 500,
+      "Q": 0.00020243851998937593,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:500",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 37000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:500_60_wide",
+    "spectrum_id": 38,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 500,
+      "Q": 0.00020243851998937593,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:500",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 38000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:500_40_mid",
+    "spectrum_id": 39,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 500,
+      "Q": 0.00020243851998937593,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:500",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 39000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:500_40_wide",
+    "spectrum_id": 40,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 500,
+      "Q": 0.00020243851998937593,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:500",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 40000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:1000_60_mid",
+    "spectrum_id": 41,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 1000,
+      "Q": 0.00010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:1000",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 41000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:1000_60_wide",
+    "spectrum_id": 42,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 1000,
+      "Q": 0.00010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:1000",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 42000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:1000_40_mid",
+    "spectrum_id": 43,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 1000,
+      "Q": 0.00010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:1000",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 43000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "B",
+    "test_id": "B_R100:1000_40_wide",
+    "spectrum_id": 44,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 1000,
+      "Q": 0.00010121925999468796,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "tau_ratio_actual": 9.999999999999993,
+    "r_ratio": "100:1000",
+    "tau0": 0.00784759970351462,
+    "tau1": 0.07847599703514614,
+    "f_peak0": 20.28071628330078,
+    "f_peak1": 2.0280716283300797,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 44000,
+    "is_challenge": true,
+    "research_question": "How does arc strength imbalance affect identifiability?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr80_mid",
+    "spectrum_id": 45,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 80,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 45000,
+    "is_challenge": false,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr80_wide",
+    "spectrum_id": 46,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 80,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 46000,
+    "is_challenge": false,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr60_mid",
+    "spectrum_id": 47,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 47000,
+    "is_challenge": false,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr60_wide",
+    "spectrum_id": 48,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 48000,
+    "is_challenge": false,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr40_mid",
+    "spectrum_id": 49,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 40,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 49000,
+    "is_challenge": false,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr40_wide",
+    "spectrum_id": 50,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 40,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 50000,
+    "is_challenge": false,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr30_mid",
+    "spectrum_id": 51,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 30,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 51000,
+    "is_challenge": true,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "C",
+    "test_id": "C_snr30_wide",
+    "spectrum_id": 52,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0001,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_actual": 9.866248431789487,
+    "snr_db": 30,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 52000,
+    "is_challenge": true,
+    "research_question": "At what noise level does fitting quality degrade?"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D1_mid",
+    "spectrum_id": 53,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 0.95,
+    "n1": 0.9,
+    "desc": "D1: standard",
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 53000,
+    "is_challenge": false,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=0.95 NOT eligible, n1=0.9 NOT eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D1_wide",
+    "spectrum_id": 54,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00010000000000000006,
+      "n": 0.95
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 0.95,
+    "n1": 0.9,
+    "desc": "D1: standard",
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 54000,
+    "is_challenge": false,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=0.95 NOT eligible, n1=0.9 NOT eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D2_mid",
+    "spectrum_id": 55,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 7.847599703514615e-05,
+      "n": 1.0
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.00038713184134056355,
+      "n": 1.0
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 1.0,
+    "n1": 1.0,
+    "desc": "D2: both RC-equivalent",
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 55000,
+    "is_challenge": true,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=1.0 eligible, n1=1.0 eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D2_wide",
+    "spectrum_id": 56,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 7.847599703514615e-05,
+      "n": 1.0
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.00038713184134056355,
+      "n": 1.0
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 1.0,
+    "n1": 1.0,
+    "desc": "D2: both RC-equivalent",
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 56000,
+    "is_challenge": true,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=1.0 eligible, n1=1.0 eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D3_mid",
+    "spectrum_id": 57,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 7.847599703514615e-05,
+      "n": 1.0
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005682318331928625,
+      "n": 0.85
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 1.0,
+    "n1": 0.85,
+    "desc": "D3: one RC, one non-ideal",
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 57000,
+    "is_challenge": true,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=1.0 eligible, n1=0.85 NOT eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D3_wide",
+    "spectrum_id": 58,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 7.847599703514615e-05,
+      "n": 1.0
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005682318331928625,
+      "n": 0.85
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 1.0,
+    "n1": 0.85,
+    "desc": "D3: one RC, one non-ideal",
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 58000,
+    "is_challenge": true,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=1.0 eligible, n1=0.85 NOT eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D4_mid",
+    "spectrum_id": 59,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00016237767391887224,
+      "n": 0.85
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005682318331928625,
+      "n": 0.85
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 0.85,
+    "n1": 0.85,
+    "desc": "D4: both non-ideal",
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 59000,
+    "is_challenge": false,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=0.85 NOT eligible, n1=0.85 NOT eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D4_wide",
+    "spectrum_id": 60,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00016237767391887224,
+      "n": 0.85
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005682318331928625,
+      "n": 0.85
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 0.85,
+    "n1": 0.85,
+    "desc": "D4: both non-ideal",
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 60000,
+    "is_challenge": false,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=0.85 NOT eligible, n1=0.85 NOT eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D5_mid",
+    "spectrum_id": 61,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 8.237387069571018e-05,
+      "n": 0.99
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005682318331928625,
+      "n": 0.85
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 0.99,
+    "n1": 0.85,
+    "desc": "D5: near reduction boundary",
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 61000,
+    "is_challenge": true,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=0.99 NOT eligible, n1=0.85 NOT eligible"
+  },
+  {
+    "scan": "D",
+    "test_id": "D_D5_wide",
+    "spectrum_id": 62,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 8.237387069571018e-05,
+      "n": 0.99
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005682318331928625,
+      "n": 0.85
+    },
+    "model": "V-K2-ZARC",
+    "tau0": 0.007847599703514615,
+    "tau1": 0.07742636826811271,
+    "tau_ratio_actual": 9.866248431789487,
+    "n0": 0.99,
+    "n1": 0.85,
+    "desc": "D5: near reduction boundary",
+    "snr_db": 60,
+    "freq_range": "wide",
+    "n_points": 120,
+    "seed": 62000,
+    "is_challenge": true,
+    "research_question": "How does n affect identifiability and reduction eligibility?",
+    "reduction_note": "n0=0.99 NOT eligible, n1=0.85 NOT eligible"
+  },
+  {
+    "scan": "E",
+    "test_id": "E_swap_tau30",
+    "spectrum_id": 63,
+    "swap_of_spectrum_id": 1,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 3.476796345307246e-05,
+      "n": 0.95
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 30,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 1000,
+    "research_question": "Is order invariance maintained across tau separations?"
+  },
+  {
+    "scan": "E",
+    "test_id": "E_swap_tau20",
+    "spectrum_id": 64,
+    "swap_of_spectrum_id": 5,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 5.110530076758701e-05,
+      "n": 0.95
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 20,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 5000,
+    "research_question": "Is order invariance maintained across tau separations?"
+  },
+  {
+    "scan": "E",
+    "test_id": "E_swap_tau10",
+    "spectrum_id": 65,
+    "swap_of_spectrum_id": 9,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 9.872893322408618e-05,
+      "n": 0.95
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 10,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 9000,
+    "research_question": "Is order invariance maintained across tau separations?"
+  },
+  {
+    "scan": "E",
+    "test_id": "E_swap_tau5",
+    "spectrum_id": 66,
+    "swap_of_spectrum_id": 13,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00019073172663428004,
+      "n": 0.95
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 5,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 13000,
+    "research_question": "Is order invariance maintained across tau separations?"
+  },
+  {
+    "scan": "E",
+    "test_id": "E_swap_tau3",
+    "spectrum_id": 67,
+    "swap_of_spectrum_id": 17,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.00030986980044550604,
+      "n": 0.95
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 3,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 17000,
+    "research_question": "Is order invariance maintained across tau separations?"
+  },
+  {
+    "scan": "E",
+    "test_id": "E_swap_tau2",
+    "spectrum_id": 68,
+    "swap_of_spectrum_id": 21,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0004554764725271915,
+      "n": 0.95
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 2,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 21000,
+    "research_question": "Is order invariance maintained across tau separations?"
+  },
+  {
+    "scan": "E",
+    "test_id": "E_swap_tau1.5",
+    "spectrum_id": 69,
+    "swap_of_spectrum_id": 25,
+    "Rs": 10.0,
+    "arc0": {
+      "type": "ZARC",
+      "R": 200.0,
+      "Q": 0.0005,
+      "n": 0.9
+    },
+    "arc1": {
+      "type": "ZARC",
+      "R": 100.0,
+      "Q": 0.0005986289949740131,
+      "n": 0.95
+    },
+    "model": "V-K2-ZARC",
+    "tau_ratio_target": 1.5,
+    "snr_db": 60,
+    "freq_range": "mid",
+    "n_points": 80,
+    "seed": 25000,
+    "research_question": "Is order invariance maintained across tau separations?"
+  }
+]
