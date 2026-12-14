@@ -1,10 +1,10 @@
 {
  "repo": "bmdrt_fit",
- "production_source_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
- "verification_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
- "repository_head": "62e386321ab021b6a52d39e3817b82851259dbd9",
+ "production_source_commit": "6a90a0a30acefddef8febea9840725bcd9a79759",
+ "verification_commit": "6a90a0a30acefddef8febea9840725bcd9a79759",
+ "repository_head": "6a90a0a30acefddef8febea9840725bcd9a79759",
  "seed": 20261214,
- "test_time": "2026-12-14T21:38:23",
+ "test_time": "2026-12-15T00:32:41",
  "test_scope": "P4 引擎级：结构矩阵 + 真实竞争 + 决策链 7 项 + 负对照",
  "budget": {
   "struct_n_starts": 2,
@@ -13,9 +13,11 @@
   "auto": true
  },
  "input_hash": "8af4892c9c241dd8",
- "elapsed_s": 301.7,
- "n_pass": 160,
- "n_total": 160,
+ "elapsed_s": 315.2,
+ "n_pass": 121,
+ "n_total": 121,
+ "n_soft": 39,
+ "n_soft_pass": 2,
  "struct": [
   {
    "model": "V-K1-ZARC",
@@ -366,6 +368,203 @@
    "finite": true,
    "n_fits": 1,
    "fit_quality_pass": true,
+   "param_recovery_pass": false
+  }
+ ],
+ "struct_param_recovery": [
+  {
+   "model": "V-K1-ZARC",
+   "param_err_max": 0.0054,
+   "param_recovery_pass": true
+  },
+  {
+   "model": "V-K1-ZARC-W",
+   "param_err_max": 0.0424,
+   "param_recovery_pass": true
+  },
+  {
+   "model": "V-K1-ZARC-Ws",
+   "param_err_max": 0.0819,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K1-ZARC-Wo",
+   "param_err_max": 0.2739,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K2-ZARC",
+   "param_err_max": 1.3957,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K2-ZARC-W",
+   "param_err_max": 0.1359,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K2-ZARC-Ws",
+   "param_err_max": 8.8593,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K2-ZARC-Wo",
+   "param_err_max": 1.766,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K4-ZARC",
+   "param_err_max": 1.3719,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K4-ZARC-W",
+   "param_err_max": 50.0948,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K4-ZARC-Ws",
+   "param_err_max": 30.3763,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "V-K4-ZARC-Wo",
+   "param_err_max": 8.1684,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K1-ZARC-W",
+   "param_err_max": 1.0991,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K1-ZARC-Ws",
+   "param_err_max": 0.3091,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K1-ZARC-Wo",
+   "param_err_max": 29363.136,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K2-ZARC-W",
+   "param_err_max": 0.7929,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K2-ZARC-Ws",
+   "param_err_max": 7.2934,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K2-ZARC-Wo",
+   "param_err_max": 7.9234,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K4-ZARC-W",
+   "param_err_max": 5.7901,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K4-ZARC-Ws",
+   "param_err_max": 141.4156,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-PALL-K4-ZARC-Wo",
+   "param_err_max": 31.3677,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K1-ZARC-W",
+   "param_err_max": 0.1961,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K1-ZARC-Ws",
+   "param_err_max": 46.447,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K1-ZARC-Wo",
+   "param_err_max": 27.6562,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K2-ZARC-W",
+   "param_err_max": 0.5627,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K2-ZARC-Ws",
+   "param_err_max": 306.7979,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K2-ZARC-Wo",
+   "param_err_max": 7.8803,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K4-ZARC-W",
+   "param_err_max": 1.0,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K4-ZARC-Ws",
+   "param_err_max": 9999999.0,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-QSER-K4-ZARC-Wo",
+   "param_err_max": 387.0204,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K1-ZARC-W",
+   "param_err_max": 0.0613,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K1-ZARC-Ws",
+   "param_err_max": 0.2181,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K1-ZARC-Wo",
+   "param_err_max": 0.4169,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K2-ZARC-W",
+   "param_err_max": 0.1554,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K2-ZARC-Ws",
+   "param_err_max": 15.7468,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K2-ZARC-Wo",
+   "param_err_max": 6.8255,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K4-ZARC-W",
+   "param_err_max": 1.915,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K4-ZARC-Ws",
+   "param_err_max": 39.2863,
+   "param_recovery_pass": false
+  },
+  {
+   "model": "X-RSER-K4-ZARC-Wo",
+   "param_err_max": 4800.0581,
    "param_recovery_pass": false
   }
  ],
@@ -879,961 +1078,1121 @@
    "section": "struct",
    "check": "V-K1-ZARC 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.110"
+   "detail": "rwp=1.110",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K1-ZARC 参数恢复通过",
    "pass_": true,
-   "detail": "param_err_max=5.392e-03 pass=True"
+   "detail": "param_err_max=5.392e-03 pass=True",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K1-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.940"
+   "detail": "rwp=0.940",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K1-ZARC-W 参数恢复通过",
    "pass_": true,
-   "detail": "param_err_max=4.245e-02 pass=True"
+   "detail": "param_err_max=4.245e-02 pass=True",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K1-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.103"
+   "detail": "rwp=1.103",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K1-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=8.192e-02 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=8.192e-02 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K1-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.835"
+   "detail": "rwp=0.835",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K1-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=2.739e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=2.739e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K2-ZARC 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.029"
+   "detail": "rwp=1.029",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K2-ZARC 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.396e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.396e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K2-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.935"
+   "detail": "rwp=0.935",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K2-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.359e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.359e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K2-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.740"
+   "detail": "rwp=0.740",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K2-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=8.859e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=8.859e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K2-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.162"
+   "detail": "rwp=1.162",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K2-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.766e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.766e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K4-ZARC 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.013"
+   "detail": "rwp=1.013",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K4-ZARC 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.372e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.372e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K4-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.014"
+   "detail": "rwp=1.014",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K4-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=5.009e+01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=5.009e+01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K4-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.957"
+   "detail": "rwp=0.957",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K4-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=3.038e+01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=3.038e+01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "V-K4-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.008"
+   "detail": "rwp=1.008",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "V-K4-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=8.168e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=8.168e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K1-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.947"
+   "detail": "rwp=0.947",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K1-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.099e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.099e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K1-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.764"
+   "detail": "rwp=0.764",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K1-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=3.091e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=3.091e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K1-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=2.372"
+   "detail": "rwp=2.372",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K1-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=2.936e+04 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=2.936e+04 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K2-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.894"
+   "detail": "rwp=0.894",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K2-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=7.929e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=7.929e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K2-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.947"
+   "detail": "rwp=0.947",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K2-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=7.293e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=7.293e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K2-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.871"
+   "detail": "rwp=0.871",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K2-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=7.923e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=7.923e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K4-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.961"
+   "detail": "rwp=0.961",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K4-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=5.790e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=5.790e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K4-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.876"
+   "detail": "rwp=0.876",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K4-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.414e+02 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.414e+02 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-PALL-K4-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.833"
+   "detail": "rwp=0.833",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-PALL-K4-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=3.137e+01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=3.137e+01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K1-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.155"
+   "detail": "rwp=1.155",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K1-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.961e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.961e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K1-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.985"
+   "detail": "rwp=0.985",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K1-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=4.645e+01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=4.645e+01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K1-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.214"
+   "detail": "rwp=1.214",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K1-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=2.766e+01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=2.766e+01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K2-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.780"
+   "detail": "rwp=0.780",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K2-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=5.627e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=5.627e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K2-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.869"
+   "detail": "rwp=0.869",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K2-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=3.068e+02 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=3.068e+02 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K2-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.013"
+   "detail": "rwp=1.013",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K2-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=7.880e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=7.880e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K4-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.841"
+   "detail": "rwp=0.841",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K4-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.000e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.000e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K4-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.876"
+   "detail": "rwp=0.876",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K4-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.000e+07 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.000e+07 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-QSER-K4-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.078"
+   "detail": "rwp=1.078",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-QSER-K4-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=3.870e+02 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=3.870e+02 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K1-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.888"
+   "detail": "rwp=0.888",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K1-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=6.128e-02 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=6.128e-02 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K1-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.964"
+   "detail": "rwp=0.964",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K1-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=2.181e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=2.181e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K1-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.014"
+   "detail": "rwp=1.014",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K1-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=4.169e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=4.169e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K2-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.013"
+   "detail": "rwp=1.013",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K2-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.554e-01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.554e-01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K2-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=1.024"
+   "detail": "rwp=1.024",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K2-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.575e+01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.575e+01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K2-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.786"
+   "detail": "rwp=0.786",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K2-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=6.825e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=6.825e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K4-ZARC-W 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.877"
+   "detail": "rwp=0.877",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K4-ZARC-W 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=1.915e+00 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=1.915e+00 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K4-ZARC-Ws 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.845"
+   "detail": "rwp=0.845",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K4-ZARC-Ws 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=3.929e+01 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=3.929e+01 pass=False",
+   "soft": true
   },
   {
    "section": "struct",
    "check": "X-RSER-K4-ZARC-Wo 拟合质量通过（RWP<5%）",
    "pass_": true,
-   "detail": "rwp=0.916"
+   "detail": "rwp=0.916",
+   "soft": false
   },
   {
-   "section": "struct",
+   "section": "struct_recovery",
    "check": "X-RSER-K4-ZARC-Wo 参数恢复未通过（已记录）",
-   "pass_": true,
-   "detail": "param_err_max=4.800e+03 pass=False"
+   "pass_": false,
+   "detail": "param_err_max=4.800e+03 pass=False",
+   "soft": true
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC-W 真值模型在池内",
    "pass_": true,
-   "detail": "n_fits=54"
+   "detail": "n_fits=54",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC-W chosen 有值",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-W dbic=2.9"
+   "detail": "chosen=X-RSER-K1-ZARC-W dbic=2.9",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC-W winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=X-RSER-K1-ZARC-W in_fits=True"
+   "detail": "winner=X-RSER-K1-ZARC-W in_fits=True",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC-W chosen 与决策一致",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-W winner=X-RSER-K1-ZARC-W"
+   "detail": "chosen=X-RSER-K1-ZARC-W winner=X-RSER-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
-   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：X 特殊弧 τ ranking_n=35"
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：X 特殊弧 τ ranking_n=35",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC-W [链1] winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=X-RSER-K1-ZARC-W"
+   "detail": "winner=X-RSER-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC-W [链1] winner 在 ranking 中",
    "pass_": true,
-   "detail": "winner=X-RSER-K1-ZARC-W ranking_n=35"
+   "detail": "winner=X-RSER-K1-ZARC-W ranking_n=35",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC-W [链3] chosen 在 ranking 中",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-W"
+   "detail": "chosen=X-RSER-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC-W [链4] chosen 未被硬门拒绝",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-W hard=[]"
+   "detail": "chosen=X-RSER-K1-ZARC-W hard=[]",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC-W [链5] reason 非空且非用户指定",
    "pass_": true,
-   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：X 特殊弧 τ"
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：X 特殊弧 τ",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC-W [链6] ranking 非空",
    "pass_": true,
-   "detail": "ranking_n=35"
+   "detail": "ranking_n=35",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K2-ZARC-W 真值模型在池内",
    "pass_": true,
-   "detail": "n_fits=54"
+   "detail": "n_fits=54",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K2-ZARC-W chosen 有值",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W dbic=2.11"
+   "detail": "chosen=X-PALL-K1-ZARC-W dbic=2.11",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K2-ZARC-W winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=X-PALL-K1-ZARC-W in_fits=True"
+   "detail": "winner=X-PALL-K1-ZARC-W in_fits=True",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K2-ZARC-W chosen 与决策一致",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W winner=X-PALL-K1-ZARC-W"
+   "detail": "chosen=X-PALL-K1-ZARC-W winner=X-PALL-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K2-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
-   "detail": "reason=BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=1.0000≥0.98），降维待 ΔBIC/RWP 证据判 ranking_n=27"
+   "detail": "reason=BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=1.0000≥0.98），降维待 ΔBIC/RWP 证据判 ranking_n=27",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K2-ZARC-W [链1] winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=X-PALL-K1-ZARC-W"
+   "detail": "winner=X-PALL-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K2-ZARC-W [链1] winner 在 ranking 中",
    "pass_": true,
-   "detail": "winner=X-PALL-K1-ZARC-W ranking_n=27"
+   "detail": "winner=X-PALL-K1-ZARC-W ranking_n=27",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K2-ZARC-W [链3] chosen 在 ranking 中",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W"
+   "detail": "chosen=X-PALL-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K2-ZARC-W [链4] chosen 未被硬门拒绝",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W hard=[]"
+   "detail": "chosen=X-PALL-K1-ZARC-W hard=[]",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K2-ZARC-W [链5] reason 非空且非用户指定",
    "pass_": true,
-   "detail": "reason=BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=1.0000≥0.98），降维待 ΔBIC/RWP 证据判"
+   "detail": "reason=BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=1.0000≥0.98），降维待 ΔBIC/RWP 证据判",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K2-ZARC-W [链6] ranking 非空",
    "pass_": true,
-   "detail": "ranking_n=27"
+   "detail": "ranking_n=27",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-QSER-K2-ZARC-W 真值模型在池内",
    "pass_": true,
-   "detail": "n_fits=54"
+   "detail": "n_fits=54",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-QSER-K2-ZARC-W chosen 有值",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC dbic=2.58"
+   "detail": "chosen=V-K1-ZARC dbic=2.58",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-QSER-K2-ZARC-W winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=V-K1-ZARC in_fits=True"
+   "detail": "winner=V-K1-ZARC in_fits=True",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-QSER-K2-ZARC-W chosen 与决策一致",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC winner=V-K1-ZARC"
+   "detail": "chosen=V-K1-ZARC winner=V-K1-ZARC",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-QSER-K2-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
-   "detail": "reason=BIC 最优且通过可用门；C4 剪枝跳过 K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K4（ ranking_n=36"
+   "detail": "reason=BIC 最优且通过可用门；C4 剪枝跳过 K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K4（ ranking_n=36",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-QSER-K2-ZARC-W [链1] winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=V-K1-ZARC"
+   "detail": "winner=V-K1-ZARC",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-QSER-K2-ZARC-W [链1] winner 在 ranking 中",
    "pass_": true,
-   "detail": "winner=V-K1-ZARC ranking_n=36"
+   "detail": "winner=V-K1-ZARC ranking_n=36",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-QSER-K2-ZARC-W [链3] chosen 在 ranking 中",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC"
+   "detail": "chosen=V-K1-ZARC",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-QSER-K2-ZARC-W [链4] chosen 未被硬门拒绝",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC hard=[]"
+   "detail": "chosen=V-K1-ZARC hard=[]",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-QSER-K2-ZARC-W [链5] reason 非空且非用户指定",
    "pass_": true,
-   "detail": "reason=BIC 最优且通过可用门；C4 剪枝跳过 K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K4（"
+   "detail": "reason=BIC 最优且通过可用门；C4 剪枝跳过 K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K4（",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-QSER-K2-ZARC-W [链6] ranking 非空",
    "pass_": true,
-   "detail": "ranking_n=36"
+   "detail": "ranking_n=36",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-RSER-K2-ZARC-W 真值模型在池内",
    "pass_": true,
-   "detail": "n_fits=54"
+   "detail": "n_fits=54",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-RSER-K2-ZARC-W chosen 有值",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC-W dbic=4.31"
+   "detail": "chosen=V-K1-ZARC-W dbic=4.31",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-RSER-K2-ZARC-W winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=V-K2-ZARC in_fits=True"
+   "detail": "winner=V-K2-ZARC in_fits=True",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-RSER-K2-ZARC-W chosen 与决策一致",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC-W winner=V-K2-ZARC"
+   "detail": "chosen=V-K1-ZARC-W winner=V-K2-ZARC",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-RSER-K2-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
-   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V- ranking_n=33"
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V- ranking_n=33",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-RSER-K2-ZARC-W [链1] winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=V-K2-ZARC"
+   "detail": "winner=V-K2-ZARC",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-RSER-K2-ZARC-W [链1] winner 在 ranking 中",
    "pass_": true,
-   "detail": "winner=V-K2-ZARC ranking_n=33"
+   "detail": "winner=V-K2-ZARC ranking_n=33",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-RSER-K2-ZARC-W [链2] winner≠chosen 时有硬门拒绝/回退证据",
    "pass_": true,
-   "detail": "winner=V-K2-ZARC chosen=V-K1-ZARC-W hard=['R2 标准误 ±189%（该电阻不可辨识）', '弧尾外推（最慢过程峰位 0.00107 Hz < f_min/2=0.05 Hz）'] reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V-"
+   "detail": "winner=V-K2-ZARC chosen=V-K1-ZARC-W hard=['R2 标准误 ±189%（该电阻不可辨识）', '弧尾外推（最慢过程峰位 0.00107 Hz < f_min/2=0.05 Hz）'] reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V-",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-RSER-K2-ZARC-W [链3] chosen 在 ranking 中",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC-W"
+   "detail": "chosen=V-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-RSER-K2-ZARC-W [链4] chosen 未被硬门拒绝",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC-W hard=[]"
+   "detail": "chosen=V-K1-ZARC-W hard=[]",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-RSER-K2-ZARC-W [链5] reason 非空且非用户指定",
    "pass_": true,
-   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V-"
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V-",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-RSER-K2-ZARC-W [链6] ranking 非空",
    "pass_": true,
-   "detail": "ranking_n=33"
+   "detail": "ranking_n=33",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC 真值模型在池内",
    "pass_": true,
-   "detail": "n_fits=54"
+   "detail": "n_fits=54",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC chosen 有值",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-Ws dbic=2.54"
+   "detail": "chosen=X-RSER-K1-ZARC-Ws dbic=2.54",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=X-RSER-K1-ZARC-Ws in_fits=True"
+   "detail": "winner=X-RSER-K1-ZARC-Ws in_fits=True",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC chosen 与决策一致",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-Ws winner=X-RSER-K1-ZARC-Ws"
+   "detail": "chosen=X-RSER-K1-ZARC-Ws winner=X-RSER-K1-ZARC-Ws",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "V-K2-ZARC decide() 实际运行（非用户指定）",
    "pass_": true,
-   "detail": "reason=BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；V 的弧间 τ 间距 ranking_n=34"
+   "detail": "reason=BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；V 的弧间 τ 间距 ranking_n=34",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC [链1] winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=X-RSER-K1-ZARC-Ws"
+   "detail": "winner=X-RSER-K1-ZARC-Ws",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC [链1] winner 在 ranking 中",
    "pass_": true,
-   "detail": "winner=X-RSER-K1-ZARC-Ws ranking_n=34"
+   "detail": "winner=X-RSER-K1-ZARC-Ws ranking_n=34",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC [链3] chosen 在 ranking 中",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-Ws"
+   "detail": "chosen=X-RSER-K1-ZARC-Ws",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC [链4] chosen 未被硬门拒绝",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-Ws hard=[]"
+   "detail": "chosen=X-RSER-K1-ZARC-Ws hard=[]",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC [链5] reason 非空且非用户指定",
    "pass_": true,
-   "detail": "reason=BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；V 的弧间 τ 间距"
+   "detail": "reason=BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；V 的弧间 τ 间距",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "V-K2-ZARC [链6] ranking 非空",
    "pass_": true,
-   "detail": "ranking_n=34"
+   "detail": "ranking_n=34",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K1-ZARC-W 真值模型在池内",
    "pass_": true,
-   "detail": "n_fits=54"
+   "detail": "n_fits=54",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K1-ZARC-W chosen 有值",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W dbic=4.39"
+   "detail": "chosen=X-PALL-K1-ZARC-W dbic=4.39",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K1-ZARC-W winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=V-K1-ZARC in_fits=True"
+   "detail": "winner=V-K1-ZARC in_fits=True",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K1-ZARC-W chosen 与决策一致",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W winner=V-K1-ZARC"
+   "detail": "chosen=X-PALL-K1-ZARC-W winner=V-K1-ZARC",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "X-PALL-K1-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
-   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误  ranking_n=36"
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误  ranking_n=36",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K1-ZARC-W [链1] winner 属于实际候选",
    "pass_": true,
-   "detail": "winner=V-K1-ZARC"
+   "detail": "winner=V-K1-ZARC",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K1-ZARC-W [链1] winner 在 ranking 中",
    "pass_": true,
-   "detail": "winner=V-K1-ZARC ranking_n=36"
+   "detail": "winner=V-K1-ZARC ranking_n=36",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K1-ZARC-W [链2] winner≠chosen 时有硬门拒绝/回退证据",
    "pass_": true,
-   "detail": "winner=V-K1-ZARC chosen=X-PALL-K1-ZARC-W hard=['弧尾外推（最慢过程峰位 0.0104 Hz < f_min/2=0.05 Hz）'] reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 "
+   "detail": "winner=V-K1-ZARC chosen=X-PALL-K1-ZARC-W hard=['弧尾外推（最慢过程峰位 0.0104 Hz < f_min/2=0.05 Hz）'] reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 ",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K1-ZARC-W [链3] chosen 在 ranking 中",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W"
+   "detail": "chosen=X-PALL-K1-ZARC-W",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K1-ZARC-W [链4] chosen 未被硬门拒绝",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W hard=[]"
+   "detail": "chosen=X-PALL-K1-ZARC-W hard=[]",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K1-ZARC-W [链5] reason 非空且非用户指定",
    "pass_": true,
-   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 "
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 ",
+   "soft": false
   },
   {
    "section": "chain",
    "check": "X-PALL-K1-ZARC-W [链6] ranking 非空",
    "pass_": true,
-   "detail": "ranking_n=36"
+   "detail": "ranking_n=36",
+   "soft": false
   },
   {
    "section": "compete",
    "check": "挑战案例拓扑识别成功（chosen==truth）",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W dbic=4.39 reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 ±44%；条件数 1.8e+08（参数尺"
+   "detail": "chosen=X-PALL-K1-ZARC-W dbic=4.39 reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 ±44%；条件数 1.8e+08（参数尺",
+   "soft": false
   },
   {
    "section": "recovery",
    "check": "V-K2-ZARC-W chosen 与真值关系已记录",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-W truth=V-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True"
+   "detail": "chosen=X-RSER-K1-ZARC-W truth=V-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True",
+   "soft": false
   },
   {
    "section": "recovery",
    "check": "X-PALL-K2-ZARC-W chosen 与真值关系已记录",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W truth=X-PALL-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True"
+   "detail": "chosen=X-PALL-K1-ZARC-W truth=X-PALL-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True",
+   "soft": false
   },
   {
    "section": "recovery",
    "check": "X-QSER-K2-ZARC-W chosen 与真值关系已记录",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC truth=X-QSER-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True"
+   "detail": "chosen=V-K1-ZARC truth=X-QSER-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True",
+   "soft": false
   },
   {
    "section": "recovery",
    "check": "X-RSER-K2-ZARC-W chosen 与真值关系已记录",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC-W truth=X-RSER-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True"
+   "detail": "chosen=V-K1-ZARC-W truth=X-RSER-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True",
+   "soft": false
   },
   {
    "section": "recovery",
    "check": "V-K2-ZARC chosen 与真值关系已记录",
    "pass_": true,
-   "detail": "chosen=X-RSER-K1-ZARC-Ws truth=V-K2-ZARC adopt=None chosen_is_truth=False chosen_better_than_truth=True"
+   "detail": "chosen=X-RSER-K1-ZARC-Ws truth=V-K2-ZARC adopt=None chosen_is_truth=False chosen_better_than_truth=True",
+   "soft": false
   },
   {
    "section": "recovery",
    "check": "X-PALL-K1-ZARC-W chosen 与真值关系已记录",
    "pass_": true,
-   "detail": "chosen=X-PALL-K1-ZARC-W truth=X-PALL-K1-ZARC-W adopt=None chosen_is_truth=True chosen_better_than_truth=False"
+   "detail": "chosen=X-PALL-K1-ZARC-W truth=X-PALL-K1-ZARC-W adopt=None chosen_is_truth=True chosen_better_than_truth=False",
+   "soft": false
   },
   {
    "section": "decision",
    "check": "降维钩子拒绝 X chosen（生产函数返回 None）",
    "pass_": true,
-   "detail": ""
+   "detail": "",
+   "soft": false
   },
   {
    "section": "decision",
    "check": "chosen result_meta 含 topology/K/spec",
    "pass_": true,
-   "detail": "spec=R + (R|Q) + ((R|Q)|W) K=2"
+   "detail": "spec=R + (R|Q) + ((R|Q)|W) K=2",
+   "soft": false
   },
   {
    "section": "negative",
    "check": "负对照：错误 chosen（不在候选池） 被正确识别为 FAIL",
    "pass_": true,
-   "detail": "bad_chosen=V-K99-ZARC-FAKE in_fits=False"
+   "detail": "bad_chosen=V-K99-ZARC-FAKE in_fits=False",
+   "soft": false
   },
   {
    "section": "negative",
    "check": "负对照：缺失 reason（空） 被正确识别为 FAIL",
    "pass_": true,
-   "detail": "reason=\"\""
+   "detail": "reason=\"\"",
+   "soft": false
   },
   {
    "section": "negative",
    "check": "负对照：winner≠chosen 但无硬门拒绝证据 被正确识别为 FAIL",
    "pass_": true,
-   "detail": "winner=V-K2-ZARC-W chosen=V-K1-ZARC 无硬门/无拒绝措辞 → 链2 判 FAIL（正确）"
+   "detail": "winner=V-K2-ZARC-W chosen=V-K1-ZARC 无硬门/无拒绝措辞 → 链2 判 FAIL（正确）",
+   "soft": false
   },
   {
    "section": "negative",
    "check": "负对照：ranking 为空 被正确识别为 FAIL",
    "pass_": true,
-   "detail": "ranking_n=0"
+   "detail": "ranking_n=0",
+   "soft": false
   },
   {
    "section": "negative",
    "check": "负对照：chosen 被硬门拒绝 被正确识别为 FAIL",
    "pass_": true,
-   "detail": "chosen=V-K1-ZARC hard=['残差超门槛']"
+   "detail": "chosen=V-K1-ZARC hard=['残差超门槛']",
+   "soft": false
   }
  ]
 }

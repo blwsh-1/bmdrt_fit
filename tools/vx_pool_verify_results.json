@@ -1,10 +1,10 @@
 {
  "repo": "bmdrt_fit",
- "commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
+ "commit": "6a90a0a30acefddef8febea9840725bcd9a79759",
  "seed": 20261214,
  "n_starts": 2,
  "input_hash": "abf7f9fa354512a1",
- "elapsed_s": 62.5,
+ "elapsed_s": 83.1,
  "n_pass": 113,
  "n_total": 113,
  "results": [

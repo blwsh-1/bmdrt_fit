@@ -205,17 +205,29 @@ for x in high_n:
 
     # 拟合质量判定
     fit_quality = x.get('fit_quality')
+    # 真值 n：只有真 RC（单弧且真值 n==1.0）才允许"选成 RC"算拓扑正确。
+    # 2026-12-14 复审修订：原判定只看 topo_class=='RC' 与拟合质量，未查真值 n，
+    # 导致 C56（真值 n=0.99 被选成 V-K1-RC）被误记为"真 RC 被选为 RC"→ success=True。
+    truth_n_val = x['truth_n'][0] if x.get('truth_n') else None
+    is_true_rc = (x.get('truth_K') == 1 and truth_n_val is not None
+                  and abs(float(truth_n_val) - 1.0) < 1e-12)
 
     # 综合判定：拓扑正确且拟合质量可接受才算成功
-    # 真值 n>=0.98 期望 ZARC/CPE，如果选 RC 且 RWP 高，则是失败
-    if topo_class == 'RC' and fit_quality in ('acceptable', 'excellent'):
+    # 真值 n>=0.98 期望 ZARC/CPE；选 RC 只有真值确为 RC（n=1.0）才算拓扑正确，
+    # 否则（真值 n<1 的 CPE）属"近理想 CPE 被降为 RC"→ 拓扑失败。
+    if topo_class == 'RC' and is_true_rc and fit_quality in ('acceptable', 'excellent'):
         # 真 RC（n=1.0）被选为 RC 且拟合好
         success = True
         note = '真 RC 被选为 RC，拟合质量可接受'
-    elif topo_class == 'RC' and fit_quality == 'poor':
+    elif topo_class == 'RC' and is_true_rc and fit_quality == 'poor':
         # 真 RC 被选为 RC 但拟合差
         success = False
         note = '真 RC 被选为 RC，但 RWP 超标（拟合质量差）'
+    elif topo_class == 'RC' and not is_true_rc:
+        # 真值 n<1 的 CPE 被选成 RC → 拓扑失败（拟合质量另行报告）
+        success = False
+        note = ('近理想 CPE（n=' + str(truth_n_val) + '）被选成 RC → 拓扑失败；'
+                '拟合质量=' + str(fit_quality))
     elif topo_class == 'ZARC':
         # 保留 ZARC（真值 n>=0.98 期望 ZARC）
         success = True
@@ -224,12 +236,17 @@ for x in high_n:
         success = False
         note = f'拓扑分类为 {topo_class}，不符合期望'
 
+    # 拟合质量是否可接受（独立于拓扑），供报告分列
+    quality_ok = fit_quality in ('acceptable', 'excellent')
+
     hn_analysis.append(dict(
         tag=x['tag'], truth_n=x['truth_n'], chosen=x['chosen'],
         is_rc=x['is_rc_chosen'],
         fitted_n=x['fitted_n'], rwp_w=x['rwp_w'],
         topo_class=topo_class,
         fit_quality=fit_quality,
+        is_true_rc=is_true_rc,
+        quality_ok=quality_ok,
         success=success,
         note=note,
     ))

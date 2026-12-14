@@ -290,6 +290,7 @@ def main():
     except Exception:
         pass
     OUT = Path(__file__).resolve().parent / 'p4_service_results.json'
+    n_fail = len(results) - n_pass
     OUT.write_text(json.dumps(dict(
         repo=repo,
         production_source_commit=commit,   # 生产代码来源（fit_engine.source_commit）
@@ -303,6 +304,10 @@ def main():
         elapsed_s=round(time.time() - t0, 1),
         n_pass=n_pass, n_total=len(results), results=results),
         ensure_ascii=False, indent=1), encoding='utf-8')
+    # 2026-12-14 复审修订：存在 FAIL 时先落盘再以非零状态退出
+    if n_fail:
+        print(f'FAIL: {n_fail} 项未通过，进程以非零状态退出')
+        sys.exit(1)
 
 
 if __name__ == '__main__':

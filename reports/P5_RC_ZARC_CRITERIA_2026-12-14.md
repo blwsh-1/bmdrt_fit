@@ -1,8 +1,8 @@
 # P5 RC/ZARC 识别判据验证报告
 
-日期：2026-12-14（P3–P8 最终阶段）
+日期：2026-12-14（P3–P8 最终阶段；**2026-12-15 复审整改**：4 条恒真占位改真实断言，19→22 条）
 代码仓库：D:/bmdrt_fit
-验证脚本：`tools/verify_p5_rc_zarc.py`（19/19 PASS）
+验证脚本：`tools/verify_p5_rc_zarc.py`（**22/22 PASS**，主库重跑 213.7 s，`production_source_commit=6a90a0a`）
 测试产物：`tools/p5_rc_zarc_results.json`
 
 ---
@@ -26,7 +26,14 @@
 **审核补正（2026-12-14 23:00，详见 `reports/P3-P8_AUDIT_AND_CLOSURE_2026-12-14.md`）**：
 - 路径 B 的 `two_layer_decision`（代码 L380–455）顺序为：先查资格（n>0.99，逐弧），不通过即 reject；通过后 ΔBIC<−6 → accept，ΔBIC>+6 → reject，不明确区间再查简约性（RC 收敛 + RSS 损失 ≤1% + `rc_bic ≤ zarc_bic`）。§2.2 的表述与断言均与代码一致，无需更正。
 - 路径 B 的 `try_zarc_to_rc_reduction` 有**两道初筛**：Phase 0 要求 chosen 为 `V-K*'ZARC'*` 且无扩散/无 L；随后要求**至少一条弧 n>0.99**（否则返回 None）。因此 n≤0.99 时路径 B 根本不进入，n=0.98/0.99 的降维全部来自路径 A——这是"两套阈值并存"的根源。
-- 本脚本 19 条断言中 4 条是 `check(..., True)` 恒真占位（n_true=0.98 "行为已记录"、n_true=0.99 "行为已记录"、真 RC n=1.0 "行为已记录"、multi_arc "钩子未接受（记录）"），只记录不判定；`multi_arc` 场景实际发生了路径 B 接受的逐弧降维（`V-K2-RC-ZARC`），但被脚本误记为"钩子未接受（记录）"。
+
+**复审整改（2026-12-15，外部静态复审 5 项闭环之一）**：
+- 原 19 条断言中 4 条 `check(..., True)` 恒真占位（scan 3 条 + multi_arc 1 条）已**全部删除并改为真实判定**，改写后的 scan 为 5 条、multi_arc 为 2 条（比原 4 条占位多 3 条），总 19 + 3 = **22 条**：
+  - scan：`n_true=0.98 内联路径 A 降维发生（已知边界）`（条件 `inline_path_triggered and chosen=='V-K1-RC'`）、`n_true=0.99 内联路径 A 降维发生（已知边界）`（同）、`n_true=0.98/0.99 路径 B 不进入（初筛 n>0.99）`（条件 `reduction_hook_B_accepted is None`）、`真RC（n=1.0）为 BIC 自然最优（非内联降维）`（条件 `chosen=='V-K1-RC' and inline_path_triggered is False`）；
+  - multi_arc：`多弧（K=2）生产路径逐弧降维已发生（混合模型 chosen）`（条件 `'ZARC→RC 降维' in reason and chosen 含 '-RC' 且含 'ZARC'`）、`多弧降维只针对合格弧（非全部；逐弧列表 ≤1 弧）`（钩子返回 `arcs_to_reduce` 长度 ≤1，实测 `[]`）。
+- `multi_arc` 的 JSON 字段已按实测更正为 `reduction=true, chosen=V-K2-RC-ZARC, hook_arcs_to_reduce=[], hook_accepted=false`（原 `reduction=false` 与自身 reason 矛盾，属脚本缺陷）。
+- 脚本末尾对 `n_pass != n_total` 以 `sys.exit(1)` 退出。
+- 重跑结果：`TOTAL 22/22 PASS`（exit 0），分节 `eligibility 9, scan 5, decision 4, multi_arc 2, negative 2`。
 
 **本轮不修改任何生产阈值**（冻结约束）。以上行为记录为"已知边界"，供 P7 裁决参考。
 
@@ -102,7 +109,8 @@
 K=2 合成谱（第一弧 n_true=0.995、第二弧 n≈0.83；1% 噪声，seed=SEED+7）：
 
 - **路径 B 在该场景被接受**：复跑日志 `[ZARC→RC 简化] 接受：V-K2-ZARC → V-K2-RC-ZARC`；`decide()` 返回 `chosen=V-K2-RC-ZARC`，`reason` 以"ZARC→RC 降维（parsimony_accepted）；BIC 最优且通过可用门；…告警：CPE 指数接近理想电容（n=0.9945≥0.98）…"开头——即**只把合格弧（n=0.9945>0.99）降为 RC，另一弧保留 ZARC**，生成混合模型。
-- 该结果与 JSON `multi_arc.chosen="V-K2-RC-ZARC"` 一致；但 JSON 的 `multi_arc.reduction=false` 与 `detail="多弧场景降维钩子未接受（记录）"` 是脚本缺陷：脚本对**已经是混合模型**的 chosen 再次调用 `try_zarc_to_rc_reduction`，Phase 0 因 chosen 名不含 `ZARC` 直接返回 None，于是被误记为"未接受"，且该条断言为恒真占位 `check(..., True)`。
+- **复审整改后 JSON 字段**：`multi_arc = {chosen: "V-K2-RC-ZARC", reduction: true, hook_arcs_to_reduce: [], hook_accepted: false}`；两条断言分别为"生产路径逐弧降维已发生（混合模型 chosen）"（条件 `reduction==True` 且 chosen 为混合模型名）与"多弧降维只针对合格弧（逐弧列表 ≤1 弧）"（钩子返回列表长度 ≤1，实测为空列表）。原 `reduction=false` 与恒真占位已删除。
+- 说明：脚本随后对**已经是混合模型**的 chosen 再次调用 `try_zarc_to_rc_reduction`，Phase 0 因 chosen 名不含 `ZARC` 返回 None，因此 `hook_arcs_to_reduce=[] / hook_accepted=false` 是如实记录（不掩盖），不代表"未降维"——生产 `decide()` 给出的 `chosen` 已是 `V-K2-RC-ZARC`。
 - **结论**：未发现"错误地将所有弧都降维"的情况——实测只生成只降合格弧的混合模型 `V-K2-RC-ZARC`；但"不会全降"的保护是**间接的**（依赖候选池不含混合模型 / 目标名不在 `fits` 中，见 `try_zarc_to_rc_reduction` Phase 3）。
 - 限制：`p5_rc_zarc_results.json` 中未保存 `V-K2-RC-ZARC` 的参数/多起点信息，本场景只记录到模型名与 reason 级。
 
@@ -154,5 +162,5 @@ K=2 合成谱（第一弧 n_true=0.995、第二弧 n≈0.83；1% 噪声，seed=S
 ## 8. 测试产物
 
 - 脚本：`tools/verify_p5_rc_zarc.py`
-- 结果：**19/19 PASS**
-- JSON：`tools/p5_rc_zarc_results.json`（含版本字段、n 扫描明细、多弧记录）
+- 结果：**22/22 PASS**（分节 `eligibility 9, scan 5, decision 4, multi_arc 2, negative 2`；`sys.exit(0/1)` 按 `n_pass==n_total`）
+- JSON：`tools/p5_rc_zarc_results.json`（含版本字段 `production_source_commit=6a90a0a`、n 扫描明细、多弧记录 `multi_arc`、`elapsed_s`、`test_time`）

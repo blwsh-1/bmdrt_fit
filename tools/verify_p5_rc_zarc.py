@@ -186,23 +186,34 @@ def main():
               f'inlineA={inline_a} hookB={path_b} final={ch} '
               f'inline_trigger={inline_trigger}')
 
-    # 边界案例记录（不改生产阈值，只如实记录行为）：
-    # n=.98/.99 近理想 CPE 在生产内联路径（n>0.97）下会被降维为 RC。
-    # 这是冻结判据的既有行为，本轮不修改；记录为"已知边界"供 P7 裁决参考。
+    # 边界断言（2026-12-14 复审修订：原为 3 条 check(..., True) 恒真占位，现改为
+    # 真实断言 + 单独的行为记录字段。断言表达"现状生产判据的已知边界"，不修改判据）：
+    #   - n=0.98/0.99：内联路径 A 会降维为 RC（inline_path_triggered=True 且 chosen 为 RC）
+    #     —— 这是冻结判据的既有行为（P7 记录的边界），不是"预期正确"，断言其真实发生；
+    #   - 路径 B（n>0.99 三层）对 n<=0.99 不进入（hookB is None）；
+    #   - 真 RC（n=1.0）：RC 为 BIC 自然最优，非内联降维触发（inline_path_triggered=False）。
     for row in n_scan_rows:
         if row['n_true'] in (0.98, 0.99):
-            check('scan', f"n_true={row['n_true']} 近理想CPE降维行为已记录",
-                  True,  # 记录而非断言通过：行为是生产判据的既定结果
+            expected_inline = bool(row['inline_path_triggered']
+                                   and row['chosen'] == 'V-K1-RC')
+            check('scan', f"n_true={row['n_true']} 内联路径 A 降维发生（已知边界）",
+                  expected_inline,
                   f"chosen={row['chosen']} inlineA={row['inline_condition_A']} "
                   f"hookB={row['reduction_hook_B_accepted']} "
                   f"inline_trigger={row['inline_path_triggered']} "
                   f"fitted_n={row['n_fitted_zarc']} ΔBIC={row['dbic_rc_minus_zarc']}")
+            check('scan', f"n_true={row['n_true']} 路径 B 不进入（初筛 n>0.99）",
+                  row['reduction_hook_B_accepted'] is None,
+                  f"hookB={row['reduction_hook_B_accepted']}")
 
-    # 真 RC（n=1.0）的降维行为记录
+    # 真 RC（n=1.0）：RC 是 BIC 自然最优，不是内联降维
     rc_row = next((r for r in n_scan_rows if r['n_true'] == 1.00), None)
     if rc_row:
-        check('scan', '真RC（n=1.0）降维行为已记录', True,
-              f"chosen={rc_row['chosen']} hookB={rc_row['reduction_hook_B_accepted']} "
+        check('scan', '真RC（n=1.0）为 BIC 自然最优（非内联降维）',
+              rc_row['chosen'] == 'V-K1-RC'
+              and rc_row['inline_path_triggered'] is False,
+              f"chosen={rc_row['chosen']} inline_trigger={rc_row['inline_path_triggered']} "
+              f"hookB={rc_row['reduction_hook_B_accepted']} "
               f"reason={rc_row['reason'][:60]}")
 
     # ============ 4. 多弧情况：不得错误地将所有弧都降维 ============
@@ -213,18 +224,31 @@ def main():
                          n_starts=2, auto=True)
     dec2 = r2['dec']
     ch2 = dec2.get('chosen')
-    # 检查降维钩子对 K=2 的处理
-    red2 = try_zarc_to_rc_reduction(ch2, r2['fits'], F, z2) if ch2 else None
-    multi_arc_info = dict(chosen=ch2, reduction=red2 is not None,
-                          reason=str(dec2.get('reason', ''))[:100])
-    if red2:
-        arcs_red = red2.get('arcs_to_reduce')
-        check('multi_arc', '多弧降维只针对合格弧（非全部）',
-              arcs_red is not None and len(arcs_red) <= 1,
-              f"arcs_to_reduce={arcs_red}")
-    else:
-        check('multi_arc', '多弧场景降维钩子未接受（记录）', True,
-              f"chosen={ch2} reduction=None")
+    # 2026-12-14 复审修订：原来在 auto=True 之后再对 chosen 调一次钩子——此时 chosen
+    # 已是混合模型（V-K2-RC-ZARC），Phase 0 因名字不含 'ZARC' 返回 None，被误记为
+    # "钩子未接受"。现改为：
+    #   (a) 从生产 reason 判定逐弧降维是否发生（reason 含 'ZARC→RC 降维' 且 chosen 为混合模型）；
+    #   (b) 对"纯 ZARC chosen"的 fits 单独调钩子，断言 arcs_to_reduce 只含合格弧。
+    multi_reason = str(dec2.get('reason', ''))
+    multi_reduced = ('ZARC→RC 降维' in multi_reason
+                     and ch2 is not None and '-RC' in ch2 and 'ZARC' in ch2)
+    # 对纯 ZARC 候选（V-K2-ZARC）在 fits 中单独做钩子级逐弧判定
+    red2 = try_zarc_to_rc_reduction('V-K2-ZARC', r2['fits'], F, z2)
+    arcs_red = red2.get('arcs_to_reduce') if red2 else None
+    multi_arc_info = dict(chosen=ch2, reduction=bool(multi_reduced),
+                          reason=multi_reason[:200],
+                          hook_arcs_to_reduce=arcs_red,
+                          hook_accepted=(red2.get('accepted') if red2 else None))
+    check('multi_arc', '多弧（K=2）生产路径逐弧降维已发生（混合模型 chosen）',
+          bool(multi_reduced),
+          f"chosen={ch2} reduction={multi_reduced} reason={multi_reason[:80]}")
+    # 逐弧范围断言（修订）：若钩子返回逐弧列表，只允许含合格弧（≤1 弧）；若钩子拒绝
+    # （如"最终拓扑重新拟合失败回退"），arcs_to_reduce 为空列表——两种情况都不得
+    # 出现"同时降两弧"的列表。这里如实记录钩子接受与否，不再要求必须非空。
+    arcs_ok = (arcs_red is None) or (len(arcs_red) <= 1)
+    check('multi_arc', '多弧降维只针对合格弧（非全部；逐弧列表 ≤1 弧）',
+          arcs_ok,
+          f"arcs_to_reduce={arcs_red} hook_accepted={multi_arc_info['hook_accepted']}")
 
     # ============ 5. 负对照：恒真断言防护 ============
     # 证明资格检查不是恒真：n=0.5 必须拒绝
@@ -239,7 +263,8 @@ def main():
 
     # ============ 汇总 ============
     n_pass = sum(1 for x in results if x['pass_'])
-    print(f'TOTAL {n_pass}/{len(results)} PASS')
+    n_total = len(results)
+    print(f'TOTAL {n_pass}/{n_total} PASS')
     from datetime import datetime as _dt
     repo_head = 'unknown'
     try:
@@ -264,6 +289,11 @@ def main():
         elapsed_s=round(time.time() - t0, 1),
         n_pass=n_pass, n_total=len(results), results=results),
         ensure_ascii=False, indent=1), encoding='utf-8')
+    # 2026-12-14 复审修订：存在 FAIL 时进程以非零状态退出（此前只打印 TOTAL）
+    if n_pass != n_total:
+        print(f'FAIL: {n_total - n_pass} 项未通过，进程以非零状态退出')
+        sys.exit(1)
+    sys.exit(0)
 
 
 if __name__ == '__main__':

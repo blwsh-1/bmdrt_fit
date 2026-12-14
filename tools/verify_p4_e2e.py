@@ -34,12 +34,15 @@ W = 2 * np.pi * F
 results = []
 
 
-def check(section, name, cond, detail=''):
+def check(section, name, cond, detail='', soft=False):
+    """硬断言默认在失败时抛错并令脚本非零退出；soft=True 仅记录（不计入 PASS
+    总数之外的判定，用于如实记录可辨识性边界等非代码缺陷类指标）。"""
     ok = bool(cond)
     results.append(dict(section=section, check=name, pass_=ok,
-                        detail=str(detail)[:400]))
-    print(('PASS' if ok else 'FAIL'), f'[{section}]', name, str(detail)[:200])
-    if not ok:
+                        detail=str(detail)[:400], soft=bool(soft)))
+    tag = 'PASS' if ok else ('RECORD' if soft else 'FAIL')
+    print(tag, f'[{section}]', name, str(detail)[:200])
+    if not ok and not soft:
         raise AssertionError(f'{section}/{name}: {detail}')
     return ok
 
@@ -107,6 +110,7 @@ def main():
             for d in ('W', 'Ws', 'Wo'):
                 struct_cases.append((f'X-{topo}-K{K}-ZARC-{d}', {}))
     struct_rows = []
+    struct_param_recovery = []
     for model, kw in struct_cases:
         p = params_of(model, **kw)
         z = synth(model, p, noise=0.01, seed=SEED + len(struct_rows))
@@ -129,12 +133,17 @@ def main():
         # 拟合质量：RWP < 5% 视为通过
         check('struct', f'{model} 拟合质量通过（RWP<5%）',
               fit_quality_pass, f"rwp={rwp:.3f}")
-        # 参数恢复：相对误差 < 5% 视为通过；失败不判 FAIL，但如实记录
-        check('struct', f'{model} 参数恢复' +
+        # 参数恢复：相对误差 < 5% 视为通过；失败如实记录，不中断（2026-12-14 复审修订：
+        # 原为恒真 check(..., True)，现按真实结果判定，soft=True 只记录不计硬 FAIL；
+        # 通过数见 JSON param_recovery_pass / struct_param_recovery）
+        struct_param_recovery.append(dict(
+            model=model, param_err_max=round(param_err_max, 4),
+            param_recovery_pass=bool(param_recovery_pass)))
+        check('struct_recovery', f'{model} 参数恢复' +
               ('通过' if param_recovery_pass else '未通过（已记录）'),
-              True,  # 始终 PASS，但记录实际状态
+              bool(param_recovery_pass),
               f"param_err_max={param_err_max:.3e} "
-              f"pass={param_recovery_pass}")
+              f"pass={param_recovery_pass}", soft=True)
     print('struct matrix done', len(struct_rows), 'cases')
 
     # ================= P4-3 真实模型竞争 =================
@@ -295,8 +304,14 @@ def main():
             param_recovery_max_err=rec_err,
             adopt_ok=adopt,
             truth_in_fits=truth in r['fits']))
+        # 2026-12-14 复审修订：原判定含 `or (ch != truth)` 使"选错"天然 PASS；
+        # 现改为记录项：记录 chosen 与真值关系（拓扑是否选对 / BIC 是否更优 / 是否有
+        # adopt 证据），通过条件只认"有依据的偏离"（BIC 更优 或 adopt 记录），
+        # chosen==truth 同样通过；"选错且无任何依据"判 FAIL 并如实记录。
+        justified_deviation = (chosen_is_truth or chosen_better_than_truth
+                               or (adopt is not None))
         check('recovery', f'{truth} chosen 与真值关系已记录',
-              chosen_is_truth or chosen_better_than_truth or (adopt is not None) or (ch != truth),
+              justified_deviation,
               f'chosen={ch} truth={truth} adopt={adopt} '
               f'chosen_is_truth={chosen_is_truth} '
               f'chosen_better_than_truth={chosen_better_than_truth}')
@@ -366,8 +381,14 @@ def main():
     _neg('chosen 被硬门拒绝', neg5_pass,
          f'chosen=V-K1-ZARC hard={bad_gates["V-K1-ZARC"]["hard"]}')
 
-    n_pass = sum(1 for x in results if x['pass_'])
-    print(f'TOTAL {n_pass}/{len(results)} PASS')
+    hard = [x for x in results if not x.get('soft')]
+    soft = [x for x in results if x.get('soft')]
+    n_pass = sum(1 for x in hard if x['pass_'])
+    n_total = len(hard)
+    n_pass_all = sum(1 for x in results if x['pass_'])
+    print(f'TOTAL {n_pass}/{n_total} PASS (hard); 记录项(soft) '
+          f'{sum(1 for x in soft if x["pass_"])}/{len(soft)} 通过, '
+          f'全部条目 {n_pass_all}/{len(results)}')
     # 版本字段分离：生产代码来源 vs 验证脚本版本 vs 运行时 HEAD
     import subprocess as _sp
     from datetime import datetime as _dt
@@ -378,6 +399,9 @@ def main():
                             ).stdout.strip() or 'unknown'
     except Exception:
         pass
+    if n_pass != n_total:
+        print(f'FAIL: {n_total-n_pass} 项硬断言未通过，进程以非零状态退出')
+        sys.exit(1)
     OUT.write_text(json.dumps(dict(
         repo=repo,
         production_source_commit=commit,   # 生产代码来源（fit_engine.source_commit）
@@ -391,8 +415,10 @@ def main():
         input_hash=hashlib.sha256(
             (F.tobytes() + W.tobytes())).hexdigest()[:16],
         elapsed_s=round(time.time() - t0, 1),
-        n_pass=n_pass, n_total=len(results),
-        struct=struct_rows, compete=comp_rows,
+        n_pass=n_pass, n_total=n_total,
+        n_soft=len(soft), n_soft_pass=sum(1 for x in soft if x['pass_']),
+        struct=struct_rows, struct_param_recovery=struct_param_recovery,
+        compete=comp_rows,
         truth_recovery=truth_recovery_rows,
         negative_controls=neg_results, results=results),
         ensure_ascii=False, indent=1), encoding='utf-8')

@@ -343,14 +343,20 @@ def main():
 
     # ---------- 汇总 ----------
     n_pass = sum(1 for x in results if x['pass_'])
-    print(f'TOTAL {n_pass}/{len(results)} PASS')
+    n_total = len(results)
+    print(f'TOTAL {n_pass}/{n_total} PASS')
     OUT.write_text(json.dumps(dict(
         repo=repo, commit=commit, seed=SEED, n_starts=2,
         input_hash=hashlib.sha256(
             (z_obs.real.tobytes() + z_obs.imag.tobytes())).hexdigest()[:16],
         elapsed_s=round(time.time() - t0, 1),
-        n_pass=n_pass, n_total=len(results), results=results),
+        n_pass=n_pass, n_total=n_total, results=results),
         ensure_ascii=False, indent=1), encoding='utf-8')
+    # 2026-12-14 复审修订：存在 FAIL 时先落盘结果再以非零状态退出
+    if n_pass != n_total:
+        print(f'FAIL: {n_total - n_pass} 项未通过，进程以非零状态退出')
+        sys.exit(1)
+    sys.exit(0)
 
 
 if __name__ == '__main__':

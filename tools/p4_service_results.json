@@ -1,10 +1,10 @@
 {
  "repo": "bmdrt_fit",
- "production_source_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
- "verification_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
- "repository_head": "62e386321ab021b6a52d39e3817b82851259dbd9",
+ "production_source_commit": "6a90a0a30acefddef8febea9840725bcd9a79759",
+ "verification_commit": "6a90a0a30acefddef8febea9840725bcd9a79759",
+ "repository_head": "6a90a0a30acefddef8febea9840725bcd9a79759",
  "seed": 20261214,
- "test_time": "2026-12-14T21:46:49",
+ "test_time": "2026-12-15T00:35:51",
  "test_scope": "P4 服务级：真实 server.py HTTP 端到端（导入→拟合→结果→电路图→导出）",
  "budget": {
   "n_starts": 2,
@@ -12,7 +12,7 @@
   "auto": true
  },
  "input_hash": "3bdc83641c4638c2",
- "elapsed_s": 173.7,
+ "elapsed_s": 161.0,
  "n_pass": 41,
  "n_total": 41,
  "results": [
@@ -38,7 +38,7 @@
    "section": "service",
    "check": "提交 VX 拟合任务（auto=True）",
    "pass_": true,
-   "detail": "{'ok': True, 'id': '819c204c'}"
+   "detail": "{'ok': True, 'id': 'be711b69'}"
   },
   {
    "section": "service",
@@ -248,7 +248,7 @@
    "section": "service",
    "check": "summary+params xlsx 生成",
    "pass_": true,
-   "detail": "37739 bytes"
+   "detail": "37740 bytes"
   },
   {
    "section": "service",

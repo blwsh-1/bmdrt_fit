@@ -1089,6 +1089,8 @@
     "rwp_w": 0.301,
     "topo_class": "ZARC",
     "fit_quality": "excellent",
+    "is_true_rc": false,
+    "quality_ok": true,
     "success": true,
     "note": "近理想 CPE 保留为 ZARC（未降维）"
    },
@@ -1105,6 +1107,8 @@
     "rwp_w": 0.288,
     "topo_class": "ZARC",
     "fit_quality": "excellent",
+    "is_true_rc": false,
+    "quality_ok": true,
     "success": true,
     "note": "近理想 CPE 保留为 ZARC（未降维）"
    },
@@ -1121,6 +1125,8 @@
     "rwp_w": 0.948,
     "topo_class": "other",
     "fit_quality": "excellent",
+    "is_true_rc": false,
+    "quality_ok": true,
     "success": false,
     "note": "拓扑分类为 other，不符合期望"
    },
@@ -1135,6 +1141,8 @@
     "rwp_w": 0.352,
     "topo_class": "other",
     "fit_quality": "excellent",
+    "is_true_rc": false,
+    "quality_ok": true,
     "success": false,
     "note": "拓扑分类为 other，不符合期望"
    },
@@ -1149,6 +1157,8 @@
     "rwp_w": 0.361,
     "topo_class": "other",
     "fit_quality": "excellent",
+    "is_true_rc": false,
+    "quality_ok": true,
     "success": false,
     "note": "拓扑分类为 other，不符合期望"
    },
@@ -1163,8 +1173,10 @@
     "rwp_w": 1.083,
     "topo_class": "RC",
     "fit_quality": "excellent",
-    "success": true,
-    "note": "真 RC 被选为 RC，拟合质量可接受"
+    "is_true_rc": false,
+    "quality_ok": true,
+    "success": false,
+    "note": "近理想 CPE（n=0.99）被选成 RC → 拓扑失败；拟合质量=excellent"
    },
    {
     "tag": "C57",
@@ -1177,6 +1189,8 @@
     "rwp_w": 0.273,
     "topo_class": "RC",
     "fit_quality": "excellent",
+    "is_true_rc": true,
+    "quality_ok": true,
     "success": true,
     "note": "真 RC 被选为 RC，拟合质量可接受"
    },
@@ -1191,6 +1205,8 @@
     "rwp_w": 0.916,
     "topo_class": "RC",
     "fit_quality": "excellent",
+    "is_true_rc": true,
+    "quality_ok": true,
     "success": true,
     "note": "真 RC 被选为 RC，拟合质量可接受"
    },
@@ -1207,6 +1223,8 @@
     "rwp_w": 0.29,
     "topo_class": "ZARC",
     "fit_quality": "excellent",
+    "is_true_rc": false,
+    "quality_ok": true,
     "success": true,
     "note": "近理想 CPE 保留为 ZARC（未降维）"
    },
@@ -1221,6 +1239,8 @@
     "rwp_w": 5.114,
     "topo_class": "RC",
     "fit_quality": "poor",
+    "is_true_rc": true,
+    "quality_ok": false,
     "success": false,
     "note": "真 RC 被选为 RC，但 RWP 超标（拟合质量差）"
    },
@@ -1237,6 +1257,8 @@
     "rwp_w": 0.282,
     "topo_class": "other",
     "fit_quality": "excellent",
+    "is_true_rc": false,
+    "quality_ok": true,
     "success": false,
     "note": "拓扑分类为 other，不符合期望"
    }
@@ -1277,7 +1299,6 @@
   "success": [
    "C51",
    "C52",
-   "C56",
    "C57",
    "C58",
    "C63"
@@ -1286,6 +1307,7 @@
    "C53",
    "C54",
    "C55",
+   "C56",
    "C65",
    "C66"
   ],

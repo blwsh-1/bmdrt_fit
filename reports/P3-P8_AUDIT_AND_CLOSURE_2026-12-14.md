@@ -122,6 +122,53 @@ TOTAL 19/19 PASS
 |---|---|---|
 | 主库 `bmdrt_fit` | `3f4f85e` | 审核收尾：P5–P8 报告修订、最终总结、审核报告、只读基线输入、复跑结果（已推送 `75a707b..3f4f85e`） |
 | 绿色版 `LS-EIS` | `c476ead` | 同步：5 个 P3/P4 未提交文件 + P5–P8 报告修订 + 最终总结 + 审核报告 + P8 复跑结果（已推送 `fb56280..c476ead`） |
+| 主库 / 绿色版 | `6a90a0a` / `d7e5bfa` | 记录上述收尾提交 SHA 到审核报告的文档提交 |
+
+---
+
+---
+
+## 4.2 第二轮整改：外部静态复审（2026-12-15）
+
+一份基于旧提交 `75a707b`/`fb56280` 的**外部静态复审**（结论"整体暂不通过"）与本次审核结论大体一致，但指出了本次审核**漏掉的 3 个脚本层问题**。按用户指示"按 5 条最小闭环整改"逐项完成：
+
+| # | 外部复审指出 | 核实结论 | 整改（已完成） | 整改后证据 |
+|---|---|---|---|---|
+| 1 | P6 脚本 C56 判定硬伤：报告已改判"拓扑失败"，但 `verify_p6_coverage.py` 的 RC 成功判定未查真值 n，仍记 `success=True`；产物与报告矛盾 | 属实（本次审核只改了报告与脚注，未改判定式） | 脚本 RC 分支增加 `is_true_rc = (truth_K==1 且 truth_n==1.0)` 条件；`hn_analysis` 增 `is_true_rc / quality_ok` 字段；重跑只读统计 | `tools/p6_coverage_results.json`：C56 `success=False`，note "近理想 CPE（n=0.99）被选成 RC → 拓扑失败；拟合质量=excellent"；`success=['C51','C52','C57','C58','C63']`（5），`failure=['C53','C54','C55','C56','C65','C66']`（6） |
+| 2 | P4 参数恢复断言 `check(..., True)` 恒真 | 属实 | 改为按 `param_recovery_pass`（相对误差<5%）真实判定；因 39 个结构仅 2 个通过，设为 `soft=True` 的记录型条目（section `struct_recovery`），失败不中断、不计硬断言，但如实落盘 | `p4_e2e_results.json`：`n_pass=121, n_total=121, n_soft=39, n_soft_pass=2`；通过者 `V-K1-ZARC`、`V-K1-ZARC-W` |
+| 3 | P4 竞争组 `justified_deviation` 含 `or (ch != truth)`，使"选错"天然 PASS | 属实 | 去掉 `(ch != truth)`，仅保留 `chosen_is_truth or chosen_better_than_truth or (adopt is not None)` | 6 条 recovery 全 PASS：5 条 `chosen_better_than_truth=True`、1 条 `chosen_is_truth=True` |
+| 4 | 所有 verify 脚本 `check()` 失败不设非零退出码 | 属实 | `verify_p4_e2e / p4_service / vx_pool / p5 / p8` 统一汇总：`n_pass != n_total → print FAIL + sys.exit(1)`，否则 `sys.exit(0)`；P4 service 改为先落盘再退出；P4 e2e 硬断言失败仍 `raise` | 主库重跑全部 exit 0；脚本失配场景由 `check(..., soft=False)` 的 `raise` 与末尾退出码双重兜底 |
+| 5 | 绿色版脚本与主库不同版本、P4 产物为旧版本（`verification_commit=0011146`） | 属实（提交 `c476ead` 时绿色版脚本与主库同哈希但未重跑） | 同步修订后的 6 个脚本到 `LS拟合绿色版/tools/`（LF 换行，符合 `.gitattributes` `eol=lf`），用 `runtime/python.exe` 重跑 P4 e2e / P4 service / P8 / P6（vx_pool 同步重跑） | 绿色版 `p4_e2e_results.json`：121/121 + 39 soft（2 通过），`source_commit=d7e5bfa`；`p4_service_results.json` 41/41；`p8_production_results.json` 27/27；`p6_coverage_results.json` C56 `success=False` |
+| 6 | 报告"352 项全部通过"笼统计数（含恒真占位、未按 section 分列） | 属实 | 全部报告改为按 section 分列的真实计数：P3 113、P4 e2e 121 硬断言（+39 soft 记录 2 通过）、P4 service 41、P5 22、P8 27 → **硬断言合计 324/324**；P6 为只读统计不设 PASS/FAIL | 见 `FINAL_DELIVERY` §3 |
+
+**同时处理（本次审核自查发现的脚本占位）**：
+- `verify_p5_rc_zarc.py`：原 4 条 `check(..., True)` 恒真占位（scan n=0.98/0.99/真 RC + multi_arc）全部改真实断言，scan 由 3 条扩为 5 条、multi_arc 2 条，共 **22 条**；`multi_arc` JSON 更正为 `reduction=true / chosen=V-K2-RC-ZARC / hook_arcs_to_reduce=[] / hook_accepted=false`；重跑 **22/22 PASS**（213.7 s）。
+- `verify_p8_production.py`：原 1 条 `unidentifiable` 恒真占位改为 3 条真实断言（告警存在 / 无显式不可辨识标签 / chosen 与内联降维标记一致），新增 `two_layer` 3 条（按真实签名，不伪造 rwp 参数）、`multi_prod` 2 条（K=2 生产路径逐弧降维 `chosen=V-K2-RC-ZARC`）、`param_map` 数值 1 条（C≈Q^(1/n)，rel=7.199e-03），共 **27 条**；`synth()` 的 K=2 两弧 τ 拉开避免挤在同一时间常数；顶层新增 `p7_boundary` 记录 P7 三项建议"未实施"；重跑 **27/27 PASS**（91.5 s）。
+- 审读过程中发现并更正的两处脚本内部不一致：P8 的 `p7_boundary.n098_note` 原写"未走内联降维"与实测 `n098_inline_reduced=True` 矛盾 → 已改写为与实测一致；P8 一处 `True if False else (...)` 冗余表达式清理。
+
+**外部复审中与事实不符或已过时的 3 点**（仅记录，不改其结论合理性）：
+1. 称"结果文件与 manifest 未提交"——实际 `reports/bench_101_baseline.json`、`benchmark_manifest.json` 已随主库 `3f4f85e` 提交并在远端；
+2. 称"绿色版脚本未同步"——提交 `c476ead` 时绿色版脚本与主库已同哈希，只是未重跑（产物 `verification_commit=0011146` 为旧）；本次已补跑；
+3. 称"多弧未验证"——实际生产已走逐弧降维（`chosen=V-K2-RC-ZARC`），只是旧脚本误记为 `reduction=false`（本次已改真实断言）。
+
+### 4.2.1 整改后主库重跑汇总（`production_source_commit=6a90a0a`）
+
+| 脚本 | 结果 | 耗时 | 退出码 | 产物 |
+|---|---|---|---|---|
+| `verify_vx_pool.py` | 113/113 PASS | 85 s | 0 | `tools/vx_pool_verify_results.json` |
+| `verify_p4_e2e.py` | **121/121 硬断言 PASS**；soft 记录 2/39 | 315 s | 0 | `tools/p4_e2e_results.json` |
+| `verify_p4_service.py` | 41/41 PASS | 161 s | 0 | `tools/p4_service_results.json` |
+| `verify_p5_rc_zarc.py` | 22/22 PASS | 214 s | 0 | `tools/p5_rc_zarc_results.json` |
+| `verify_p6_coverage.py` | 只读统计（C56 success=False；5 成功 / 6 失败） | 1 s | 0 | `tools/p6_coverage_results.json` |
+| `verify_p8_production.py`（主库） | 27/27 PASS | 92 s | 0 | `tools/p8_production_results.json` |
+
+绿色版重跑（`runtime/python.exe`，`repository_head=d7e5bfa`）：P4 e2e 121/121 + 39 soft（`n_soft_pass=2`）、P4 service 41/41、P8 27/27、P6 C56 `success=False`、vx_pool 见下；P5 脚本已同步、未在绿色版重跑（P5 断言针对 `panel/fit_engine`，绿色版 `app/panel` 同哈希）。
+
+### 4.2.2 整改后仍遗留（不属本次 5 条闭环，需另行决策）
+
+- `two_layer_decision` 无 RWP 门槛、无多起点稳定性门槛；P7 的灰区"保留 ZARC / 标记不可辨识"未实施（`p7_boundary` 记录）；
+- `_result_meta()` 无降维标记字段；
+- 主库 5 个降维模块文件仍未入库（见 §4 遗留 4）。
 
 ### 遗留（需后续决策，本次不动生产代码）
 
@@ -132,15 +179,25 @@ TOTAL 19/19 PASS
 
 ---
 
-## 5. 复现
+## 5. 复现（复审整改后）
 
 ```bash
 cd D:/bmdrt_fit
-.buildenv/Scripts/python.exe tools/verify_p5_rc_zarc.py      # 19/19 PASS（~4 min）
+.buildenv/Scripts/python.exe tools/verify_vx_pool.py         # 113/113 PASS（~85 s）
+.buildenv/Scripts/python.exe tools/verify_p4_e2e.py          # 121/121 PASS（hard）+ 39 soft 记录（~315 s）
+.buildenv/Scripts/python.exe tools/verify_p4_service.py      # 41/41 PASS（~161 s）
+.buildenv/Scripts/python.exe tools/verify_p5_rc_zarc.py      # 22/22 PASS（~214 s）
+.buildenv/Scripts/python.exe tools/verify_p6_coverage.py     # 只读统计（C56 success=False；5 成功 / 6 失败）
+.buildenv/Scripts/python.exe tools/verify_p8_production.py   # 27/27 PASS（~92 s）
 cd "LS拟合绿色版"
-./runtime/python.exe tools/verify_p8_production.py            # 19/19 PASS（~35 s）
+./runtime/python.exe tools/verify_p4_e2e.py                  # 121/121 PASS + 39 soft（~292 s）
+./runtime/python.exe tools/verify_p4_service.py              # 41/41 PASS（~182 s）
+./runtime/python.exe tools/verify_p8_production.py           # 27/27 PASS（~92 s）
+./runtime/python.exe tools/verify_p6_coverage.py             # 只读统计（C56 success=False）
 ```
 
-**审核时间**：2026-12-14 22:55–23:50（GMT+8）  
-**收尾状态**：修订已同步至主库与绿色版并推送（提交 SHA 见下表 §4.1）
-**审核范围**：只读核对 + P5/P8 复跑 + 报告修订；未改动 `panel/` 生产代码、判据、阈值、默认池；未重跑 101 基线 / 14 条 MoO₃。
+硬断言失败时任一 `verify_*.py` 以 `sys.exit(1)` 退出；`verify_p6_coverage.py` 为只读统计脚本，不设 PASS/FAIL。
+
+**审核时间**：2026-12-14 22:55–23:50（GMT+8）；第二轮外部静态复审整改 2026-12-15 00:00–01:10（GMT+8）  
+**收尾状态**：第 1 轮修订已同步至主库与绿色版并推送（SHA 见 §4.1）；第 2 轮复审整改已同步至两库并推送（SHA 见 §4.2 提交记录）  
+**审核范围**：只读核对 + P5/P8 复跑 + 报告修订；未改动 `panel/` 生产代码、判据、阈值、默认池；未重跑 101 基线 / 14 条 MoO₃；第 2 轮仅改 `tools/verify_*.py` 断言与退出码，未动生产代码。

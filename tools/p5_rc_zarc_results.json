@@ -1,10 +1,10 @@
 {
  "repo": "bmdrt_fit",
- "production_source_commit": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
- "verification_commit": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
- "repository_head": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
+ "production_source_commit": "6a90a0a30acefddef8febea9840725bcd9a79759",
+ "verification_commit": "6a90a0a30acefddef8febea9840725bcd9a79759",
+ "repository_head": "6a90a0a30acefddef8febea9840725bcd9a79759",
  "seed": 20261214,
- "test_time": "2026-12-14T23:13:05",
+ "test_time": "2026-12-15T00:24:28",
  "test_scope": "P5：RC/ZARC 识别判据（资格检查/三段式判决/n扫描/多弧/负对照）",
  "criteria": {
   "inline_decide": "n>0.97 & ΔBIC<6",
@@ -93,12 +93,14 @@
  ],
  "multi_arc": {
   "chosen": "V-K2-RC-ZARC",
-  "reduction": false,
-  "reason": "ZARC→RC 降维（parsimony_accepted）；BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=0.9945≥0.98），降维待 ΔBIC/RWP 证据判定；R2 标准误 "
+  "reduction": true,
+  "reason": "ZARC→RC 降维（parsimony_accepted）；BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=0.9945≥0.98），降维待 ΔBIC/RWP 证据判定；R2 标准误 ±29%；95% CI 越界：n1/n2（区间不可靠）；参数强相关（R1↔Q2 ρ=0.9943）；争议谱已做 DE 全局复核；C4 剪枝跳过 K3（W）、K3（PALL·W）、K3（RSER·W）、",
+  "hook_arcs_to_reduce": [],
+  "hook_accepted": false
  },
- "elapsed_s": 233.1,
- "n_pass": 19,
- "n_total": 19,
+ "elapsed_s": 213.7,
+ "n_pass": 22,
+ "n_total": 22,
  "results": [
   {
    "section": "eligibility",
@@ -180,27 +182,45 @@
   },
   {
    "section": "scan",
-   "check": "n_true=0.98 近理想CPE降维行为已记录",
+   "check": "n_true=0.98 内联路径 A 降维发生（已知边界）",
    "pass_": true,
    "detail": "chosen=V-K1-RC inlineA=True hookB=None inline_trigger=True fitted_n=0.9851302116078384 ΔBIC=2.062"
   },
   {
    "section": "scan",
-   "check": "n_true=0.99 近理想CPE降维行为已记录",
+   "check": "n_true=0.98 路径 B 不进入（初筛 n>0.99）",
+   "pass_": true,
+   "detail": "hookB=None"
+  },
+  {
+   "section": "scan",
+   "check": "n_true=0.99 内联路径 A 降维发生（已知边界）",
    "pass_": true,
    "detail": "chosen=V-K1-RC inlineA=True hookB=None inline_trigger=True fitted_n=0.9872019634015882 ΔBIC=3.624"
   },
   {
    "section": "scan",
-   "check": "真RC（n=1.0）降维行为已记录",
+   "check": "n_true=0.99 路径 B 不进入（初筛 n>0.99）",
    "pass_": true,
-   "detail": "chosen=V-K1-RC hookB=False reason=BIC 最优且通过可用门；C4 剪枝跳过 K3（无扩散）、K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSE"
+   "detail": "hookB=None"
+  },
+  {
+   "section": "scan",
+   "check": "真RC（n=1.0）为 BIC 自然最优（非内联降维）",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC inline_trigger=False hookB=False reason=BIC 最优且通过可用门；C4 剪枝跳过 K3（无扩散）、K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSE"
   },
   {
    "section": "multi_arc",
-   "check": "多弧场景降维钩子未接受（记录）",
+   "check": "多弧（K=2）生产路径逐弧降维已发生（混合模型 chosen）",
    "pass_": true,
-   "detail": "chosen=V-K2-RC-ZARC reduction=None"
+   "detail": "chosen=V-K2-RC-ZARC reduction=True reason=ZARC→RC 降维（parsimony_accepted）；BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=0.9945≥0.98），降维待 Δ"
+  },
+  {
+   "section": "multi_arc",
+   "check": "多弧降维只针对合格弧（非全部；逐弧列表 ≤1 弧）",
+   "pass_": true,
+   "detail": "arcs_to_reduce=[] hook_accepted=False"
   },
   {
    "section": "negative",
