@@ -1,0 +1,569 @@
+diff --git a/panel/export_data.py b/panel/export_data.py
+index 3b67982..cdc1335 100644
+--- a/panel/export_data.py
++++ b/panel/export_data.py
+@@ -320,6 +320,47 @@ def _meta_of(q, model=None):
+     return {}
+ 
+ 
++def _legacy_param_map(model):
++    """旧 X 模型的显式旧→新参数映射；非 X 或无 legacy 返回 {}。
++
++    只依赖 x_family 的注册元数据，不整包 import fit_engine，
++    保持 export_data 的轻量依赖（与 _family 同口径）。
++    """
++    if not str(model or '').startswith('X-'):
++        return {}
++    # x_family 只负责注册，注册结果落在 fit_engine.MODELS；
++    # 所以这里直接读 fit_engine，不指望 x_family 持有 MODELS。
++    try:
++        import fit_engine as fe
++        md = fe.MODELS.get(str(model)) or {}
++        return dict((md.get('legacy') or {}).get('param_map') or {})
++    except Exception:
++        return {}
++
++
++def _canonical_params(q):
++    """统一的参数读取/规范化：返回 (mapped_params, meta)。
++
++    - 新结果（带 result_meta）：原样返回，不做任何重映射；
++    - 旧 X 结果：按模型注册的 legacy.param_map 把参数值映射为规范参数名，
++      扩散参数编号（sigma1/Rws1 等）不在映射表里、原样保留；
++    - 旧 V / 非 X：原样返回，不套任何映射。
++    只读不改：调用方的原始记录（recs）不会被原地修改。
++    """
++    q = q or {}
++    params = dict(q.get('params') or {})
++    # 'spec' 是电路串元数据（供绘图消费），不是元件参数，不进参数列。
++    params.pop('spec', None)
++    meta = q.get('result_meta')
++    if isinstance(meta, dict):
++        return params, meta
++    mapping = _legacy_param_map(q.get('model'))
++    if not mapping:
++        return params, {}
++    mapped = {mapping.get(k, k): v for k, v in params.items()}
++    return mapped, {'legacy': True, 'legacy_param_map': mapping}
++
++
+ def _sheet(group, i, sample, suffix, used):
+     base = f"{GROUP_SHORT.get(group, group)}{i:02d}_{sample[:12]}_{suffix}"
+     base = re.sub(r'[\\/:*?\[\]]', '_', base)[:31]
+@@ -352,10 +393,16 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
+                         rows=rows, note=note or GROUP_DESC.get(grp, '')))
+ 
+     # ---------------- 汇总 / 参数：本来就是多谱一张表 ----------------
++    # 参数列收集与参数行取值必须用同一份规范化结果：统一走
++    # _canonical_params（旧 X 按 legacy.param_map 转规范名），列名和行值
++    # 才不会出现「列是旧名、值是规范名」的错位。
+     pnames = []
++    norm_cache = {}
+     for r in recs:
+         for q in (r.get('fits') or []):
+-            for k in (q.get('params') or {}):
++            _pa, _ = _canonical_params(q)
++            norm_cache[id(q)] = _pa
++            for k in _pa:
+                 if k not in pnames:
+                     pnames.append(k)
+ 
+@@ -410,10 +457,14 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
+             gates = {x.get('model'): (x.get('alarm') or '')
+                      for x in (r.get('ranking') or [])}
+             for q in (r.get('fits') or []):
+-                pa = q.get('params') or {}
++                # 与列收集同一规范化结果（norm_cache），保证旧 X 的导出
++                # 参数列名与数值都按 legacy.param_map 对齐到规范名。
++                pa = norm_cache.get(id(q))
++                if pa is None:
++                    pa = _canonical_params(q)[0]
+                 mname = q.get('model')
+                 _os = _opt_status(q)
+-                _meta = _meta_of(q, mname)
++                _meta = _meta_of(q, mname) or _canonical_params(q)[1]
+                 rows.append([
+                     _sample(r), _pot(r), mname, _family(mname),
+                     1 if mname == ch else 0,
+diff --git a/panel/fit_engine.py b/panel/fit_engine.py
+index 7cfcb4d..4400bce 100644
+--- a/panel/fit_engine.py
++++ b/panel/fit_engine.py
+@@ -3319,6 +3319,11 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
+     _chosen_md = MODELS.get(chosen) or {}
+     top_meta = _result_meta(str(chosen or ''), _chosen_md,
+                             n_starts=ns_use, decision=dec)
++    # 顶层 convergence 继承 chosen 候选的 convergence：顶层与候选级必须
++    # 一致，下游（导出/面板）读顶层元数据时不再另算收敛状态。
++    _ch_fit = fits.get(chosen) or {}
++    _ch_meta = _ch_fit.get('result_meta') or {}
++    top_meta['convergence'] = _ch_meta.get('convergence')
+     # 收尾报 1.0：最后一条谱跑完时前端拿到的 sub 是 1，紧接着 done 自增、
+     # sub 归零，总进度 (done+sub)/total 才不会往回跳一格。
+     if progress is not None:
+diff --git a/panel/server.py b/panel/server.py
+index d4fc747..616504b 100644
+--- a/panel/server.py
++++ b/panel/server.py
+@@ -2657,6 +2657,17 @@ def _draw(kind, ids, opts, meta=None):
+             picked = 'M1_Rs_RctCPE'
+         params = next((f['params'] for f in rec.get('fits', [])
+                        if f['model'] == picked), {})
++        # 电路图只认权威 result_meta：把所选候选的 result_meta 原样放进
++        # params 视图，draw_circuit 优先读 result_meta.circuit_spec。
++        # 这里不复制、不改写候选的 params 本体，仅拼一个传参视图；
++        # 旧结果没有 result_meta 时 draw_circuit 会退回 params.spec。
++        _fit = next((f for f in rec.get('fits', [])
++                     if f['model'] == picked), None)
++        if _fit is not None:
++            _meta = _fit.get('result_meta') or _fit.get('params', {}).get('result_meta')
++            if _meta:
++                params = dict(params)
++                params['result_meta'] = _meta
+         # 画幅随层数长高：n/a 族每多一层就多一对横轨，固定 4.5 in 会把
+         # 6 个单位的纵向压扁，R_ad/L_ad 的标签就压在元件符号上
+         _mp = str(picked).upper()
+diff --git a/panel/x_family.py b/panel/x_family.py
+index a181fc5..2130d60 100644
+--- a/panel/x_family.py
++++ b/panel/x_family.py
+@@ -79,12 +79,18 @@ def legacy_x_spec(topology, K, diff):
+ 
+ 
+ def legacy_param_map(legacy_names, new_names, K):
+-    """旧编号 → 新编号的参数名映射（旧特殊弧 1 → 新特殊弧 K）。
++    """旧编号 → 新编号的参数名映射（旧结果规范化时用）。
++
++    方向约定：键是旧记录的参数名，值是规范（新）参数名。消费端
++    （fit_engine.legacy_result_meta、export_data._canonical_params）按
++    `mapped[mapping.get(k, k)] = v` 使用，即「旧名 → 规范名」。
++    旧特殊弧 1 → 新 K；旧普通弧 i → 新 i-1。
+ 
+     build_circuit 对扩散元件**独立编号**（始终 sigma1/Rws1/…），不跟随弧号，
+     所以扩散参数不参与弧号重映射，只保持原名。
+     """
+     K = int(K)
++    new_set = set(str(x) for x in (new_names or ()))
+     diff_bases = ('sigma', 'Rws', 'Rwo', 'taus', 'taud', 'Rw', 'Aw')
+     out = {}
+     for nm in legacy_names:
+@@ -97,9 +103,9 @@ def legacy_param_map(legacy_names, new_names, K):
+         if base in diff_bases:
+             out[nm] = nm                # 扩散参数独立编号，不跟弧号走
+             continue
+-        j = K if i == 1 else i - 1
++        j = K if i == 1 else i - 1      # 旧 1（特殊弧）→ 新 K；旧 i → 新 i-1
+         out[nm] = f'{base}{j}'
+-    return {k: v for k, v in out.items() if v in set(new_names)}
++    return {k: v for k, v in out.items() if v in new_set}
+ 
+ 
+ def diffusion_param_suffix(names):
+diff --git a/tools/test_result_meta.py b/tools/test_result_meta.py
+index a631957..22ae1e8 100644
+--- a/tools/test_result_meta.py
++++ b/tools/test_result_meta.py
+@@ -56,14 +56,25 @@ def meta_complete(meta, label):
+ 
+ 
+ def draw_ok(rec, q):
+-    fig, ax = plt.subplots(figsize=(6, 3))
+-    params = dict(q.get('params') or {})
++    """绘图必须真实消费 result_meta.circuit_spec，而不是 params.spec。
++
++    做法：把 params.spec 移除（模拟生产链路里 params 本身不带 spec 的
++    情况），只把 result_meta 放进传参视图——这正是 server.py 现在做的。
++    若 draw_circuit 回退去猜模型名/参数名，这里会画不出自定义 spec。
++    """
+     meta = q.get('result_meta') or {}
+-    draw_circuit(ax, q['model'], params)
++    view = {k: v for k, v in (q.get('params') or {}).items()
++            if k != 'spec'}
++    view['result_meta'] = meta
++    fig, ax = plt.subplots(figsize=(6, 3))
++    draw_circuit(ax, q['model'], view)
+     fig.canvas.draw()
+     plt.close(fig)
+-    spec = meta.get('circuit_spec') or params.get('spec') or ''
+-    check(f"电路图消费 spec {q['model']}", bool(spec), f'spec={spec}')
++    spec = meta.get('circuit_spec') or ''
++    check(f"电路图消费 spec {q['model']}（params.spec 已移除）",
++          bool(spec), f'spec={spec}')
++    check(f"电路图视图无 params.spec {q['model']}",
++          'spec' not in view, 'spec removed')
+     return spec
+ 
+ 
+@@ -116,6 +127,24 @@ def main():
+             drawn = draw_ok(rec, q)
+             check(f'{name} circuit_spec 来自元数据',
+                   drawn == q['result_meta']['circuit_spec'], drawn)
++        # 顶层元数据与 chosen 候选的一致性（修订3）：顶层继承候选的
++        # convergence，decision 完整保留。
++        top_meta = r.get('result_meta') or {}
++        ch_name = r.get('chosen')
++        ch_q = r['fits'].get(ch_name) or {}
++        check(f'{name} 顶层 result_meta 存在', bool(top_meta),
++              f'chosen={ch_name}')
++        if top_meta and ch_q.get('result_meta'):
++            check(f'{name} 顶层 convergence 继承 chosen',
++                  top_meta.get('convergence') is not None
++                  and top_meta['convergence']
++                  == ch_q['result_meta']['convergence'],
++                  f"top={top_meta.get('convergence')} "
++                  f"chosen={ch_q['result_meta']['convergence']}")
++            check(f'{name} 顶层 decision 完整保留',
++                  top_meta.get('decision') is not None
++                  and top_meta['decision'].get('chosen') == ch_name,
++                  str(top_meta.get('decision'))[:120])
+         exported = export_ok(rec, name)
+         check(f'{name} JSON 可序列化',
+               'result_meta' in json.loads(json.dumps(rec, default=str)),
+@@ -129,7 +158,8 @@ def main():
+                  if q.get('model') == 'X-QSER-K2-ZARC-Ws')
+     meta_now = q_old.pop('result_meta')
+     md = fe.MODELS['X-QSER-K2-ZARC-Ws']
+-    mapping = md['legacy']['param_map']
++    mapping = md['legacy']['param_map']      # 旧名 -> 新名
++    # 按旧名还原旧记录：旧名键，值取规范名对应的拟合值
+     old_params = {old: q_old['params'].get(new)
+                   for old, new in mapping.items()}
+     q_old['params'] = old_params
+@@ -147,12 +177,44 @@ def main():
+         check('旧 X 参数映射唯一',
+               len(legacy_meta['legacy_param_map']) == len(mapping),
+               f'n={len(mapping)}')
++    # 修订2：直接检查旧 X 导出后的参数列名与数值 = mapped 规范名/值，
++    # 而不是只看 legacy 元数据存在。原始记录不得被原地修改。
++    raw_before = json.loads(json.dumps(old_rec, default=str))
+     ex_old = export_ok(old_rec, '旧 X 兼容')
+     ci = ex_old['params']['header'].index('circuit_spec')
+     spec_val = ex_old['params']['first_row'][ci]
+     check('旧 X 导出 circuit_spec 走 legacy',
+           spec_val == md['legacy']['circuit'],
+           f'export={spec_val} legacy={md["legacy"]["circuit"]}')
++    hdr_p = ex_old['params']['header']
++    row_p = ex_old['params']['first_row']
++    old_names = set(old_params)
++    canonical_names = set(mapping.values())  # 规范名 = 映射的值域
++    leaked = [k for k in old_names if k in hdr_p and k not in canonical_names]
++    check('旧 X 导出无未映射旧参数名泄漏', not leaked, f'leaked={leaked}')
++    mism = []
++    # mapped 含 'spec'（电路串元数据，导出时剥离）；只比对元件参数。
++    for new_name, val in mapped.items():
++        if new_name == 'spec':
++            continue        # 电路串元数据，不是元件参数（导出时已剥离）
++        if new_name not in hdr_p:
++            mism.append(f'{new_name}:列缺失')
++            continue
++        got = row_p[hdr_p.index(new_name)]
++        try:
++            if got == '' or not np.isclose(float(got), float(val),
++                                           rtol=1e-9, atol=1e-12):
++                mism.append(f'{new_name}: {got} != {val}')
++        except (TypeError, ValueError):
++            mism.append(f'{new_name}: {got!r} 非数值')
++    check('旧 X 导出参数列名与数值与 mapped 完全一致',
++          not mism, '; '.join(mism) or f'{len(mapped)} params checked')
++    check('旧 X 导出使用规范参数列',
++          all(n in hdr_p for n in mapping.values()),
++          f'canonical cols={sorted(mapping.values())}')
++    check('旧 X 原始记录未被原地修改',
++          json.loads(json.dumps(old_rec, default=str)) == raw_before,
++          'record unchanged')
+ 
+     # 旧 V 结果：无 legacy，但不得按 X 新编号解释，也不得崩溃。
+     old_v = json.loads(json.dumps(recs[3], default=str))
+diff --git a/tools/test_result_meta_output.json b/tools/test_result_meta_output.json
+index 63b92dc..3e2973a 100644
+--- a/tools/test_result_meta_output.json
++++ b/tools/test_result_meta_output.json
+@@ -44,7 +44,7 @@
+      "keep": true,
+      "gates": null
+     },
+-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
+     "fitting_config": {
+      "engine": "ls",
+      "n_starts": 2,
+@@ -119,7 +119,7 @@
+       "PALL",
+       "W",
+       "1",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       ""
+      ]
+     },
+@@ -151,8 +151,7 @@
+       "R1",
+       "Q1",
+       "n1",
+-      "sigma1",
+-      "spec"
++      "sigma1"
+      ],
+      "first_row": [
+       "X-PALL-K1-ZARC-W",
+@@ -175,14 +174,13 @@
+       "PALL",
+       "W",
+       "1",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       "",
+       8.068002358556788,
+       75.54841670095428,
+       0.00023686985584520188,
+       0.9999999999999999,
+-      143.12537059225536,
+-      null
++      143.12537059225536
+      ]
+     }
+    }
+@@ -241,7 +239,7 @@
+      "keep": true,
+      "gates": null
+     },
+-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
+     "fitting_config": {
+      "engine": "ls",
+      "n_starts": 2,
+@@ -316,7 +314,7 @@
+       "QSER",
+       "Ws",
+       "2",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       ""
+      ]
+     },
+@@ -352,8 +350,7 @@
+       "Q2",
+       "n2",
+       "Rws1",
+-      "taus1",
+-      "spec"
++      "taus1"
+      ],
+      "first_row": [
+       "X-QSER-K2-ZARC-Ws",
+@@ -376,7 +373,7 @@
+       "QSER",
+       "Ws",
+       "2",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       "",
+       7.960585408855561,
+       33.359186593835375,
+@@ -386,8 +383,7 @@
+       0.041322785845023975,
+       0.7865965086965498,
+       4.59655456222857,
+-      0.18662739573584858,
+-      null
++      0.18662739573584858
+      ]
+     }
+    }
+@@ -460,7 +456,7 @@
+      "keep": true,
+      "gates": null
+     },
+-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
+     "fitting_config": {
+      "engine": "ls",
+      "n_starts": 2,
+@@ -535,7 +531,7 @@
+       "RSER",
+       "Wo",
+       "4",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       ""
+      ]
+     },
+@@ -577,8 +573,7 @@
+       "Rw1",
+       "taud1",
+       "Q4",
+-      "n4",
+-      "spec"
++      "n4"
+      ],
+      "first_row": [
+       "X-RSER-K4-ZARC-Wo",
+@@ -601,7 +596,7 @@
+       "RSER",
+       "Wo",
+       "4",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       "",
+       8.0000167982605,
+       16.954853633524777,
+@@ -617,8 +612,7 @@
+       16367.413188527353,
+       0.2438823183387865,
+       0.033329827143674204,
+-      0.49994395264495145,
+-      null
++      0.49994395264495145
+      ]
+     }
+    }
+@@ -675,7 +669,7 @@
+      "keep": true,
+      "gates": null
+     },
+-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
+     "fitting_config": {
+      "engine": "ls",
+      "n_starts": 1,
+@@ -750,7 +744,7 @@
+       "",
+       "W",
+       "2",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       ""
+      ]
+     },
+@@ -808,7 +802,7 @@
+       "",
+       "W",
+       "2",
+-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "64fbfe02333062a72c62e249c5a851a150e59124",
+       "",
+       7.987724060282669,
+       42.066614898349044,
+@@ -884,7 +878,7 @@
+     "QSER",
+     "Ws",
+     "2",
+-    "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "64fbfe02333062a72c62e249c5a851a150e59124",
+     "True"
+    ]
+   },
+@@ -913,15 +907,14 @@
+     "source_commit",
+     "legacy",
+     "Rs",
+-    "R1",
+-    "Q1",
+-    "n1",
+-    "Rws1",
+-    "taus1",
+     "R2",
+     "Q2",
+     "n2",
+-    "spec"
++    "Rws1",
++    "taus1",
++    "R1",
++    "Q1",
++    "n1"
+    ],
+    "first_row": [
+     "X-QSER-K2-ZARC-Ws",
+@@ -944,7 +937,7 @@
+     "QSER",
+     "Ws",
+     "2",
+-    "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "64fbfe02333062a72c62e249c5a851a150e59124",
+     "True",
+     7.960585408855561,
+     139.96423957114757,
+@@ -954,8 +947,7 @@
+     0.18662739573584858,
+     33.359186593835375,
+     0.0032847245258504224,
+-    0.7309340966921049,
+-    null
++    0.7309340966921049
+    ]
+   }
+  },
+@@ -1023,7 +1015,7 @@
+   },
+   "convergence": null,
+   "decision": null,
+-  "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++  "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
+   "fitting_config": {
+    "engine": "ls",
+    "n_starts": 0,
+diff --git a/tools/test_result_meta_raw_output.txt b/tools/test_result_meta_raw_output.txt
+index 37592f0..54b04a4 100644
+--- a/tools/test_result_meta_raw_output.txt
++++ b/tools/test_result_meta_raw_output.txt
+@@ -4,8 +4,12 @@ PASS X-PALL-K1-ZARC-W 参数映射唯一 n=5 index_unique=5
+ PASS X-PALL-K1-ZARC-W canonical_model X-PALL-K1-ZARC-W
+ PASS X-PALL-K1-ZARC-W decision 已回填 {'chosen': 'X-PALL-K1-ZARC-W', 'winner': 'X-PALL-K1-ZARC-W', 'adopt': False, 'keep': True, 'gates': None}
+ PASS X-PALL-K1-ZARC-W 特殊弧编号 sp=1 K=1
+-PASS 电路图消费 spec X-PALL-K1-ZARC-W spec=R + ((R|Q)|W)
++PASS 电路图消费 spec X-PALL-K1-ZARC-W（params.spec 已移除） spec=R + ((R|Q)|W)
++PASS 电路图视图无 params.spec X-PALL-K1-ZARC-W spec removed
+ PASS X-PALL-K1-ZARC-W circuit_spec 来自元数据 R + ((R|Q)|W)
++PASS X-PALL-K1-ZARC-W 顶层 result_meta 存在 chosen=X-PALL-K1-ZARC-W
++PASS X-PALL-K1-ZARC-W 顶层 convergence 继承 chosen top={'converged': True, 'n_starts': 2, 'n_starts_planned': 2, 'n_unconv': 0} chosen={'converged': True, 'n_starts': 2, 'n_starts_planned': 2, 'n_unconv': 0}
++PASS X-PALL-K1-ZARC-W 顶层 decision 完整保留 {'chosen': 'X-PALL-K1-ZARC-W', 'reason': '用户指定', 'winner': 'X-PALL-K1-ZARC-W', 'dbic': nan, 'keep': ['X-PALL-K1-ZARC-W']
+ PASS X-PALL-K1-ZARC-W 导出表存在 keys=['params', 'summary']
+ PASS X-PALL-K1-ZARC-W summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+ PASS X-PALL-K1-ZARC-W params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+@@ -16,8 +20,12 @@ PASS X-QSER-K2-ZARC-Ws 参数映射唯一 n=9 index_unique=9
+ PASS X-QSER-K2-ZARC-Ws canonical_model X-QSER-K2-ZARC-Ws
+ PASS X-QSER-K2-ZARC-Ws decision 已回填 {'chosen': 'X-QSER-K2-ZARC-Ws', 'winner': 'X-QSER-K2-ZARC-Ws', 'adopt': False, 'keep': True, 'gates': None}
+ PASS X-QSER-K2-ZARC-Ws 特殊弧编号 sp=2 K=2
+-PASS 电路图消费 spec X-QSER-K2-ZARC-Ws spec=R + (R|Q) + (R|(Q+Ws))
++PASS 电路图消费 spec X-QSER-K2-ZARC-Ws（params.spec 已移除） spec=R + (R|Q) + (R|(Q+Ws))
++PASS 电路图视图无 params.spec X-QSER-K2-ZARC-Ws spec removed
+ PASS X-QSER-K2-ZARC-Ws circuit_spec 来自元数据 R + (R|Q) + (R|(Q+Ws))
++PASS X-QSER-K2-ZARC-Ws 顶层 result_meta 存在 chosen=X-QSER-K2-ZARC-Ws
++PASS X-QSER-K2-ZARC-Ws 顶层 convergence 继承 chosen top={'converged': True, 'n_starts': 2, 'n_starts_planned': 2, 'n_unconv': 0} chosen={'converged': True, 'n_starts': 2, 'n_starts_planned': 2, 'n_unconv': 0}
++PASS X-QSER-K2-ZARC-Ws 顶层 decision 完整保留 {'chosen': 'X-QSER-K2-ZARC-Ws', 'reason': '用户指定', 'winner': 'X-QSER-K2-ZARC-Ws', 'dbic': nan, 'keep': ['X-QSER-K2-ZARC-W
+ PASS X-QSER-K2-ZARC-Ws 导出表存在 keys=['params', 'summary']
+ PASS X-QSER-K2-ZARC-Ws summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+ PASS X-QSER-K2-ZARC-Ws params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+@@ -28,13 +36,20 @@ PASS X-RSER-K4-ZARC-Wo 参数映射唯一 n=15 index_unique=15
+ PASS X-RSER-K4-ZARC-Wo canonical_model X-RSER-K4-ZARC-Wo
+ PASS X-RSER-K4-ZARC-Wo decision 已回填 {'chosen': 'X-RSER-K4-ZARC-Wo', 'winner': 'X-RSER-K4-ZARC-Wo', 'adopt': False, 'keep': True, 'gates': None}
+ PASS X-RSER-K4-ZARC-Wo 特殊弧编号 sp=4 K=4
+-PASS 电路图消费 spec X-RSER-K4-ZARC-Wo spec=R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)
++PASS 电路图消费 spec X-RSER-K4-ZARC-Wo（params.spec 已移除） spec=R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)
++PASS 电路图视图无 params.spec X-RSER-K4-ZARC-Wo spec removed
+ PASS X-RSER-K4-ZARC-Wo circuit_spec 来自元数据 R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)
++PASS X-RSER-K4-ZARC-Wo 顶层 result_meta 存在 chosen=X-RSER-K4-ZARC-Wo
++PASS X-RSER-K4-ZARC-Wo 顶层 convergence 继承 chosen top={'converged': True, 'n_starts': 2, 'n_starts_planned': 2, 'n_unconv': 0} chosen={'converged': True, 'n_starts': 2, 'n_starts_planned': 2, 'n_unconv': 0}
++PASS X-RSER-K4-ZARC-Wo 顶层 decision 完整保留 {'chosen': 'X-RSER-K4-ZARC-Wo', 'reason': '用户指定', 'winner': 'X-RSER-K4-ZARC-Wo', 'dbic': nan, 'keep': ['X-RSER-K4-ZARC-W
+ PASS X-RSER-K4-ZARC-Wo 导出表存在 keys=['params', 'summary']
+ PASS X-RSER-K4-ZARC-Wo summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+ PASS X-RSER-K4-ZARC-Wo params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+ PASS X-RSER-K4-ZARC-Wo JSON 可序列化 json ok
+ PASS 生产调用链 V-K2-ZARC-W chosen=V-K2-ZARC-W n_starts=1
++PASS V-K2-ZARC-W 顶层 result_meta 存在 chosen=V-K2-ZARC-W
++PASS V-K2-ZARC-W 顶层 convergence 继承 chosen top={'converged': True, 'n_starts': 1, 'n_starts_planned': 1, 'n_unconv': 0} chosen={'converged': True, 'n_starts': 1, 'n_starts_planned': 1, 'n_unconv': 0}
++PASS V-K2-ZARC-W 顶层 decision 完整保留 {'chosen': 'V-K2-ZARC-W', 'reason': '用户指定', 'winner': 'V-K2-ZARC-W', 'dbic': nan, 'keep': ['V-K2-ZARC-W'], 'ranking': []
+ PASS V-K2-ZARC-W 导出表存在 keys=['params', 'summary']
+ PASS V-K2-ZARC-W summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+ PASS V-K2-ZARC-W params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+@@ -48,6 +63,10 @@ PASS 旧 X 兼容 导出表存在 keys=['params', 'summary']
+ PASS 旧 X 兼容 summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+ PASS 旧 X 兼容 params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+ PASS 旧 X 导出 circuit_spec 走 legacy export=R + (R|(Q+Ws)) + (R|Q) legacy=R + (R|(Q+Ws)) + (R|Q)
++PASS 旧 X 导出无未映射旧参数名泄漏 leaked=[]
++PASS 旧 X 导出参数列名与数值与 mapped 完全一致 10 params checked
++PASS 旧 X 导出使用规范参数列 canonical cols=['Q1', 'Q2', 'R1', 'R2', 'Rs', 'Rws1', 'n1', 'n2', 'taus1']
++PASS 旧 X 原始记录未被原地修改 record unchanged
+ PASS 旧 V 不套 X 映射 legacy=None
+ PASS 旧 V 兼容 导出表存在 keys=['params', 'summary']
+ PASS 旧 V 兼容 summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
