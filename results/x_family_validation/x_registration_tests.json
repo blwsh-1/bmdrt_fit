@@ -1,6 +1,6 @@
 {
-  "n_checks": 56,
-  "n_pass": 56,
+  "n_checks": 92,
+  "n_pass": 92,
   "n_fail": 0,
   "checks": [
     {
@@ -279,6 +279,186 @@
       "detail": "R + ((R+Wo)|Q) vs R + ((R+Wo)|Q)"
     },
     {
+      "check": "换序等价 X-PALL-K1-ZARC-W",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-PALL-K1-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-PALL-K1-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-PALL-K2-ZARC-W",
+      "pass_": true,
+      "detail": "rel=2.10e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K2-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=2.02e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K2-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=2.10e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K3-ZARC-W",
+      "pass_": true,
+      "detail": "rel=2.01e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K3-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=2.20e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K3-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=2.25e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K4-ZARC-W",
+      "pass_": true,
+      "detail": "rel=3.24e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K4-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=3.30e-16"
+    },
+    {
+      "check": "换序等价 X-PALL-K4-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=3.37e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K1-ZARC-W",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-QSER-K1-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-QSER-K1-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-QSER-K2-ZARC-W",
+      "pass_": true,
+      "detail": "rel=2.01e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K2-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=1.72e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K2-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=1.99e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K3-ZARC-W",
+      "pass_": true,
+      "detail": "rel=1.82e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K3-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=1.90e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K3-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=1.75e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K4-ZARC-W",
+      "pass_": true,
+      "detail": "rel=2.88e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K4-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=2.93e-16"
+    },
+    {
+      "check": "换序等价 X-QSER-K4-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=2.08e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K1-ZARC-W",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-RSER-K1-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-RSER-K1-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=0.00e+00"
+    },
+    {
+      "check": "换序等价 X-RSER-K2-ZARC-W",
+      "pass_": true,
+      "detail": "rel=1.73e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K2-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=2.02e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K2-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=1.88e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K3-ZARC-W",
+      "pass_": true,
+      "detail": "rel=2.02e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K3-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=2.07e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K3-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=1.86e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K4-ZARC-W",
+      "pass_": true,
+      "detail": "rel=2.15e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K4-ZARC-Ws",
+      "pass_": true,
+      "detail": "rel=1.72e-16"
+    },
+    {
+      "check": "换序等价 X-RSER-K4-ZARC-Wo",
+      "pass_": true,
+      "detail": "rel=2.73e-16"
+    },
+    {
       "check": "auto_L 不静默遗漏",
       "pass_": true,
       "detail": "X 无 L 变体，auto_L 只作用于全 V-K* 无 L 池"
@@ -334,134 +514,162 @@
     },
     {
       "name": "X-PALL-K2-ZARC-W",
-      "circuit": "R + ((R|Q)|W) + (R|Q)",
+      "circuit": "R + (R|Q) + ((R|Q)|W)",
       "nparam": 8,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "sigma1",
         "R2",
         "Q2",
-        "n2"
+        "n2",
+        "sigma1"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-PALL-K2-ZARC-Ws",
-      "circuit": "R + ((R|Q)|Ws) + (R|Q)",
+      "circuit": "R + (R|Q) + ((R|Q)|Ws)",
       "nparam": 9,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rws1",
-        "taus1",
         "R2",
         "Q2",
-        "n2"
+        "n2",
+        "Rws1",
+        "taus1"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-PALL-K2-ZARC-Wo",
-      "circuit": "R + ((R|Q)|Wo) + (R|Q)",
+      "circuit": "R + (R|Q) + ((R|Q)|Wo)",
       "nparam": 9,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rw1",
-        "taud1",
         "R2",
         "Q2",
-        "n2"
+        "n2",
+        "Rw1",
+        "taud1"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-PALL-K3-ZARC-W",
-      "circuit": "R + ((R|Q)|W) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + ((R|Q)|W)",
       "nparam": 11,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "sigma1",
         "R2",
         "Q2",
         "n2",
         "R3",
         "Q3",
-        "n3"
+        "n3",
+        "sigma1"
       ],
       "normal_arcs": [
-        2,
-        3
+        1,
+        2
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-PALL-K3-ZARC-Ws",
-      "circuit": "R + ((R|Q)|Ws) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + ((R|Q)|Ws)",
       "nparam": 12,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rws1",
-        "taus1",
         "R2",
         "Q2",
         "n2",
         "R3",
         "Q3",
-        "n3"
+        "n3",
+        "Rws1",
+        "taus1"
       ],
       "normal_arcs": [
-        2,
-        3
+        1,
+        2
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-PALL-K3-ZARC-Wo",
-      "circuit": "R + ((R|Q)|Wo) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + ((R|Q)|Wo)",
       "nparam": 12,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rw1",
-        "taud1",
         "R2",
         "Q2",
         "n2",
         "R3",
         "Q3",
-        "n3"
+        "n3",
+        "Rw1",
+        "taud1"
       ],
       "normal_arcs": [
+        1,
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K4-ZARC-W",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + ((R|Q)|W)",
+      "nparam": 14,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4",
+        "sigma1"
+      ],
+      "normal_arcs": [
+        1,
         2,
         3
       ],
@@ -469,44 +677,14 @@
       "struct_ok": true
     },
     {
-      "name": "X-PALL-K4-ZARC-W",
-      "circuit": "R + ((R|Q)|W) + (R|Q) + (R|Q) + (R|Q)",
-      "nparam": 14,
-      "param_names": [
-        "Rs",
-        "R1",
-        "Q1",
-        "n1",
-        "sigma1",
-        "R2",
-        "Q2",
-        "n2",
-        "R3",
-        "Q3",
-        "n3",
-        "R4",
-        "Q4",
-        "n4"
-      ],
-      "normal_arcs": [
-        2,
-        3,
-        4
-      ],
-      "bounds_ok": true,
-      "struct_ok": true
-    },
-    {
       "name": "X-PALL-K4-ZARC-Ws",
-      "circuit": "R + ((R|Q)|Ws) + (R|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + ((R|Q)|Ws)",
       "nparam": 15,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rws1",
-        "taus1",
         "R2",
         "Q2",
         "n2",
@@ -515,27 +693,27 @@
         "n3",
         "R4",
         "Q4",
-        "n4"
+        "n4",
+        "Rws1",
+        "taus1"
       ],
       "normal_arcs": [
+        1,
         2,
-        3,
-        4
+        3
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-PALL-K4-ZARC-Wo",
-      "circuit": "R + ((R|Q)|Wo) + (R|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + ((R|Q)|Wo)",
       "nparam": 15,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rw1",
-        "taud1",
         "R2",
         "Q2",
         "n2",
@@ -544,12 +722,14 @@
         "n3",
         "R4",
         "Q4",
-        "n4"
+        "n4",
+        "Rw1",
+        "taud1"
       ],
       "normal_arcs": [
+        1,
         2,
-        3,
-        4
+        3
       ],
       "bounds_ok": true,
       "struct_ok": true
@@ -603,134 +783,162 @@
     },
     {
       "name": "X-QSER-K2-ZARC-W",
-      "circuit": "R + (R|(Q+W)) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|(Q+W))",
       "nparam": 8,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "sigma1",
         "R2",
         "Q2",
-        "n2"
+        "n2",
+        "sigma1"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-QSER-K2-ZARC-Ws",
-      "circuit": "R + (R|(Q+Ws)) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|(Q+Ws))",
       "nparam": 9,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rws1",
-        "taus1",
         "R2",
         "Q2",
-        "n2"
+        "n2",
+        "Rws1",
+        "taus1"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-QSER-K2-ZARC-Wo",
-      "circuit": "R + (R|(Q+Wo)) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|(Q+Wo))",
       "nparam": 9,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rw1",
-        "taud1",
         "R2",
         "Q2",
-        "n2"
+        "n2",
+        "Rw1",
+        "taud1"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-QSER-K3-ZARC-W",
-      "circuit": "R + (R|(Q+W)) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|(Q+W))",
       "nparam": 11,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "sigma1",
         "R2",
         "Q2",
         "n2",
         "R3",
         "Q3",
-        "n3"
+        "n3",
+        "sigma1"
       ],
       "normal_arcs": [
-        2,
-        3
+        1,
+        2
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-QSER-K3-ZARC-Ws",
-      "circuit": "R + (R|(Q+Ws)) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|(Q+Ws))",
       "nparam": 12,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rws1",
-        "taus1",
         "R2",
         "Q2",
         "n2",
         "R3",
         "Q3",
-        "n3"
+        "n3",
+        "Rws1",
+        "taus1"
       ],
       "normal_arcs": [
-        2,
-        3
+        1,
+        2
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-QSER-K3-ZARC-Wo",
-      "circuit": "R + (R|(Q+Wo)) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|(Q+Wo))",
       "nparam": 12,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rw1",
-        "taud1",
         "R2",
         "Q2",
         "n2",
         "R3",
         "Q3",
-        "n3"
+        "n3",
+        "Rw1",
+        "taud1"
       ],
       "normal_arcs": [
+        1,
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K4-ZARC-W",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + (R|(Q+W))",
+      "nparam": 14,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4",
+        "sigma1"
+      ],
+      "normal_arcs": [
+        1,
         2,
         3
       ],
@@ -738,44 +946,14 @@
       "struct_ok": true
     },
     {
-      "name": "X-QSER-K4-ZARC-W",
-      "circuit": "R + (R|(Q+W)) + (R|Q) + (R|Q) + (R|Q)",
-      "nparam": 14,
-      "param_names": [
-        "Rs",
-        "R1",
-        "Q1",
-        "n1",
-        "sigma1",
-        "R2",
-        "Q2",
-        "n2",
-        "R3",
-        "Q3",
-        "n3",
-        "R4",
-        "Q4",
-        "n4"
-      ],
-      "normal_arcs": [
-        2,
-        3,
-        4
-      ],
-      "bounds_ok": true,
-      "struct_ok": true
-    },
-    {
       "name": "X-QSER-K4-ZARC-Ws",
-      "circuit": "R + (R|(Q+Ws)) + (R|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + (R|(Q+Ws))",
       "nparam": 15,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rws1",
-        "taus1",
         "R2",
         "Q2",
         "n2",
@@ -784,27 +962,27 @@
         "n3",
         "R4",
         "Q4",
-        "n4"
+        "n4",
+        "Rws1",
+        "taus1"
       ],
       "normal_arcs": [
+        1,
         2,
-        3,
-        4
+        3
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-QSER-K4-ZARC-Wo",
-      "circuit": "R + (R|(Q+Wo)) + (R|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + (R|(Q+Wo))",
       "nparam": 15,
       "param_names": [
         "Rs",
         "R1",
         "Q1",
         "n1",
-        "Rw1",
-        "taud1",
         "R2",
         "Q2",
         "n2",
@@ -813,12 +991,14 @@
         "n3",
         "R4",
         "Q4",
-        "n4"
+        "n4",
+        "Rw1",
+        "taud1"
       ],
       "normal_arcs": [
+        1,
         2,
-        3,
-        4
+        3
       ],
       "bounds_ok": true,
       "struct_ok": true
@@ -872,124 +1052,147 @@
     },
     {
       "name": "X-RSER-K2-ZARC-W",
-      "circuit": "R + ((R+W)|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + ((R+W)|Q)",
       "nparam": 8,
       "param_names": [
         "Rs",
         "R1",
-        "sigma1",
         "Q1",
         "n1",
         "R2",
+        "sigma1",
         "Q2",
         "n2"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-RSER-K2-ZARC-Ws",
-      "circuit": "R + ((R+Ws)|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + ((R+Ws)|Q)",
       "nparam": 9,
       "param_names": [
         "Rs",
         "R1",
-        "Rws1",
-        "taus1",
         "Q1",
         "n1",
         "R2",
+        "Rws1",
+        "taus1",
         "Q2",
         "n2"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-RSER-K2-ZARC-Wo",
-      "circuit": "R + ((R+Wo)|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + ((R+Wo)|Q)",
       "nparam": 9,
       "param_names": [
         "Rs",
         "R1",
-        "Rw1",
-        "taud1",
         "Q1",
         "n1",
         "R2",
+        "Rw1",
+        "taud1",
         "Q2",
         "n2"
       ],
       "normal_arcs": [
-        2
+        1
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-RSER-K3-ZARC-W",
-      "circuit": "R + ((R+W)|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + ((R+W)|Q)",
       "nparam": 11,
       "param_names": [
         "Rs",
         "R1",
-        "sigma1",
         "Q1",
         "n1",
         "R2",
         "Q2",
         "n2",
         "R3",
+        "sigma1",
         "Q3",
         "n3"
       ],
       "normal_arcs": [
-        2,
-        3
+        1,
+        2
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-RSER-K3-ZARC-Ws",
-      "circuit": "R + ((R+Ws)|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + ((R+Ws)|Q)",
       "nparam": 12,
       "param_names": [
         "Rs",
         "R1",
-        "Rws1",
-        "taus1",
         "Q1",
         "n1",
         "R2",
         "Q2",
         "n2",
         "R3",
+        "Rws1",
+        "taus1",
         "Q3",
         "n3"
       ],
       "normal_arcs": [
-        2,
-        3
+        1,
+        2
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-RSER-K3-ZARC-Wo",
-      "circuit": "R + ((R+Wo)|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + ((R+Wo)|Q)",
       "nparam": 12,
       "param_names": [
         "Rs",
         "R1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
         "Rw1",
         "taud1",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        1,
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K4-ZARC-W",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + ((R+W)|Q)",
+      "nparam": 14,
+      "param_names": [
+        "Rs",
+        "R1",
         "Q1",
         "n1",
         "R2",
@@ -997,9 +1200,14 @@
         "n2",
         "R3",
         "Q3",
-        "n3"
+        "n3",
+        "R4",
+        "sigma1",
+        "Q4",
+        "n4"
       ],
       "normal_arcs": [
+        1,
         2,
         3
       ],
@@ -1007,42 +1215,12 @@
       "struct_ok": true
     },
     {
-      "name": "X-RSER-K4-ZARC-W",
-      "circuit": "R + ((R+W)|Q) + (R|Q) + (R|Q) + (R|Q)",
-      "nparam": 14,
-      "param_names": [
-        "Rs",
-        "R1",
-        "sigma1",
-        "Q1",
-        "n1",
-        "R2",
-        "Q2",
-        "n2",
-        "R3",
-        "Q3",
-        "n3",
-        "R4",
-        "Q4",
-        "n4"
-      ],
-      "normal_arcs": [
-        2,
-        3,
-        4
-      ],
-      "bounds_ok": true,
-      "struct_ok": true
-    },
-    {
       "name": "X-RSER-K4-ZARC-Ws",
-      "circuit": "R + ((R+Ws)|Q) + (R|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + ((R+Ws)|Q)",
       "nparam": 15,
       "param_names": [
         "Rs",
         "R1",
-        "Rws1",
-        "taus1",
         "Q1",
         "n1",
         "R2",
@@ -1052,26 +1230,26 @@
         "Q3",
         "n3",
         "R4",
+        "Rws1",
+        "taus1",
         "Q4",
         "n4"
       ],
       "normal_arcs": [
+        1,
         2,
-        3,
-        4
+        3
       ],
       "bounds_ok": true,
       "struct_ok": true
     },
     {
       "name": "X-RSER-K4-ZARC-Wo",
-      "circuit": "R + ((R+Wo)|Q) + (R|Q) + (R|Q) + (R|Q)",
+      "circuit": "R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)",
       "nparam": 15,
       "param_names": [
         "Rs",
         "R1",
-        "Rw1",
-        "taud1",
         "Q1",
         "n1",
         "R2",
@@ -1081,13 +1259,15 @@
         "Q3",
         "n3",
         "R4",
+        "Rw1",
+        "taud1",
         "Q4",
         "n4"
       ],
       "normal_arcs": [
+        1,
         2,
-        3,
-        4
+        3
       ],
       "bounds_ok": true,
       "struct_ok": true

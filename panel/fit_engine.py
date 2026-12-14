@@ -53,7 +53,8 @@ from na_family import NA_ALL, NA_CORE
 from lit_lib import P_CONFIGS, register_p
 from x_family import (TOPOLOGIES as X_TOPOLOGIES, register_x as register_x_models,
                       x_feature_diag as _x_feature_diag,
-                      normal_arc_numbers as _x_normal_arc_numbers)
+                      normal_arc_numbers as _x_normal_arc_numbers,
+                      diffusion_param_suffix as _x_diff_suffix)
 
 MODELS = {}
 TEMPLATES = register_templates(MODELS)
@@ -742,8 +743,8 @@ def n_free_params(params, model=''):
     # 扩散项吃几个参数，看参数名而不是看标签：`W` 只有 σ（或 Aw）一个，
     # `Ws`/`Wo` 有 R+τ 两个。标签（diffusion_bmd）与实际结构不一定一致，
     # 例如 OER 的 BAYES_V_K1_W 标着 Ws，但参数里只有 Aw。
-    if any(kk in params for kk in ('Rws1', 'Rws', 'taus1', 'taus',
-                                   'Rwo1', 'Rwo', 'taud1', 'taud')):
+    if any(re.fullmatch(r'(Rws|Rwo|taus|taud)\d*', str(kk))
+           for kk in params):
         d_extra = 2
     else:
         d_extra = 1 if has_diff else 0
@@ -1445,7 +1446,7 @@ def _resid_quality(zm, z):
 
 
 def _arc_ids_for_model(p, model=None):
-    """标准 ZARC 弧编号；X 族剔除第 1 个弧（那个弧含扩散，τ 形式量非物理）。"""
+    """标准 ZARC 弧编号；X 族剔除特殊弧（编号 K，含扩散，τ 形式量非物理）。"""
     ids = sorted({int(k[1:]) for k in (p or {}) if re.fullmatch(r'R\d+', k)
                   and f'Q{k[1:]}' in p and f'n{k[1:]}' in p})
     md = MODELS.get(model) if model else None
@@ -1478,7 +1479,8 @@ def _slow_tau(params, model=None):
                     taus.append((float(R)*float(v))**(1.0/float(nn)))
             except (TypeError, ValueError):
                 continue
-        elif k in ('taus1', 'taud1') and float(v) > 0:
+        elif re.fullmatch(r'taus\d+|taud\d+', k) and float(v) > 0:
+            # build_circuit 对扩散元件独立编号（通常 1），不跟弧号走。
             taus.append(float(v))
     return max(taus) if taus else None
 
@@ -1512,7 +1514,7 @@ def _k_of(m):
 def _tau_list(p, model=None):
     """各普通 ZARC 弧的 τ_i = (R_i·Q_i)^(1/n_i)。
 
-    X 族第 1 弧含扩散，R1/Q1/n1 不再构成标准 ZARC——这里显式剔除，
+    X 族特殊弧（编号 K）含扩散，RK/QK/nK 不再构成标准 ZARC——这里显式剔除，
     避免把形式 τ 当物理时间常数去排序/做间距硬门（见 x_family 注释）。
     """
     ids = _arc_ids_for_model(p, model)
@@ -1539,8 +1541,8 @@ def _signature_diagnose(g, model=None):
     """Return a warning string if >=2 substantive near-optimal solution clusters.
 
     X 族的参数顺序不是 Rs,R,Q,n 三元组（RSER 把扩散插在 R/Q 之间），
-    而且特殊弧没有物理 τ，所以这里按 param_names 分组：特殊弧与扩散参数
-    固定在前面，只对普通 ZARC 弧按形式 τ 做排列规范化。
+    而且特殊弧没有物理 τ，所以这里按 param_names 分组：特殊弧（编号 K）与
+    它的扩散参数固定在末尾，只对普通 ZARC 弧按形式 τ 做排列规范化。
     """
     P = g.get('all_starts_p')
     C = g.get('all_starts_cost')
@@ -1553,8 +1555,12 @@ def _signature_diagnose(g, model=None):
     is_x = bool(md and md.get('family') == 'X')
     if is_x:
         pn = list(md.get('param_names') or [])
-        special_re = re.compile(r'^(Rs|R1|Q1|n1|sigma1|Rws1|taus1|Rw1|taud1)$')
-        special = [i for i, nm in enumerate(pn) if special_re.match(str(nm))]
+        sp = int(md.get('special_arc') or md.get('K') or 1)
+        special_names = {'Rs', f'R{sp}', f'Q{sp}', f'n{sp}'}
+        for base in ('sigma', 'Rws', 'taus', 'Rw', 'taud'):
+            if f'{base}{sp}' in pn:
+                special_names.add(f'{base}{sp}')
+        special = [i for i, nm in enumerate(pn) if str(nm) in special_names]
         normal = []
         for arc in _x_normal_arc_numbers(md):
             try:
@@ -1697,9 +1703,11 @@ def _tau_d_by_model(fits):
     out = {}
     for m, dg in (fits or {}).items():
         pm = dg.get('params') or {}
-        for key in ('taus1', 'taud1'):
+        md = MODELS.get(m) or {}
+        ds = _x_diff_suffix(list(pm.keys()) or list((md.get('param_names') or [])))
+        for key in (f'taus{ds}', f'taud{ds}'):
             v = pm.get(key)
-            if isinstance(v, (int, float, float)) and np.isfinite(v) and v > 0:
+            if isinstance(v, (int, float, np.floating)) and np.isfinite(v) and v > 0:
                 out[m] = float(v)
                 break
     return out
@@ -1752,11 +1760,13 @@ def _usurp_diagnose(fits):
     for m, dg in (fits or {}).items():
         pm = dg.get('params') or {}
         md = MODELS.get(m) or {}
+        ds = _x_diff_suffix(list(pm.keys()) or list((md.get('param_names') or [])))
         # 扩散档看**模型定义**，不看 params：LS 的 unpack 只回电路参数，
         # 不会把 `diffusion` 写进 params（后验分支才写）。用 params 判会在
         # 最小二乘侧把全部候选都当「无扩散」直接跳过——这是本判据第一版
         # 在 42 条谱上一次都没触发的原因。
-        if md.get('diffusion') is None and 'taus1' not in pm and 'taud1' not in pm:
+        if (md.get('diffusion') is None
+                and f'taus{ds}' not in pm and f'taud{ds}' not in pm):
             continue
         # 用**不加权** rmse：USURP_GAMMA=0.5 是在这个尺度上实测标定的
         # （真扩散 0.10 / 冗余 0.96–1.00 / 冒名 0.22–0.25）。2026-12-12 一度
@@ -1776,9 +1786,9 @@ def _usurp_diagnose(fits):
         if not (np.isfinite(gamma) and gamma < USURP_GAMMA):
             continue
         td = None
-        for key in ('taus1', 'taud1'):
+        for key in (f'taus{ds}', f'taud{ds}'):
             v = pm.get(key)
-            if isinstance(v, (int, float)) and np.isfinite(v) and v > 0:
+            if isinstance(v, (int, float, np.floating)) and np.isfinite(v) and v > 0:
                 td = float(v)
                 break
         if td is None:

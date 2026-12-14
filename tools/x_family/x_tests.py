@@ -79,7 +79,8 @@ def main():
                                and md.get('K') == K and md.get('topology') == topo
                                and md.get('diffusion') == diff
                                and md.get('with_L') is False
-                               and md.get('special_arc') == 1)
+                               and md.get('special_arc') == K
+                               and md.get('normal_arcs') == list(range(1, K)))
                 chk(f'结构 {nm}', ok_spec and ok_param and ok_bounds and ok_meta,
                     f'spec={ok_spec} param={ok_param} bounds={ok_bounds} meta={ok_meta}')
                 rows.append(dict(name=nm, circuit=expect_spec,
@@ -97,6 +98,27 @@ def main():
         chk(f'与 arcpos 一致 {tag}',
             fe.MODELS[nm]['circuit'] == spec,
             f'{fe.MODELS[nm]["circuit"]} vs {spec}')
+
+    # 特殊弧换序前后逐频点等价：整块移动不能改变复阻抗。
+    for nm in names:
+        md = fe.MODELS[nm]
+        leg = md.get('legacy') or {}
+        if not leg:
+            chk(f'换序等价 {nm}', False, '缺 legacy 元数据')
+            continue
+        lmd = cb.build_circuit(leg['circuit'])
+        pn = list(md['param_names'])
+        p = np.array([0.8 if k.startswith('n') else
+                      (0.01 if k.startswith('Q') else
+                       (0.1 if k.startswith('sigma') else 5.0))
+                      for k in pn], float)
+        p_old = np.array([p[pn.index(leg['param_map'][k])]
+                          for k in leg['param_names']], float)
+        z_new = np.asarray(md['z'](w, p), complex)
+        z_old = np.asarray(lmd['z'](w, p_old), complex)
+        rel = float(np.max(np.abs(z_new - z_old) /
+                           np.maximum(np.abs(z_old), 1e-12)))
+        chk(f'换序等价 {nm}', rel < 1e-9, f'rel={rel:.2e}')
 
     # auto_L 兼容：X 池不触发 V 专用 -L 补丁，也不生成 X-...-L
     chk('auto_L 不静默遗漏',
