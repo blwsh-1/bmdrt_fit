@@ -1,0 +1,2686 @@
+diff --git a/panel/circuit_draw.py b/panel/circuit_draw.py
+index 687182e..0a36901 100644
+--- a/panel/circuit_draw.py
++++ b/panel/circuit_draw.py
+@@ -193,6 +193,24 @@ def _wrap(items, width=104):
+     return lines
+ 
+ 
++def _line_dy(ax, pt=13.0):
++    """参数文字的行距（数据单位）。
++
++    原来写死 0.25，只在默认画幅下刚好：电路越矮（y 轴数据跨度越小），
++    0.25 数据单位对应的物理高度就越小，两行文字直接叠在一起——9 参数的
++    自定义电路就是三行参数挤成一坨。改成按轴高折算：13 pt ≈ 9.2 pt 字号
++    的 1.4 倍行距。
++    """
++    try:
++        h_in = ax.get_position().height * ax.figure.get_size_inches()[1]
++        lo, hi = ax.get_ylim()
++        if h_in > 0:
++            return max(pt * (hi - lo) / (h_in * 72.0), 1e-6)
++    except Exception:                    # pragma: no cover
++        pass
++    return 0.25
++
++
+ def _chars_per_line(ax, fontsize=9.2):
+     """按轴的**物理宽度**折算每行可容纳的字符数。
+ 
+@@ -229,17 +247,26 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+ 
+     show_values=True 且 params 非空时，在图下方按「符号=数值」列出所有元件值。
+ 
+-    自定义电路（params 里带 'spec'）不再按模型名硬画，改走 `_draw_custom`
+-    的通用布局 —— 按模型名那套只认 V 族/n-a 族的固定形状，CUSTOM 会被当成
+-    「1 个弧 + W」，并联支路里的 R+RL 整块丢掉（实测过的错图）。
++    电路串优先从 `params['result_meta']['circuit_spec']` 读取；旧结果退回
++    `params['spec']`。不再从模型名猜 X 特殊弧位置——X 换序后位置由 spec 决定。
+     """
+     import bm_circuit as C
+ 
+     params = _norm_params(model, params or {})
+-    spec = str(params.get("spec") or "").strip()
++    meta = params.get("result_meta") or {}
++    spec = str(meta.get("circuit_spec") or params.get("spec") or "").strip()
+     if spec and _draw_custom(ax, spec, params, stem=stem,
+                              show_values=show_values):
+         return
++    if model.upper() == 'CUSTOM' and not spec:
++        # 旧版 LS 结果没存 spec，不能拿固定模板硬画成错的电路。
++        _of = C.set_circuit_font()
++        ax.text(0.5, 0.5, '旧结果缺少自定义电路串\n请重新拟合后查看电路图',
++                ha='center', va='center', transform=ax.transAxes,
++                fontsize=11, color='#a32d2d')
++        ax.axis('off')
++        C.restore_font(_of)
++        return
+     old_font = C.set_circuit_font()
+     INK = "#111111"
+     items = []                 # 下方数值行的条目，按画图顺序追加
+@@ -293,19 +320,22 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+                 ax.plot([xw, xw], [y + g, y + half], color=INK, lw=1.8, zorder=4)
+ 
+         def cpe_h(x, y, w=0.62, h=0.38):
+-            """水平支路里的 CPE：两块斜板 `//`，导线止于板外侧。
+-
+-            两块板**对称**放在 ±0.14 处（以前是 -0.09 / +0.17，符号整体偏右、
+-            中间那道缝也偏，看着像一道斜杠压线）。板间留 0.28 的白，2pt 线宽下
+-            也读得出是电容而不是短接。
++            """水平支路里的 CPE：两块平行斜板 `//`，导线止于板外侧。
++
++            **CPE 的符号就是 //**（两块板同向倾斜），不是「竖板 + 斜板」，也
++            不是倒八 `\ /`（那是可变电容）。后端 _draw_custom.plates()、前端
++            cbGlyph('Q') 都按这一个符号画，三处必须一致——早先前端画成 `|/`，
++            同一个电路在弹窗和图里长得不一样。
++            两块板对称放在 ±0.14 处，板间留 0.28 的白，2pt 线宽下也读得出是
++            电容而不是短接。
+             """
+             p, d = 0.14, 0.05
+             wire(x - w/2, y, x - p - 0.02, y)
+             wire(x + p + 0.02, y, x + w/2, y)
+-            ax.plot([x - p - d, x - p + d], [y - h/2, y + h/2],
+-                    color=INK, lw=2.0, zorder=3)
+-            ax.plot([x + p - d, x + p + d], [y - h/2, y + h/2],
+-                    color=INK, lw=2.0, zorder=3)
++            xs = d
++            for off in (-p, p):            # 两块板同向倾斜 → //
++                ax.plot([x + off - xs, x + off + xs], [y - h/2, y + h/2],
++                        color=INK, lw=2.0, zorder=3)
+ 
+         def res_v(x, y0, y1):
+             n = 6
+@@ -611,12 +641,13 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
+         lines = _wrap(items, width=_chars_per_line(ax)) if show_values else []
+         if lines:
+             y0 = y_low - 0.30
++            dy = _line_dy(ax)
+             x_txt = 0.02 * x_end
+             for i, ln in enumerate(lines):
+                 # 续行缩进，读起来知道还是同一串参数
+-                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - 0.25 * i, ln,
++                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - dy * i, ln,
+                         ha="left", va="top", fontsize=9.2, color="#333333")
+-            need = y0 - 0.25 * (len(lines) - 1) - 0.18
++            need = y0 - dy * (len(lines) - 1) - 0.18
+             lo, hi = ax.get_ylim()
+             if need < lo:
+                 ax.set_ylim(need, hi)
+@@ -722,9 +753,12 @@ def _draw_custom(ax, spec, params, stem="", show_values=True):
+             wire(x1 - 0.12, y, x1, y)
+ 
+         def plates(x0, x1, y, tilted=True, h=0.46):
+-            r"""CPE = 两块平行斜板（与 V 族 cpe_h 同一符号，//）；理想电容 = 直板。
+-            不能画成倒八（两板相向 \ /）——那是可变电容的样子，CPE 惯例是 //。
+-            导线止于板外侧。"""
++            r"""CPE = 两块平行斜板 `//`（与 V 族 cpe_h 同一符号）；理想电容 = 直板。
++
++            **// 就是 CPE 的约定符号**，不是可变电容的倒八 `\ /`。三处必须
++            同一个符号：这里、V 族的 cpe_h()、前端的 cbGlyph('Q')。
++            导线止于板外侧。
++            """
+             xc = (x0 + x1) / 2.0
+             p, d = 0.13, 0.05
+             wire(x0, y, xc - p - 0.02, y)
+@@ -911,11 +945,12 @@ def _draw_custom(ax, spec, params, stem="", show_values=True):
+         lines = _wrap(items, width=_chars_per_line(ax)) if show_values else []
+         if lines:
+             y0 = y_lo - 0.30
++            dy = _line_dy(ax)
+             x_txt = 0.02 * x_end
+             for i, ln in enumerate(lines):
+-                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - 0.25 * i, ln,
++                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - dy * i, ln,
+                         ha="left", va="top", fontsize=9.2, color="#333333")
+-            need = y0 - 0.25 * (len(lines) - 1) - 0.18
++            need = y0 - dy * (len(lines) - 1) - 0.18
+             lo, hi = ax.get_ylim()
+             if need < lo:
+                 ax.set_ylim(need, hi)
+diff --git a/panel/export_data.py b/panel/export_data.py
+index b5e622c..3b67982 100644
+--- a/panel/export_data.py
++++ b/panel/export_data.py
+@@ -298,6 +298,28 @@ def _family(name):
+     return ''
+ 
+ 
++META_FIELDS = ('canonical_model', 'circuit_spec', 'topology',
++               'diffusion_type', 'K', 'source_commit', 'legacy')
++
++
++def _meta_of(q, model=None):
++    """统一从 result_meta 取元数据；旧 X 结果走显式 legacy 映射。"""
++    q = q or {}
++    meta = q.get('result_meta')
++    if isinstance(meta, dict):
++        return meta
++    if str(model or q.get('model') or '').startswith('X-'):
++        try:
++            import fit_engine as fe
++            _, legacy_meta = fe.legacy_result_meta(
++                model or q.get('model'), q.get('params') or {})
++            if legacy_meta:
++                return legacy_meta
++        except Exception:                      # pragma: no cover
++            pass
++    return {}
++
++
+ def _sheet(group, i, sample, suffix, used):
+     base = f"{GROUP_SHORT.get(group, group)}{i:02d}_{sample[:12]}_{suffix}"
+     base = re.sub(r'[\\/:*?\[\]]', '_', base)[:31]
+@@ -343,7 +365,7 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
+                'n_points', 'n_masked', 'opt_status', 'Rs_ohm', 'Rpol_ohm',
+                'f_peak_Hz',
+                'Rwp_pct', 'Rwp_w_pct', 'rmse', 'BIC', 'ACF',
+-               'n_candidates', 'reason']
++               'n_candidates', 'reason'] + list(META_FIELDS)
+         rows = []
+         for r in recs:
+             sp = specs.get(r.get('id')) or {}
+@@ -357,6 +379,7 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
+             # 模型的 Rct/τ 不能引用，汇总表里必须能一眼筛掉。
+             _ad = r.get('adopt') or {}
+             _os = _opt_status(q)
++            _meta = _meta_of(q, mm) or _meta_of({}, mm)
+             rows.append([
+                 _sample(r), r.get('condition') or '', _pot(r),
+                 ch, r.get('winner') or '',
+@@ -369,14 +392,14 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
+                 _f(q.get('rwp')), _f(q.get('rwp_w')), _f(q.get('rmse')),
+                 _f(q.get('bic')), _f(q.get('acf')),
+                 len(r.get('fits') or []), r.get('reason') or '',
+-            ])
++            ] + [str(_meta.get(k) or '') for k in META_FIELDS])
+         add('summary', '结果汇总', '结果汇总', hdr, rows)
+ 
+     if 'params' in want:
+         hdr = ['sample', 'potential_V', 'model', 'family', 'is_chosen',
+                'is_winner', 'is_fitline', 'gate', 'opt_status', 'opt_msg',
+                'rmse', 'BIC', 'Rwp_pct',
+-               'Rwp_w_pct', 'ACF'] + pnames
++               'Rwp_w_pct', 'ACF'] + list(META_FIELDS) + pnames
+         rows = []
+         for r in recs:
+             ch = r.get('chosen')
+@@ -390,6 +413,7 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
+                 pa = q.get('params') or {}
+                 mname = q.get('model')
+                 _os = _opt_status(q)
++                _meta = _meta_of(q, mname)
+                 rows.append([
+                     _sample(r), _pot(r), mname, _family(mname),
+                     1 if mname == ch else 0,
+@@ -398,7 +422,8 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
+                     gates.get(mname, ''), _os[0], _os[1],
+                     _f(q.get('rmse')), _f(q.get('bic')),
+                     _f(q.get('rwp')), _f(q.get('rwp_w')), _f(q.get('acf')),
+-                ] + [_f(pa.get(k)) for k in pnames])
++                ] + [str(_meta.get(k) or '') for k in META_FIELDS] \
++                  + [_f(pa.get(k)) for k in pnames])
+         add('params', '拟合参数', '拟合参数', hdr, rows)
+ 
+     # ---------------- 按谱出图数据 ----------------
+diff --git a/panel/fit_engine.py b/panel/fit_engine.py
+index 1a10c6a..7cfcb4d 100644
+--- a/panel/fit_engine.py
++++ b/panel/fit_engine.py
+@@ -13,6 +13,7 @@ from __future__ import annotations
+ 
+ import os
+ import re
++import subprocess
+ import threading
+ import numpy as np
+ # scipy.optimize + scipy.stats 合计要 1.26 s，占整个启动时间的一半，但两者都只在
+@@ -833,6 +834,87 @@ LOGSPACE_FIT = os.environ.get('BMDRT_FIT_LOGSPACE', '1') != '0'
+ EXPLICIT_JAC = os.environ.get('BMDRT_FIT_EXPLICIT_JAC', '1') != '0'
+ DE_GLOBAL_CHECK = os.environ.get('BMDRT_FIT_DE_CHECK', '1') != '0'
+ 
++# ---------- 统一结果元数据（P2）----------
++_SOURCE_COMMIT = None
++
++
++def source_commit():
++    """当前代码版本；可用 BMDRT_FIT_COMMIT 覆盖，失败时返回 unknown。"""
++    global _SOURCE_COMMIT
++    if _SOURCE_COMMIT is None:
++        _SOURCE_COMMIT = os.environ.get('BMDRT_FIT_COMMIT') or 'unknown'
++        if _SOURCE_COMMIT == 'unknown':
++            try:
++                root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++                _SOURCE_COMMIT = subprocess.run(
++                    ['git', 'rev-parse', 'HEAD'], cwd=root,
++                    capture_output=True, text=True, timeout=2
++                ).stdout.strip() or 'unknown'
++            except Exception:                      # pragma: no cover
++                _SOURCE_COMMIT = 'unknown'
++    return _SOURCE_COMMIT
++
++
++def _parameter_mapping(m):
++    """权威参数映射：参数名→索引、普通/特殊弧、扩散参数。"""
++    pn = [str(x) for x in (m.get('param_names') or [])]
++    index = {nm: i for i, nm in enumerate(pn)}
++    if len(index) != len(pn):
++        raise ValueError(f'参数名重复：{pn}')
++    arcs = sorted({int(k[1:]) for k in pn
++                   if re.fullmatch(r'R\d+', k)
++                   and f'Q{k[1:]}' in index and f'n{k[1:]}' in index})
++    is_x = m.get('family') == 'X'
++    special = int(m['special_arc']) if is_x and m.get('special_arc') else None
++    normal = ([int(i) for i in (m.get('normal_arcs') or [])] if is_x
++              else [i for i in arcs if i != special])
++    diff = [nm for nm in pn
++            if re.fullmatch(r'(?:sigma|Rws|Rwo|taus|taud|Rw|Aw)\d*', nm)]
++    return dict(param_names=pn, index=index, normal_arcs=normal,
++                special_arc=special, diffusion_params=diff)
++
++
++def _result_meta(model_name, m, n_starts=None, decision=None):
++    """所有拟合结果共用的权威元数据；旧字段保留，增量添加本字段。"""
++    mapping = _parameter_mapping(m)
++    cfg = dict(engine='ls', n_starts=int(n_starts or 0),
++               logspace=bool(LOGSPACE_FIT),
++               explicit_jac=bool(EXPLICIT_JAC),
++               de_check=bool(DE_GLOBAL_CHECK),
++               weight_floor_rel=float(WEIGHT_FLOOR_REL),
++               jac_rel_step=float(JAC_REL_STEP),
++               early_stop_tol=float(EARLY_STOP_TOL),
++               early_min_starts=int(EARLY_MIN_STARTS),
++               k_scan_max=int(K_SCAN_MAX))
++    return dict(canonical_model=str(model_name or m.get('name') or ''),
++                circuit_spec=str(m.get('circuit') or m.get('spec') or ''),
++                topology=m.get('topology'),
++                diffusion_type=m.get('diffusion'),
++                K=int(m['K']) if m.get('K') is not None else None,
++                parameter_mapping=mapping,
++                convergence=None, decision=decision,
++                source_commit=source_commit(),
++                fitting_config=cfg)
++
++
++def legacy_result_meta(model, params):
++    """旧 X 结果兼容：按显式 legacy 映射转成规范参数名与元数据。
++
++    绝不按新编号直接解释旧结果；扩散参数不参与弧号重映射。
++    非 X 或没有 legacy 元数据时返回 (原样 params, None)。
++    """
++    md = MODELS.get(model) or {}
++    leg = md.get('legacy') or {}
++    if md.get('family') != 'X' or not leg:
++        return params, None
++    mapping = dict(leg.get('param_map') or {})
++    mapped = {mapping.get(k, k): v for k, v in (params or {}).items()}
++    meta = _result_meta(model, md, decision=None)
++    meta['circuit_spec'] = str(leg.get('circuit') or '')
++    meta['legacy'] = True
++    meta['legacy_param_map'] = mapping
++    return mapped, meta
++
+ 
+ def _weights_for_z(z):
+     """按 |Z| 归一化的权重，下限是 max|Z| 的相对量，不含绝对单位。"""
+@@ -1330,6 +1412,12 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None,
+                rss_w=rss_w,
+                zmodel=zm, opt=opt, all_starts_p=all_starts_p,
+                all_starts_cost=costs)
++    meta = _result_meta(model, m, n_starts=n_tot, decision=None)
++    meta['convergence'] = dict(converged=bool(opt.get('converged')),
++                               n_starts=int(len(costs)),
++                               n_starts_planned=int(n_tot),
++                               n_unconv=int(opt.get('n_unconv', 0)))
++    out['result_meta'] = meta
+     if m.get('family') == 'X':
+         # 电路图按 spec 走通用画法：X 的串并联形状无法从模型名推断，
+         # 不写 spec 会被 circuit_draw 当成普通串联弧画错。
+@@ -1537,6 +1625,53 @@ SIG_CLUSTER_DIST = 0.45     # 参数对数空间距离阈值
+ SIG_CLUSTER_MIN_SIZE = 2    # 少于此起点的簇视为数值噪声
+ 
+ 
++def _x_signature_indices(model):
++    """X 族多起点规范化的参数索引：特殊弧用 K，扩散元件用独立编号。
++
++    `build_circuit` 对扩散元件独立编号（当前恒为 1），不跟随弧号；不能把
++    `special_arc` 当成 diffusion suffix。返回 (special_idx, normal_groups)，
++    两者合起来必须恰好覆盖 param_names 一次，否则直接报错，避免 canon 漏参。
++    """
++    md = MODELS.get(model) or {}
++    pn = [str(x) for x in (md.get('param_names') or [])]
++    sp = int(md.get('special_arc') or md.get('K') or 1)
++    ds = _x_diff_suffix(pn)
++    special_names = {'Rs', f'R{sp}', f'Q{sp}', f'n{sp}'}
++    for base in ('sigma', 'Rws', 'Rwo', 'taus', 'taud', 'Rw', 'Aw'):
++        nm = f'{base}{ds}'
++        if nm in pn:
++            special_names.add(nm)
++    special = [i for i, nm in enumerate(pn) if nm in special_names]
++    normal = []
++    for arc in (md.get('normal_arcs') or _x_normal_arc_numbers(md)):
++        try:
++            normal.append([pn.index(f'R{arc}'), pn.index(f'Q{arc}'),
++                           pn.index(f'n{arc}')])
++        except ValueError:
++            continue
++    covered = special + [i for group in normal for i in group]
++    if (len(covered) != len(pn) or len(set(covered)) != len(pn)
++            or sorted(covered) != list(range(len(pn)))):
++        raise ValueError(f'X 规范化索引不完整/重复：{model} '
++                         f'pn={pn} special={special} normal={normal}')
++    return special, normal
++
++
++def _x_canon(p, model):
++    """X 族参数向量规范化：特殊弧原样保留，普通弧按 τ 降序重排。"""
++    special, normal = _x_signature_indices(model)
++    out = [p[i] for i in special]
++    groups = []
++    for idx in normal:
++        R, Q, n_ = p[idx[0]], p[idx[1]], p[idx[2]]
++        tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
++        groups.append((tau, [p[i] for i in idx]))
++    groups.sort(key=lambda x: -x[0])
++    for _, vals in groups:
++        out.extend(vals)
++    return np.asarray(out, float)
++
++
+ def _signature_diagnose(g, model=None):
+     """Return a warning string if >=2 substantive near-optimal solution clusters.
+ 
+@@ -1554,32 +1689,8 @@ def _signature_diagnose(g, model=None):
+     md = MODELS.get(model) if model else None
+     is_x = bool(md and md.get('family') == 'X')
+     if is_x:
+-        pn = list(md.get('param_names') or [])
+-        sp = int(md.get('special_arc') or md.get('K') or 1)
+-        special_names = {'Rs', f'R{sp}', f'Q{sp}', f'n{sp}'}
+-        for base in ('sigma', 'Rws', 'taus', 'Rw', 'taud'):
+-            if f'{base}{sp}' in pn:
+-                special_names.add(f'{base}{sp}')
+-        special = [i for i, nm in enumerate(pn) if str(nm) in special_names]
+-        normal = []
+-        for arc in _x_normal_arc_numbers(md):
+-            try:
+-                normal.append([pn.index(f'R{arc}'), pn.index(f'Q{arc}'),
+-                               pn.index(f'n{arc}')])
+-            except ValueError:
+-                pass
+-
+         def canon(p):
+-            out = [p[i] for i in special]
+-            groups = []
+-            for idx in normal:
+-                R, Q, n_ = p[idx[0]], p[idx[1]], p[idx[2]]
+-                tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
+-                groups.append((tau, [p[i] for i in idx]))
+-            groups.sort(key=lambda x: -x[0])
+-            for _, vals in groups:
+-                out.extend(vals)
+-            return np.asarray(out, float)
++            return _x_canon(p, model)
+ 
+         def feats(p):
+             return np.log(np.maximum(np.abs(p), 1e-30))
+@@ -3197,6 +3308,17 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
+     if look_note and dec.get('reason'):
+         # 前瞻剪枝的口径单独说一句：它是「按 BIC 打平线算出来的」，不是经验阈值
+         dec['reason'] += '；' + look_note
++    # P2：把判决结果回填到每个候选的权威元数据；下游只读 result_meta。
++    for _nm, _r in fits.items():
++        if isinstance(_r.get('result_meta'), dict):
++            _r['result_meta']['decision'] = dict(
++                chosen=dec.get('chosen'), winner=dec.get('winner'),
++                adopt=bool(dec.get('adopt')),
++                keep=_nm in set(dec.get('keep') or []),
++                gates=(dec.get('gates') or {}).get(_nm))
++    _chosen_md = MODELS.get(chosen) or {}
++    top_meta = _result_meta(str(chosen or ''), _chosen_md,
++                            n_starts=ns_use, decision=dec)
+     # 收尾报 1.0：最后一条谱跑完时前端拿到的 sub 是 1，紧接着 done 自增、
+     # sub 归零，总进度 (done+sub)/total 才不会往回跳一格。
+     if progress is not None:
+@@ -3205,6 +3327,7 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
+         except Exception:
+             pass
+     return dict(f=f, z=z, fits=fits, dec=dec, chosen=chosen,
++                result_meta=top_meta,
+                 Rs_hf=float(np.median(z.real[-3:])),
+                 Rpol=float(z.real[0]-np.median(z.real[-3:])),
+                 f_peak=float(f[np.argmax(-z.imag)]))
+diff --git a/reports/P0_BASELINE_2026-12-14.md b/reports/P0_BASELINE_2026-12-14.md
+new file mode 100644
+index 0000000..4ae0f06
+--- /dev/null
++++ b/reports/P0_BASELINE_2026-12-14.md
+@@ -0,0 +1,213 @@
++# P0 基线清单与文件级架构图
++
++日期：2026-12-14  
++范围：仅清点与冻结现状，不修改任何生产代码、判据、阈值或实验结果。  
++目的：为 P1（统一 V/X 电路定义与特殊弧位置）确定最小修改范围。
++
++---
++
++## 1. 冻结状态
++
++| 仓库 | 本地 HEAD | 本地 `origin/main` 跟踪值 | GitHub 实际远端 | 工作区状态 | 备注 |
++|---|---|---|---|---|---|
++| `D:/bmdrt_fit` (bmdrt_fit) | `0656f11` | `a51786a` | `a51786a` | 8 个已跟踪文件修改 + 290 个未跟踪文件 | 本地领先 3 个提交：`7543953`、`9fec66d`、`0656f11`；`git push` 多次因 OpenSSL `unexpected eof while reading` 失败 |
++| `D:/bmdrt_fit/LS拟合绿色版` (LS-EIS) | `f1834f9` | `f1834f9` | `f1834f9` | 仅未跟踪 `tools/.workbuddy/` | 已推送；X 族接入提交 `7e39ca0` + DRT/验证提交 `f1834f9` |
++
++**重要**：源码仓库公开远端仍是 `a51786a`，不能把 LS-EIS 的更新视为 bmdrt_fit 已更新。
++
++### 1.1 已跟踪但未提交的文件（bmdrt_fit）
++
++`bm_topo.py`、`panel/B323_test_matrix.json`、`panel/README.md`、`panel/circuit_draw.py`、`panel/figstyle.py`、`panel/generate_b323_matrix.py`、`panel/na_family.py`、`spectrum_io.py`。
++
++这些改动多为 12-12/12-14 期间已同步到绿色版的修复；P0 不动它们。P1 开工前需先决定是提交、暂存还是单独隔离。
++
++### 1.2 关键文件哈希（SHA-256 前 16 位）
++
++| 文件 | bmdrt_fit | LS-EIS | 关系 |
++|---|---|---|---|
++| `panel/fit_engine.py` / `app/panel/fit_engine.py` | `82e18f70ec46b4db` | `82e18f70ec46b4db` | 完全一致 |
++| `panel/x_family.py` / `app/panel/x_family.py` | `c52171a9f61d6177` | `c52171a9f61d6177` | 完全一致 |
++| `panel/export_data.py` / `app/panel/export_data.py` | `4381dce8cf822269` | `4381dce8cf822269` | 完全一致 |
++| `panel/server.py` / `app/panel/server.py` | `bd5c2c615aba3d95` | `0e716260c30c7a80` | 绿色版删 bayes/bmdrt UI、改 `ls_kk`、恢复 `/api/shutdown` |
++| `panel/circuit_builder.py` / `app/panel/circuit_builder.py` | `c941602abb0e9fd1` | `ae7d86a274de8b84` | 仅 `bm_topo` ↔ `ls_topo` 适配 |
++| `panel/circuit_draw.py` / `app/panel/circuit_draw.py` | `b98c281dd752176c` | `a9f600c1c48ff545` | 仅 `bm_circuit/bm_topo` ↔ `ls_circuit/ls_topo` 适配 |
++| `panel/drt_gaussian.py` / `app/panel/drt_gaussian.py` | `1e6295344c896880` | `002ec7725d6d6d7f` | 仅 `bm_kk` ↔ `ls_kk` 适配 |
++| `panel/panel.html` / `app/panel/panel.html` | `cedbc64b2c4febc9` | `9fd080cc9d1680ab` | 绿色版保持 LS-only 引擎 |
++| `tools/verify_x_family.py` | `43d8f821e77125b0` | `43d8f821e77125b0` | 完全一致 |
++| `tools/test_drt_persistence_matching.py` | `da21696658a77dd8` | `da21696658a77dd8` | 完全一致 |
++
++**结论**：P1 若改 `fit_engine.py` / `x_family.py` / `export_data.py`，可一比一同步到绿色版；若改 `server.py`、`circuit_builder.py`、`circuit_draw.py`、`drt_gaussian.py`、`panel.html`，必须重新做 LS 适配后再同步。
++
++---
++
++## 2. 文件级架构图
++
++```mermaid
++flowchart LR
++  A[panel.html 前端] --> B[server.py HTTP API]
++  B --> C[spectrum_io.py 导入]
++  B --> D[fit_engine.py]
++  D --> E[x_family.py 模型注册]
++  D --> F[circuit_builder.py]
++  F --> G[bm_topo / ls_topo]
++  D --> H[decide + adopt_gate]
++  H --> I[zarc_rc_reduction_integration.py]
++  B --> J[circuit_draw.py]
++  B --> K[drt_gaussian.py]
++  K --> L[bm_kk / ls_kk]
++  B --> M[export_data.py]
++  D --> N[结果 dict]
++  N --> J
++  N --> M
++  N --> B
++```
++
++当前边界问题：`fit_engine.py` 同时承担模型注册、拟合、判决、降维钩子与多种引擎；`panel/` 目录同时放生产模块和 60+ 个研究/测试脚本；`drt_gaussian.py` 由 `server.py` 直接调用但逻辑上应是独立诊断层。
++
++---
++
++## 3. 功能分类
++
++| 分类 | 主要文件（bmdrt_fit / LS-EIS） | 现状与边界 |
++|---|---|---|
++| 生产核心 | `bm_topo.py`/`ls_topo.py`、`bm_diff.py`/`ls_diff.py`、`panel/circuit_builder.py`、`panel/fit_engine.py` | 电路编译、拟合、RWP/BIC、判决；但 `fit_engine.py` 职责过载 |
++| 模型实验 | `panel/x_family.py`、`panel/na_family.py`、`panel/per_arc_decision_v2.py`、`panel/register_mixed_models.py`、`panel/zarc_rc_reduction_*.py` | X 族注册进生产 `MODELS`；实验模块与生产注册的边界不清 |
++| 科研诊断 | `panel/drt_gaussian.py`、`bm_kk.py`/`ls_kk.py`、`tools/x_family/*`、`tools/verify_x_family.py`、`tools/test_drt_persistence_matching.py`、`results/x_family_validation/*` | 独立证据源；目前 `drt_gaussian` 被 server 直接调用，但不改拟合结果 |
++| 界面与导出 | `panel/server.py`、`panel/panel.html`、`panel/circuit_draw.py`、`panel/figstyle.py`、`panel/export_data.py`、`app/launcher.py`、`*.bat` | 只应消费统一结果；目前 server 持有大量业务逻辑，绿色版需手工适配 |
++
++---
++
++## 4. 调用链清点
++
++### 4.1 模块依赖（本地 import）
++
++| 模块 | 本地依赖 |
++|---|---|
++| `bm_topo.py` | `bm_diff` |
++| `panel/circuit_builder.py` | `bm_topo`（绿色版：`ls_topo`） |
++| `panel/x_family.py` | 无本地依赖（仅 numpy） |
++| `panel/fit_engine.py` | `circuit_builder`、`x_family`、`bm_core`、`bm_diff`、`bm_kk`、`bm_real`、`drt_gaussian` |
++| `panel/server.py` | `spectrum_io`、`figstyle`、`circuit_builder`、`fit_engine`、`circuit_draw`、`drt_gaussian`、`export_data`、`bm_kk` |
++| `panel/export_data.py` | `fit_engine`、`drt_gaussian` |
++| `panel/drt_gaussian.py` | `bm_kk`（绿色版：`ls_kk`） |
++
++### 4.2 HTTP → 拟合 → 结果
++
++1. `panel.html` 调用 `/api/fit`（`server.py:3279`）。
++2. `server.py` 起线程 `_run_fit` → `_run_fit_inner`（`server.py:611/637`）。
++3. `_run_fit_inner` 调 `fit_spectrum(...)`（`server.py:697`）。
++4. `fit_spectrum`（`fit_engine.py:2905`）→ 每个候选 `fit_one`（`fit_engine.py:1129`）→ `decide`（`fit_engine.py:1991`）。
++5. `decide` 内：X 专属诊断 `_x_feature_diag`（:2192）、K 聚合 `_kaggr_decide`（:2256）、降维钩子 `try_zarc_to_rc_reduction`（:2326–2329）。
++6. 结果写回 `STATE`，前端经 `/api/results`、`/api/candidates`、`/api/plot` 消费；导出走 `export_data.py`（`server.py:3117`）。
++
++### 4.3 诊断旁路
++
++- `/api/drtpeaks` → `drt_gaussian.analyze_peaks`（`server.py:3011`）。
++- `/api/drtpersist` → `drt_gaussian.drt_persistence`（`server.py:3083`）。
++- `/api/kk` → `bm_kk.lin_kk`（绿色版 `ls_kk`）。
++- 这些诊断目前不写回 `fit_engine` 的判据或结果，符合隔离目标；P0 不做改动。
++
++---
++
++## 5. 模型池与 X 族现状
++
++| 族键 | 模型数 | 说明 |
++|---|---:|---|
++| `V` | 18 | 默认池；K 扫描 + 2 个 RC + L 变体 |
++| `NA` | 8 | 嵌套族 |
++| `MIX` | 46 | V + NA 混池 |
++| `P` | 4 | 并列族 |
++| `X` | 36 | 3 拓扑 × K=1..4 × W/Ws/Wo |
++| `VX` | 54 | `VK_SCAN`(18) + X(36) |
++| `ALL` | 66 | V + NA + P + X |
++| 注册总数 | 99 | `MODEL_NAMES` |
++
++当前 X 元数据（**P1 要改的点**）：
++
++| 模型 | `special_arc` | `normal_arcs` | `nparam` | `circuit` |
++|---|---:|---|---:|---|
++| `X-PALL-K1-ZARC-W` | 1 | `[]` | 5 | `R + ((R\|Q)\|W)` |
++| `X-PALL-K3-ZARC-Ws` | 1 | `[2, 3]` | 12 | `R + ((R\|Q)\|Ws) + (R\|Q) + (R\|Q)` |
++| `X-RSER-K4-ZARC-Wo` | 1 | `[2, 3, 4]` | 15 | `R + ((R+Wo)\|Q) + (R\|Q) + (R\|Q) + (R\|Q)` |
++
++即：**特殊弧固定在第 1 弧**，普通弧编号 2..K。P1 规范要求改为特殊弧在最后、普通弧 1..K-1、`special_arc=K`。
++
++---
++
++## 6. 关键判据与阈值快照（P0 冻结，禁止改动）
++
++| 位置 | 常量/规则 | 当前值 |
++|---|---|---|
++| `fit_engine.py:71` | `K_SCAN_MAX` | 4 |
++| `fit_engine.py:574-575` | `ADOPT_RATIO` / `ADOPT_DELTA` | 1.5 / 0.8 个百分点 |
++| `fit_engine.py:579-581` | 中段侧翼与前后侧翼门槛 | 1.8 / 0.5 / 0.3 |
++| `fit_engine.py:897-898` | 早停 | `EARLY_STOP_TOL=0.02`、`EARLY_MIN_STARTS=4` |
++| `fit_engine.py:904` | `EARLY_STOP_RWP` | 0.03（注释说明实测口径下不生效） |
++| `fit_engine.py:950-951` | BIC 前瞻剪枝 | K≥3、DRT 峰≥3 |
++| `fit_engine.py:829-830` | 权重地板 / 雅可比步长 | `1e-12` / `1e-5` |
++| `fit_engine.py:1533-1535` | 近优起点簇 | RWP≤1.5×、对数距离 0.45、最小簇 2 |
++| `fit_engine.py:1657-1666` | K 聚合 / 扩散顶替 | `KAGGR_GAP=0.5`、`KAGGR_EPS=1.0`、`USURP_GAMMA=0.5`、`USURP_TAUDEC=2.0` |
++| `fit_engine.py:2010-2013` | decide 简约优先 | ΔBIC<6 近优不增复杂度 |
++| `fit_engine.py:2085-2089` | CPE n 硬门 | `n<=0.32` 或 `n>1.0` hard；`n>=0.98` 仅 warn，交 ΔBIC/RWP 判定 |
++| `zarc_rc_reduction_integration.py` | 降维判决 | ΔBIC<6 且 RSS 损失≤1%；`n>0.99` 资格（模块 docstring） |
++| `x_family.py:95` | X 普通弧 τ 下界 | `r_min = 0.01·max|Z|` |
++
++P1/P2 只允许改电路串/编号/映射/结果结构，**不得改上述判据**。
++
++---
++
++## 7. 结果结构现状
++
++`fit_one()` 返回字段（36 项）：`model`、`p`、`params`、`zmodel`、`bic`、`rss_w`、`rwp`、`rwp_w`、`rmse`、`rmse_w`、`acf`、`band`、`ci95`、`ci_outside`、`rel_se`、`max_corr`、`cond_number`、`corr_top`、`frac_best`、`q_bound`、`arc_at_lo`、`rs_at_lo`、`identifiable`、`opt`、`all_starts_p`、`all_starts_cost` 等。
++
++`fit_spectrum()` 返回字段：`chosen`、`dec`、`fits`、`f`、`z`、`Rs_hf`、`Rpol`、`f_peak`。
++
++`dec` 字段：`chosen`、`winner`、`adopt`、`gates`、`keep`、`ranking`、`reason`、`dbic`、`dbic_chosen`、`arc_closed`、`low_f_reliability`、`pruned`、`rs_dev_pct`、`stab_ok`、`style`、`tau_ok`、`tau_sep`。
++
++**P2 缺口**：当前没有统一的 `canonical_model`、`circuit_spec`、`topology`、`diffusion_type`、`K`、`parameter_mapping`、`convergence`、`decision`、`source_commit`、`fitting_config` 字段；电路图、参数表、导出靠模型名与 `fits` 自行推断。这是 X 特殊弧换序后最容易出错的地方。
++
++---
++
++## 8. 现有验证资产（P0 清点，不重跑）
++
++| 资产 | 位置 | 状态 |
++|---|---|---|
++| X 注册与结构测试 56/56 | `results/x_family_validation/x_registration_tests.{json,md}`、`tools/x_family/x_tests.py` | 本地存在，未推到 bmdrt_fit 远端 |
++| 144 场景合成恢复 | `results/x_family_validation/x_synthetic_results.json`、`x_synthetic_report.md`、`tools/x_family/x_synth.py` | 本地存在，未推；包含 all_starts_p/cost |
++| 72 组 VX 同观测竞争 | `x_synthetic_results.json` 的 `competition` 段 | 本地存在，未推 |
++| 8 条真实谱探索 | `results/x_family_validation/x_real_*`、`tools/x_family/x_real.py` | 探索性，不作为验收 |
++| 轻量 36 模型验证 | `tools/verify_x_family.py`、`tools/x_family_verify_results.json` | 两仓库已提交；36/36 公式一致、36/36 干净合成恢复、9 组 K=2 VX 对照 |
++| DRT 回归 | `tools/test_drt_persistence_matching.py` | 两仓库已提交；5/5 PASS |
++
++---
++
++## 9. P0 发现的风险与 P1 最小范围建议
++
++### 9.1 风险
++
++1. **X 特殊弧在 arc1**：边界、τ 诊断、参数编号、绘图都绑定 arc1；换到末尾是跨模块改动。
++2. **生产/实验混放**：`panel/` 下 60+ 个测试脚本与生产模块同目录；`fit_engine.py` 身兼注册/拟合/判决/多引擎。
++3. **结果结构不统一**：P2 所需字段缺失；换序后旧结果若不按 spec 映射会被误读。
++4. **双仓库分叉**：核心文件哈希一致，但 server/draw/drt/panel 有 LS 适配差异；每次同步需手工重做适配。
++5. **源码仓库远端滞后**：本地领先 3 个提交但 push 受网络阻断；评审无法从 GitHub 看到 X 族与验证资产。
++
++### 9.2 P1 最小范围（待用户批准，不在 P0 执行）
++
++建议只动以下文件，且**不动判据**：
++
++1. `panel/x_family.py`：`x_spec()` 生成特殊弧在最后；`register_x()` 写 `special_arc=K`、`normal_arcs=1..K-1`；保留旧 spec 兼容映射。
++2. `tools/x_family/x_tests.py`：加“换序前后阻抗逐频点等价”测试。
++3. `panel/circuit_draw.py`：按 `circuit_spec`/元数据绘制特殊弧位置，不从模型名猜。
++4. `panel/export_data.py`：从统一字段读取参数映射与特殊弧位置。
++5. 绿色版对应文件：`app/panel/x_family.py`、`app/panel/circuit_draw.py`、`app/panel/export_data.py`，并重做 LS 适配。
++
++**不在 P1 做**：模型池收缩（§4）、P3/P4 合成谱扩展、P5 VX 识别、真实数据、判据调整、架构目录搬迁。
++
++---
++
++## 10. P0 禁止事项确认
++
++- 未修改任何生产代码、判据、阈值、优化器、初值、权重或边界。
++- 未重跑 101 条完整基准，未重跑 14 条 MoO₃ 全量。
++- 未删除旧模型或历史结果。
++- 仅生成本清单文件；所有改动均可单独回退。
+diff --git a/tools/test_result_meta.py b/tools/test_result_meta.py
+new file mode 100644
+index 0000000..a631957
+--- /dev/null
++++ b/tools/test_result_meta.py
+@@ -0,0 +1,179 @@
++# -*- coding: utf-8 -*-
++"""P2 统一结果结构 + 端到端消费 + 旧结果兼容测试。
++
++只跑 4 条小样例（X-K1/K2/K4 + V-K2），不跑 36 模型全量、101 或 14 条 MoO3。
++"""
++from __future__ import annotations
++
++import json
++import sys
++from pathlib import Path
++
++import numpy as np
++import matplotlib
++matplotlib.use('Agg')
++import matplotlib.pyplot as plt
++
++ROOT = Path(__file__).resolve().parents[1]
++for _cand in (ROOT / 'panel', ROOT / 'app' / 'panel'):
++    if (_cand / 'fit_engine.py').is_file():
++        sys.path.insert(0, str(_cand))
++        break
++sys.path.insert(0, str(ROOT))
++
++import fit_engine as fe  # noqa: E402
++import export_data as ex  # noqa: E402
++from circuit_draw import draw_circuit  # noqa: E402
++
++OUT = Path(__file__).resolve().parent / 'test_result_meta_output.json'
++REQ = ('canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K',
++       'parameter_mapping', 'convergence', 'decision', 'source_commit',
++       'fitting_config')
++F = np.geomspace(0.1, 1e5, 31)
++W = 2 * np.pi * F
++Z = (8.0 + 20.0 / (1.0 + 1j * W * 0.05)
++     + 5.0 / (1.0 + 1j * W * 0.005) + 30.0 / np.sqrt(1j * W))
++
++
++def check(name, cond, detail=''):
++    ok = bool(cond)
++    print(('PASS' if ok else 'FAIL'), name, detail)
++    if not ok:
++        raise AssertionError(f'{name}: {detail}')
++    return dict(check=name, pass_=True, detail=str(detail))
++
++
++def meta_complete(meta, label):
++    missing = [k for k in REQ if k not in meta]
++    check(f'{label} 字段完整', not missing, f'missing={missing}')
++    pm = meta['parameter_mapping']
++    pn = pm['param_names']
++    idx = pm['index']
++    check(f'{label} 参数映射唯一',
++          len(idx) == len(pn) and sorted(idx.values()) == list(range(len(pn))),
++          f'n={len(pn)} index_unique={len(idx)}')
++    return missing
++
++
++def draw_ok(rec, q):
++    fig, ax = plt.subplots(figsize=(6, 3))
++    params = dict(q.get('params') or {})
++    meta = q.get('result_meta') or {}
++    draw_circuit(ax, q['model'], params)
++    fig.canvas.draw()
++    plt.close(fig)
++    spec = meta.get('circuit_spec') or params.get('spec') or ''
++    check(f"电路图消费 spec {q['model']}", bool(spec), f'spec={spec}')
++    return spec
++
++
++def export_ok(rec, label):
++    tables = ex.build_datasets([rec], {}, ['summary', 'params'], header=True)
++    by_key = {t['key']: t for t in tables}
++    check(f'{label} 导出表存在', {'summary', 'params'} <= set(by_key),
++          f'keys={sorted(by_key)}')
++    for key in ('summary', 'params'):
++        hdr = by_key[key]['header']
++        present = [f for f in ex.META_FIELDS if f in hdr]
++        check(f'{label} {key} 含统一元数据列',
++              len(present) == len(ex.META_FIELDS),
++              f'present={present}')
++    return {t['key']: dict(header=t['header'], first_row=t['rows'][0]
++                           if t['rows'] else None) for t in tables}
++
++
++def main():
++    log = []
++    recs = []
++    specs = {}
++    for name, n_starts in (('X-PALL-K1-ZARC-W', 2),
++                           ('X-QSER-K2-ZARC-Ws', 2),
++                           ('X-RSER-K4-ZARC-Wo', 2),
++                           ('V-K2-ZARC-W', 1)):
++        r = fe.fit_spectrum(F, Z.real, Z.imag, models=[name],
++                            n_starts=n_starts, auto=False)
++        q = r['fits'][name]
++        rec = dict(id=name, model=name, sample='SYN', condition='demo',
++                   potential_V=0.8, **r)
++        rec['fits'] = list(r['fits'].values())
++        rec['f'] = F.tolist()          # 导出层按 list 口径读长度
++        recs.append(rec)
++        specs[name] = dict(f=F, zre=Z.real, zim=Z.imag)
++        check(f'生产调用链 {name}', q.get('result_meta') is not None,
++              f"chosen={r['chosen']} n_starts={n_starts}")
++        if name.startswith('X-'):
++            meta_complete(q['result_meta'], name)
++            check(f'{name} canonical_model',
++                  q['result_meta']['canonical_model'] == name,
++                  q['result_meta']['canonical_model'])
++            check(f'{name} decision 已回填',
++                  q['result_meta']['decision'] is not None,
++                  str(q['result_meta']['decision'])[:120])
++            pm = q['result_meta']['parameter_mapping']
++            check(f'{name} 特殊弧编号',
++                  pm['special_arc'] == q['result_meta']['K'],
++                  f"sp={pm['special_arc']} K={q['result_meta']['K']}")
++            drawn = draw_ok(rec, q)
++            check(f'{name} circuit_spec 来自元数据',
++                  drawn == q['result_meta']['circuit_spec'], drawn)
++        exported = export_ok(rec, name)
++        check(f'{name} JSON 可序列化',
++              'result_meta' in json.loads(json.dumps(rec, default=str)),
++              'json ok')
++        log.append(dict(model=name, chosen=r['chosen'],
++                        meta=q.get('result_meta'), exported=exported))
++
++    # 旧 X 结果：去掉 result_meta，并把新参数名反转为旧名，验证显式 legacy 映射。
++    old_rec = json.loads(json.dumps(recs[1], default=str))
++    q_old = next(q for q in old_rec['fits']
++                 if q.get('model') == 'X-QSER-K2-ZARC-Ws')
++    meta_now = q_old.pop('result_meta')
++    md = fe.MODELS['X-QSER-K2-ZARC-Ws']
++    mapping = md['legacy']['param_map']
++    old_params = {old: q_old['params'].get(new)
++                  for old, new in mapping.items()}
++    q_old['params'] = old_params
++    q_old['params']['spec'] = md['legacy']['circuit']
++    mapped, legacy_meta = fe.legacy_result_meta(
++        'X-QSER-K2-ZARC-Ws', old_params)
++    check('旧 X 显式 legacy 映射', legacy_meta is not None
++          and legacy_meta.get('legacy') is True,
++          f"spec={legacy_meta.get('circuit_spec') if legacy_meta else None}")
++    if legacy_meta:
++        meta_complete(legacy_meta, '旧 X legacy')
++        check('旧 X spec 保留',
++              legacy_meta['circuit_spec'] == md['legacy']['circuit'],
++              legacy_meta['circuit_spec'])
++        check('旧 X 参数映射唯一',
++              len(legacy_meta['legacy_param_map']) == len(mapping),
++              f'n={len(mapping)}')
++    ex_old = export_ok(old_rec, '旧 X 兼容')
++    ci = ex_old['params']['header'].index('circuit_spec')
++    spec_val = ex_old['params']['first_row'][ci]
++    check('旧 X 导出 circuit_spec 走 legacy',
++          spec_val == md['legacy']['circuit'],
++          f'export={spec_val} legacy={md["legacy"]["circuit"]}')
++
++    # 旧 V 结果：无 legacy，但不得按 X 新编号解释，也不得崩溃。
++    old_v = json.loads(json.dumps(recs[3], default=str))
++    q_old_v = next(q for q in old_v['fits']
++                   if q.get('model') == 'V-K2-ZARC-W')
++    q_old_v.pop('result_meta', None)
++    mapped_v, legacy_v = fe.legacy_result_meta(
++        'V-K2-ZARC-W', q_old_v['params'])
++    check('旧 V 不套 X 映射', legacy_v is None and mapped_v is not None,
++          'legacy=None')
++    export_ok(old_v, '旧 V 兼容')
++
++    OUT.write_text(json.dumps(dict(n_samples=len(recs), checks=log,
++                                   old_x_export=ex_old,
++                                   old_x_params=old_params,
++                                   old_x_mapped=mapped,
++                                   legacy_meta=legacy_meta),
++                              ensure_ascii=False, indent=1, default=str),
++                   encoding='utf-8')
++    print('TOTAL samples', len(recs), 'OUT', OUT)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/tools/test_result_meta_output.json b/tools/test_result_meta_output.json
+new file mode 100644
+index 0000000..63b92dc
+--- /dev/null
++++ b/tools/test_result_meta_output.json
+@@ -0,0 +1,1052 @@
++{
++ "n_samples": 4,
++ "checks": [
++  {
++   "model": "X-PALL-K1-ZARC-W",
++   "chosen": "X-PALL-K1-ZARC-W",
++   "meta": {
++    "canonical_model": "X-PALL-K1-ZARC-W",
++    "circuit_spec": "R + ((R|Q)|W)",
++    "topology": "PALL",
++    "diffusion_type": "W",
++    "K": 1,
++    "parameter_mapping": {
++     "param_names": [
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "sigma1"
++     ],
++     "index": {
++      "Rs": 0,
++      "R1": 1,
++      "Q1": 2,
++      "n1": 3,
++      "sigma1": 4
++     },
++     "normal_arcs": [],
++     "special_arc": 1,
++     "diffusion_params": [
++      "sigma1"
++     ]
++    },
++    "convergence": {
++     "converged": true,
++     "n_starts": 2,
++     "n_starts_planned": 2,
++     "n_unconv": 0
++    },
++    "decision": {
++     "chosen": "X-PALL-K1-ZARC-W",
++     "winner": "X-PALL-K1-ZARC-W",
++     "adopt": false,
++     "keep": true,
++     "gates": null
++    },
++    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "fitting_config": {
++     "engine": "ls",
++     "n_starts": 2,
++     "logspace": true,
++     "explicit_jac": true,
++     "de_check": true,
++     "weight_floor_rel": 1e-12,
++     "jac_rel_step": 1e-05,
++     "early_stop_tol": 0.02,
++     "early_min_starts": 4,
++     "k_scan_max": 4
++    }
++   },
++   "exported": {
++    "summary": {
++     "header": [
++      "sample",
++      "condition",
++      "potential_V",
++      "chosen_model",
++      "winner_model",
++      "adoptable",
++      "stale",
++      "metric_model",
++      "fit_model",
++      "n_points",
++      "n_masked",
++      "opt_status",
++      "Rs_ohm",
++      "Rpol_ohm",
++      "f_peak_Hz",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "rmse",
++      "BIC",
++      "ACF",
++      "n_candidates",
++      "reason",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy"
++     ],
++     "first_row": [
++      "X-PALL-K1-ZARC-W",
++      "demo",
++      0.8,
++      "X-PALL-K1-ZARC-W",
++      "",
++      1,
++      "",
++      "X-PALL-K1-ZARC-W",
++      "X-PALL-K1-ZARC-W",
++      31,
++      0,
++      "收敛｜nfev=12 起点未收敛0/2",
++      8.033692511251962,
++      51.70840013731184,
++      0.1,
++      12.624253742823793,
++      6.116254879111638,
++      0.1262425374282379,
++      -368.8227611245963,
++      0.8127729016951774,
++      1,
++      "",
++      "X-PALL-K1-ZARC-W",
++      "R + ((R|Q)|W)",
++      "PALL",
++      "W",
++      "1",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      ""
++     ]
++    },
++    "params": {
++     "header": [
++      "sample",
++      "potential_V",
++      "model",
++      "family",
++      "is_chosen",
++      "is_winner",
++      "is_fitline",
++      "gate",
++      "opt_status",
++      "opt_msg",
++      "rmse",
++      "BIC",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "ACF",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy",
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "sigma1",
++      "spec"
++     ],
++     "first_row": [
++      "X-PALL-K1-ZARC-W",
++      0.8,
++      "X-PALL-K1-ZARC-W",
++      "X",
++      1,
++      0,
++      1,
++      "",
++      "收敛",
++      "nfev=12 起点未收敛0/2",
++      0.1262425374282379,
++      -368.8227611245963,
++      12.624253742823793,
++      6.116254879111638,
++      0.8127729016951774,
++      "X-PALL-K1-ZARC-W",
++      "R + ((R|Q)|W)",
++      "PALL",
++      "W",
++      "1",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "",
++      8.068002358556788,
++      75.54841670095428,
++      0.00023686985584520188,
++      0.9999999999999999,
++      143.12537059225536,
++      null
++     ]
++    }
++   }
++  },
++  {
++   "model": "X-QSER-K2-ZARC-Ws",
++   "chosen": "X-QSER-K2-ZARC-Ws",
++   "meta": {
++    "canonical_model": "X-QSER-K2-ZARC-Ws",
++    "circuit_spec": "R + (R|Q) + (R|(Q+Ws))",
++    "topology": "QSER",
++    "diffusion_type": "Ws",
++    "K": 2,
++    "parameter_mapping": {
++     "param_names": [
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "R2",
++      "Q2",
++      "n2",
++      "Rws1",
++      "taus1"
++     ],
++     "index": {
++      "Rs": 0,
++      "R1": 1,
++      "Q1": 2,
++      "n1": 3,
++      "R2": 4,
++      "Q2": 5,
++      "n2": 6,
++      "Rws1": 7,
++      "taus1": 8
++     },
++     "normal_arcs": [
++      1
++     ],
++     "special_arc": 2,
++     "diffusion_params": [
++      "Rws1",
++      "taus1"
++     ]
++    },
++    "convergence": {
++     "converged": true,
++     "n_starts": 2,
++     "n_starts_planned": 2,
++     "n_unconv": 0
++    },
++    "decision": {
++     "chosen": "X-QSER-K2-ZARC-Ws",
++     "winner": "X-QSER-K2-ZARC-Ws",
++     "adopt": false,
++     "keep": true,
++     "gates": null
++    },
++    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "fitting_config": {
++     "engine": "ls",
++     "n_starts": 2,
++     "logspace": true,
++     "explicit_jac": true,
++     "de_check": true,
++     "weight_floor_rel": 1e-12,
++     "jac_rel_step": 1e-05,
++     "early_stop_tol": 0.02,
++     "early_min_starts": 4,
++     "k_scan_max": 4
++    }
++   },
++   "exported": {
++    "summary": {
++     "header": [
++      "sample",
++      "condition",
++      "potential_V",
++      "chosen_model",
++      "winner_model",
++      "adoptable",
++      "stale",
++      "metric_model",
++      "fit_model",
++      "n_points",
++      "n_masked",
++      "opt_status",
++      "Rs_ohm",
++      "Rpol_ohm",
++      "f_peak_Hz",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "rmse",
++      "BIC",
++      "ACF",
++      "n_candidates",
++      "reason",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy"
++     ],
++     "first_row": [
++      "X-QSER-K2-ZARC-Ws",
++      "demo",
++      0.8,
++      "X-QSER-K2-ZARC-Ws",
++      "",
++      1,
++      "",
++      "X-QSER-K2-ZARC-Ws",
++      "X-QSER-K2-ZARC-Ws",
++      31,
++      0,
++      "收敛｜nfev=122 起点未收敛0/2",
++      8.033692511251962,
++      51.70840013731184,
++      0.1,
++      1.252642688442734,
++      1.838136591750054,
++      0.01252642688442734,
++      -501.38672905385016,
++      0.7667998659952463,
++      1,
++      "",
++      "X-QSER-K2-ZARC-Ws",
++      "R + (R|Q) + (R|(Q+Ws))",
++      "QSER",
++      "Ws",
++      "2",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      ""
++     ]
++    },
++    "params": {
++     "header": [
++      "sample",
++      "potential_V",
++      "model",
++      "family",
++      "is_chosen",
++      "is_winner",
++      "is_fitline",
++      "gate",
++      "opt_status",
++      "opt_msg",
++      "rmse",
++      "BIC",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "ACF",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy",
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "R2",
++      "Q2",
++      "n2",
++      "Rws1",
++      "taus1",
++      "spec"
++     ],
++     "first_row": [
++      "X-QSER-K2-ZARC-Ws",
++      0.8,
++      "X-QSER-K2-ZARC-Ws",
++      "X",
++      1,
++      0,
++      1,
++      "",
++      "收敛",
++      "nfev=122 起点未收敛0/2",
++      0.01252642688442734,
++      -501.38672905385016,
++      1.252642688442734,
++      1.838136591750054,
++      0.7667998659952463,
++      "X-QSER-K2-ZARC-Ws",
++      "R + (R|Q) + (R|(Q+Ws))",
++      "QSER",
++      "Ws",
++      "2",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "",
++      7.960585408855561,
++      33.359186593835375,
++      0.0032847245258504224,
++      0.7309340966921049,
++      139.96423957114757,
++      0.041322785845023975,
++      0.7865965086965498,
++      4.59655456222857,
++      0.18662739573584858,
++      null
++     ]
++    }
++   }
++  },
++  {
++   "model": "X-RSER-K4-ZARC-Wo",
++   "chosen": "X-RSER-K4-ZARC-Wo",
++   "meta": {
++    "canonical_model": "X-RSER-K4-ZARC-Wo",
++    "circuit_spec": "R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)",
++    "topology": "RSER",
++    "diffusion_type": "Wo",
++    "K": 4,
++    "parameter_mapping": {
++     "param_names": [
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "R2",
++      "Q2",
++      "n2",
++      "R3",
++      "Q3",
++      "n3",
++      "R4",
++      "Rw1",
++      "taud1",
++      "Q4",
++      "n4"
++     ],
++     "index": {
++      "Rs": 0,
++      "R1": 1,
++      "Q1": 2,
++      "n1": 3,
++      "R2": 4,
++      "Q2": 5,
++      "n2": 6,
++      "R3": 7,
++      "Q3": 8,
++      "n3": 9,
++      "R4": 10,
++      "Rw1": 11,
++      "taud1": 12,
++      "Q4": 13,
++      "n4": 14
++     },
++     "normal_arcs": [
++      1,
++      2,
++      3
++     ],
++     "special_arc": 4,
++     "diffusion_params": [
++      "Rw1",
++      "taud1"
++     ]
++    },
++    "convergence": {
++     "converged": true,
++     "n_starts": 2,
++     "n_starts_planned": 2,
++     "n_unconv": 0
++    },
++    "decision": {
++     "chosen": "X-RSER-K4-ZARC-Wo",
++     "winner": "X-RSER-K4-ZARC-Wo",
++     "adopt": false,
++     "keep": true,
++     "gates": null
++    },
++    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "fitting_config": {
++     "engine": "ls",
++     "n_starts": 2,
++     "logspace": true,
++     "explicit_jac": true,
++     "de_check": true,
++     "weight_floor_rel": 1e-12,
++     "jac_rel_step": 1e-05,
++     "early_stop_tol": 0.02,
++     "early_min_starts": 4,
++     "k_scan_max": 4
++    }
++   },
++   "exported": {
++    "summary": {
++     "header": [
++      "sample",
++      "condition",
++      "potential_V",
++      "chosen_model",
++      "winner_model",
++      "adoptable",
++      "stale",
++      "metric_model",
++      "fit_model",
++      "n_points",
++      "n_masked",
++      "opt_status",
++      "Rs_ohm",
++      "Rpol_ohm",
++      "f_peak_Hz",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "rmse",
++      "BIC",
++      "ACF",
++      "n_candidates",
++      "reason",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy"
++     ],
++     "first_row": [
++      "X-RSER-K4-ZARC-Wo",
++      "demo",
++      0.8,
++      "X-RSER-K4-ZARC-Wo",
++      "",
++      1,
++      "",
++      "X-RSER-K4-ZARC-Wo",
++      "X-RSER-K4-ZARC-Wo",
++      31,
++      0,
++      "收敛｜nfev=295 起点未收敛0/2",
++      8.033692511251962,
++      51.70840013731184,
++      0.1,
++      0.0006952096114903701,
++      0.00041065304474632023,
++      6.9520961149036994e-06,
++      -1519.0316847769197,
++      0.4490071316916364,
++      1,
++      "",
++      "X-RSER-K4-ZARC-Wo",
++      "R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)",
++      "RSER",
++      "Wo",
++      "4",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      ""
++     ]
++    },
++    "params": {
++     "header": [
++      "sample",
++      "potential_V",
++      "model",
++      "family",
++      "is_chosen",
++      "is_winner",
++      "is_fitline",
++      "gate",
++      "opt_status",
++      "opt_msg",
++      "rmse",
++      "BIC",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "ACF",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy",
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "R2",
++      "Q2",
++      "n2",
++      "R3",
++      "Q3",
++      "n3",
++      "R4",
++      "Rw1",
++      "taud1",
++      "Q4",
++      "n4",
++      "spec"
++     ],
++     "first_row": [
++      "X-RSER-K4-ZARC-Wo",
++      0.8,
++      "X-RSER-K4-ZARC-Wo",
++      "X",
++      1,
++      0,
++      1,
++      "",
++      "收敛",
++      "nfev=295 起点未收敛0/2",
++      6.9520961149036994e-06,
++      -1519.0316847769197,
++      0.0006952096114903701,
++      0.00041065304474632023,
++      0.4490071316916364,
++      "X-RSER-K4-ZARC-Wo",
++      "R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)",
++      "RSER",
++      "Wo",
++      "4",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "",
++      8.0000167982605,
++      16.954853633524777,
++      0.0029380609804294158,
++      0.9999978913372632,
++      5.001567764540472,
++      0.0010001907232715507,
++      0.999922743390104,
++      3.0531406863334905,
++      0.016747314895956083,
++      0.9999998059335783,
++      10.178447425414088,
++      16367.413188527353,
++      0.2438823183387865,
++      0.033329827143674204,
++      0.49994395264495145,
++      null
++     ]
++    }
++   }
++  },
++  {
++   "model": "V-K2-ZARC-W",
++   "chosen": "V-K2-ZARC-W",
++   "meta": {
++    "canonical_model": "V-K2-ZARC-W",
++    "circuit_spec": "R + ARC + ARC + W",
++    "topology": null,
++    "diffusion_type": "W",
++    "K": 2,
++    "parameter_mapping": {
++     "param_names": [
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "R2",
++      "Q2",
++      "n2",
++      "sigma1"
++     ],
++     "index": {
++      "Rs": 0,
++      "R1": 1,
++      "Q1": 2,
++      "n1": 3,
++      "R2": 4,
++      "Q2": 5,
++      "n2": 6,
++      "sigma1": 7
++     },
++     "normal_arcs": [
++      1,
++      2
++     ],
++     "special_arc": null,
++     "diffusion_params": [
++      "sigma1"
++     ]
++    },
++    "convergence": {
++     "converged": true,
++     "n_starts": 1,
++     "n_starts_planned": 1,
++     "n_unconv": 0
++    },
++    "decision": {
++     "chosen": "V-K2-ZARC-W",
++     "winner": "V-K2-ZARC-W",
++     "adopt": false,
++     "keep": true,
++     "gates": null
++    },
++    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "fitting_config": {
++     "engine": "ls",
++     "n_starts": 1,
++     "logspace": true,
++     "explicit_jac": true,
++     "de_check": true,
++     "weight_floor_rel": 1e-12,
++     "jac_rel_step": 1e-05,
++     "early_stop_tol": 0.02,
++     "early_min_starts": 4,
++     "k_scan_max": 4
++    }
++   },
++   "exported": {
++    "summary": {
++     "header": [
++      "sample",
++      "condition",
++      "potential_V",
++      "chosen_model",
++      "winner_model",
++      "adoptable",
++      "stale",
++      "metric_model",
++      "fit_model",
++      "n_points",
++      "n_masked",
++      "opt_status",
++      "Rs_ohm",
++      "Rpol_ohm",
++      "f_peak_Hz",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "rmse",
++      "BIC",
++      "ACF",
++      "n_candidates",
++      "reason",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy"
++     ],
++     "first_row": [
++      "V-K2-ZARC-W",
++      "demo",
++      0.8,
++      "V-K2-ZARC-W",
++      "",
++      1,
++      "",
++      "V-K2-ZARC-W",
++      "V-K2-ZARC-W",
++      31,
++      0,
++      "收敛｜nfev=20 起点未收敛0/1",
++      8.033692511251962,
++      51.70840013731184,
++      0.1,
++      1.4749490733325779,
++      1.8718112617914517,
++      0.01474949073332578,
++      -503.26274081816535,
++      0.7707996217595099,
++      1,
++      "",
++      "V-K2-ZARC-W",
++      "R + ARC + ARC + W",
++      "",
++      "W",
++      "2",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      ""
++     ]
++    },
++    "params": {
++     "header": [
++      "sample",
++      "potential_V",
++      "model",
++      "family",
++      "is_chosen",
++      "is_winner",
++      "is_fitline",
++      "gate",
++      "opt_status",
++      "opt_msg",
++      "rmse",
++      "BIC",
++      "Rwp_pct",
++      "Rwp_w_pct",
++      "ACF",
++      "canonical_model",
++      "circuit_spec",
++      "topology",
++      "diffusion_type",
++      "K",
++      "source_commit",
++      "legacy",
++      "Rs",
++      "R1",
++      "Q1",
++      "n1",
++      "R2",
++      "Q2",
++      "n2",
++      "sigma1"
++     ],
++     "first_row": [
++      "V-K2-ZARC-W",
++      0.8,
++      "V-K2-ZARC-W",
++      "V",
++      1,
++      0,
++      1,
++      "",
++      "收敛",
++      "nfev=20 起点未收敛0/1",
++      0.01474949073332578,
++      -503.26274081816535,
++      1.4749490733325779,
++      1.8718112617914517,
++      0.7707996217595099,
++      "V-K2-ZARC-W",
++      "R + ARC + ARC + W",
++      "",
++      "W",
++      "2",
++      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++      "",
++      7.987724060282669,
++      42.066614898349044,
++      0.003133640151551219,
++      0.7126314015573217,
++      97.54073210090485,
++      0.050590976972751944,
++      0.8908662207154152,
++      2.0240964961114427e-14
++     ]
++    }
++   }
++  }
++ ],
++ "old_x_export": {
++  "summary": {
++   "header": [
++    "sample",
++    "condition",
++    "potential_V",
++    "chosen_model",
++    "winner_model",
++    "adoptable",
++    "stale",
++    "metric_model",
++    "fit_model",
++    "n_points",
++    "n_masked",
++    "opt_status",
++    "Rs_ohm",
++    "Rpol_ohm",
++    "f_peak_Hz",
++    "Rwp_pct",
++    "Rwp_w_pct",
++    "rmse",
++    "BIC",
++    "ACF",
++    "n_candidates",
++    "reason",
++    "canonical_model",
++    "circuit_spec",
++    "topology",
++    "diffusion_type",
++    "K",
++    "source_commit",
++    "legacy"
++   ],
++   "first_row": [
++    "X-QSER-K2-ZARC-Ws",
++    "demo",
++    0.8,
++    "X-QSER-K2-ZARC-Ws",
++    "",
++    1,
++    "",
++    "X-QSER-K2-ZARC-Ws",
++    "X-QSER-K2-ZARC-Ws",
++    31,
++    0,
++    "收敛｜nfev=122 起点未收敛0/2",
++    8.033692511251962,
++    51.70840013731184,
++    0.1,
++    1.252642688442734,
++    1.838136591750054,
++    0.01252642688442734,
++    -501.38672905385016,
++    0.7667998659952463,
++    1,
++    "",
++    "X-QSER-K2-ZARC-Ws",
++    "R + (R|(Q+Ws)) + (R|Q)",
++    "QSER",
++    "Ws",
++    "2",
++    "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "True"
++   ]
++  },
++  "params": {
++   "header": [
++    "sample",
++    "potential_V",
++    "model",
++    "family",
++    "is_chosen",
++    "is_winner",
++    "is_fitline",
++    "gate",
++    "opt_status",
++    "opt_msg",
++    "rmse",
++    "BIC",
++    "Rwp_pct",
++    "Rwp_w_pct",
++    "ACF",
++    "canonical_model",
++    "circuit_spec",
++    "topology",
++    "diffusion_type",
++    "K",
++    "source_commit",
++    "legacy",
++    "Rs",
++    "R1",
++    "Q1",
++    "n1",
++    "Rws1",
++    "taus1",
++    "R2",
++    "Q2",
++    "n2",
++    "spec"
++   ],
++   "first_row": [
++    "X-QSER-K2-ZARC-Ws",
++    0.8,
++    "X-QSER-K2-ZARC-Ws",
++    "X",
++    1,
++    0,
++    1,
++    "",
++    "收敛",
++    "nfev=122 起点未收敛0/2",
++    0.01252642688442734,
++    -501.38672905385016,
++    1.252642688442734,
++    1.838136591750054,
++    0.7667998659952463,
++    "X-QSER-K2-ZARC-Ws",
++    "R + (R|(Q+Ws)) + (R|Q)",
++    "QSER",
++    "Ws",
++    "2",
++    "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++    "True",
++    7.960585408855561,
++    139.96423957114757,
++    0.041322785845023975,
++    0.7865965086965498,
++    4.59655456222857,
++    0.18662739573584858,
++    33.359186593835375,
++    0.0032847245258504224,
++    0.7309340966921049,
++    null
++   ]
++  }
++ },
++ "old_x_params": {
++  "Rs": 7.960585408855561,
++  "R1": 139.96423957114757,
++  "Q1": 0.041322785845023975,
++  "n1": 0.7865965086965498,
++  "Rws1": 4.59655456222857,
++  "taus1": 0.18662739573584858,
++  "R2": 33.359186593835375,
++  "Q2": 0.0032847245258504224,
++  "n2": 0.7309340966921049,
++  "spec": "R + (R|(Q+Ws)) + (R|Q)"
++ },
++ "old_x_mapped": {
++  "Rs": 7.960585408855561,
++  "R2": 139.96423957114757,
++  "Q2": 0.041322785845023975,
++  "n2": 0.7865965086965498,
++  "Rws1": 4.59655456222857,
++  "taus1": 0.18662739573584858,
++  "R1": 33.359186593835375,
++  "Q1": 0.0032847245258504224,
++  "n1": 0.7309340966921049,
++  "spec": "R + (R|(Q+Ws)) + (R|Q)"
++ },
++ "legacy_meta": {
++  "canonical_model": "X-QSER-K2-ZARC-Ws",
++  "circuit_spec": "R + (R|(Q+Ws)) + (R|Q)",
++  "topology": "QSER",
++  "diffusion_type": "Ws",
++  "K": 2,
++  "parameter_mapping": {
++   "param_names": [
++    "Rs",
++    "R1",
++    "Q1",
++    "n1",
++    "R2",
++    "Q2",
++    "n2",
++    "Rws1",
++    "taus1"
++   ],
++   "index": {
++    "Rs": 0,
++    "R1": 1,
++    "Q1": 2,
++    "n1": 3,
++    "R2": 4,
++    "Q2": 5,
++    "n2": 6,
++    "Rws1": 7,
++    "taus1": 8
++   },
++   "normal_arcs": [
++    1
++   ],
++   "special_arc": 2,
++   "diffusion_params": [
++    "Rws1",
++    "taus1"
++   ]
++  },
++  "convergence": null,
++  "decision": null,
++  "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
++  "fitting_config": {
++   "engine": "ls",
++   "n_starts": 0,
++   "logspace": true,
++   "explicit_jac": true,
++   "de_check": true,
++   "weight_floor_rel": 1e-12,
++   "jac_rel_step": 1e-05,
++   "early_stop_tol": 0.02,
++   "early_min_starts": 4,
++   "k_scan_max": 4
++  },
++  "legacy": true,
++  "legacy_param_map": {
++   "Rs": "Rs",
++   "R1": "R2",
++   "Q1": "Q2",
++   "n1": "n2",
++   "Rws1": "Rws1",
++   "taus1": "taus1",
++   "R2": "R1",
++   "Q2": "Q1",
++   "n2": "n1"
++  }
++ }
++}
+\ No newline at end of file
+diff --git a/tools/test_result_meta_raw_output.txt b/tools/test_result_meta_raw_output.txt
+new file mode 100644
+index 0000000..37592f0
+--- /dev/null
++++ b/tools/test_result_meta_raw_output.txt
+@@ -0,0 +1,55 @@
++PASS 生产调用链 X-PALL-K1-ZARC-W chosen=X-PALL-K1-ZARC-W n_starts=2
++PASS X-PALL-K1-ZARC-W 字段完整 missing=[]
++PASS X-PALL-K1-ZARC-W 参数映射唯一 n=5 index_unique=5
++PASS X-PALL-K1-ZARC-W canonical_model X-PALL-K1-ZARC-W
++PASS X-PALL-K1-ZARC-W decision 已回填 {'chosen': 'X-PALL-K1-ZARC-W', 'winner': 'X-PALL-K1-ZARC-W', 'adopt': False, 'keep': True, 'gates': None}
++PASS X-PALL-K1-ZARC-W 特殊弧编号 sp=1 K=1
++PASS 电路图消费 spec X-PALL-K1-ZARC-W spec=R + ((R|Q)|W)
++PASS X-PALL-K1-ZARC-W circuit_spec 来自元数据 R + ((R|Q)|W)
++PASS X-PALL-K1-ZARC-W 导出表存在 keys=['params', 'summary']
++PASS X-PALL-K1-ZARC-W summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS X-PALL-K1-ZARC-W params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS X-PALL-K1-ZARC-W JSON 可序列化 json ok
++PASS 生产调用链 X-QSER-K2-ZARC-Ws chosen=X-QSER-K2-ZARC-Ws n_starts=2
++PASS X-QSER-K2-ZARC-Ws 字段完整 missing=[]
++PASS X-QSER-K2-ZARC-Ws 参数映射唯一 n=9 index_unique=9
++PASS X-QSER-K2-ZARC-Ws canonical_model X-QSER-K2-ZARC-Ws
++PASS X-QSER-K2-ZARC-Ws decision 已回填 {'chosen': 'X-QSER-K2-ZARC-Ws', 'winner': 'X-QSER-K2-ZARC-Ws', 'adopt': False, 'keep': True, 'gates': None}
++PASS X-QSER-K2-ZARC-Ws 特殊弧编号 sp=2 K=2
++PASS 电路图消费 spec X-QSER-K2-ZARC-Ws spec=R + (R|Q) + (R|(Q+Ws))
++PASS X-QSER-K2-ZARC-Ws circuit_spec 来自元数据 R + (R|Q) + (R|(Q+Ws))
++PASS X-QSER-K2-ZARC-Ws 导出表存在 keys=['params', 'summary']
++PASS X-QSER-K2-ZARC-Ws summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS X-QSER-K2-ZARC-Ws params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS X-QSER-K2-ZARC-Ws JSON 可序列化 json ok
++PASS 生产调用链 X-RSER-K4-ZARC-Wo chosen=X-RSER-K4-ZARC-Wo n_starts=2
++PASS X-RSER-K4-ZARC-Wo 字段完整 missing=[]
++PASS X-RSER-K4-ZARC-Wo 参数映射唯一 n=15 index_unique=15
++PASS X-RSER-K4-ZARC-Wo canonical_model X-RSER-K4-ZARC-Wo
++PASS X-RSER-K4-ZARC-Wo decision 已回填 {'chosen': 'X-RSER-K4-ZARC-Wo', 'winner': 'X-RSER-K4-ZARC-Wo', 'adopt': False, 'keep': True, 'gates': None}
++PASS X-RSER-K4-ZARC-Wo 特殊弧编号 sp=4 K=4
++PASS 电路图消费 spec X-RSER-K4-ZARC-Wo spec=R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)
++PASS X-RSER-K4-ZARC-Wo circuit_spec 来自元数据 R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)
++PASS X-RSER-K4-ZARC-Wo 导出表存在 keys=['params', 'summary']
++PASS X-RSER-K4-ZARC-Wo summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS X-RSER-K4-ZARC-Wo params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS X-RSER-K4-ZARC-Wo JSON 可序列化 json ok
++PASS 生产调用链 V-K2-ZARC-W chosen=V-K2-ZARC-W n_starts=1
++PASS V-K2-ZARC-W 导出表存在 keys=['params', 'summary']
++PASS V-K2-ZARC-W summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS V-K2-ZARC-W params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS V-K2-ZARC-W JSON 可序列化 json ok
++PASS 旧 X 显式 legacy 映射 spec=R + (R|(Q+Ws)) + (R|Q)
++PASS 旧 X legacy 字段完整 missing=[]
++PASS 旧 X legacy 参数映射唯一 n=9 index_unique=9
++PASS 旧 X spec 保留 R + (R|(Q+Ws)) + (R|Q)
++PASS 旧 X 参数映射唯一 n=9
++PASS 旧 X 兼容 导出表存在 keys=['params', 'summary']
++PASS 旧 X 兼容 summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS 旧 X 兼容 params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS 旧 X 导出 circuit_spec 走 legacy export=R + (R|(Q+Ws)) + (R|Q) legacy=R + (R|(Q+Ws)) + (R|Q)
++PASS 旧 V 不套 X 映射 legacy=None
++PASS 旧 V 兼容 导出表存在 keys=['params', 'summary']
++PASS 旧 V 兼容 summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++PASS 旧 V 兼容 params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
++TOTAL samples 4 OUT D:\bmdrt_fit\tools\test_result_meta_output.json
+diff --git a/tools/test_x_signature_indices.py b/tools/test_x_signature_indices.py
+new file mode 100644
+index 0000000..8512f74
+--- /dev/null
++++ b/tools/test_x_signature_indices.py
+@@ -0,0 +1,116 @@
++# -*- coding: utf-8 -*-
++"""X 多起点规范化索引回归：特殊弧编号与扩散编号必须分离。
++
++只做索引/向量级断言，不跑拟合、不跑 101/14 条基准。
++"""
++from __future__ import annotations
++
++import json
++import sys
++from pathlib import Path
++
++import numpy as np
++
++ROOT = Path(__file__).resolve().parents[1]
++for _cand in (ROOT / 'panel', ROOT / 'app' / 'panel'):
++    if (_cand / 'fit_engine.py').is_file():
++        sys.path.insert(0, str(_cand))
++        break
++sys.path.insert(0, str(ROOT))
++
++import fit_engine as fe  # noqa: E402
++import x_family as xf  # noqa: E402
++
++OUT = Path(__file__).resolve().parent / 'x_signature_test_results.json'
++
++
++def make_p(md):
++    pn = list(md['param_names'])
++    sp = int(md['special_arc'])
++    ds = xf.diffusion_param_suffix(pn)
++    vals = {}
++    for nm in pn:
++        if nm == 'Rs':
++            vals[nm] = 8.0
++        elif nm.startswith('R') and nm[1:].isdigit():
++            vals[nm] = 10.0 + int(nm[1:])
++        elif nm.startswith('Q') and nm[1:].isdigit():
++            i = int(nm[1:])
++            tau = 0.01 * 10 ** i
++            nn = vals.get(f'n{i}', 0.8)
++            vals[nm] = tau ** nn / vals.get(f'R{i}', 10.0)
++        elif nm.startswith('n') and nm[1:].isdigit():
++            vals[nm] = min(0.95, 0.75 + 0.02 * int(nm[1:]))
++        elif nm in (f'sigma{ds}', f'Rws{ds}', f'Rw{ds}',
++                    f'taus{ds}', f'taud{ds}'):
++            vals[nm] = 5.0
++    return np.array([vals[nm] for nm in pn], float), pn, ds
++
++
++def main():
++    rows = []
++    n_fail = 0
++    for nm in fe.X_MODELS:
++        md = fe.MODELS[nm]
++        special, normal = fe._x_signature_indices(nm)
++        pn = list(md['param_names'])
++        covered = special + [i for g in normal for i in g]
++        ok_cover = (len(covered) == len(pn) and len(set(covered)) == len(pn)
++                    and sorted(covered) == list(range(len(pn))))
++
++        p, _, ds = make_p(md)
++        c0 = fe._x_canon(p, nm)
++        ok_len = len(c0) == len(p)
++
++        diff_names = [x for x in ('sigma', 'Rws', 'Rwo', 'taus', 'taud', 'Rw', 'Aw')
++                      if f'{x}{ds}' in pn]
++        ok_diff = False
++        diff_pos = None
++        if diff_names:
++            dn = f'{diff_names[0]}{ds}'
++            idx = pn.index(dn)
++            p2 = p.copy()
++            p2[idx] *= 2.0
++            c2 = fe._x_canon(p2, nm)
++            changed = np.flatnonzero(c2 != c0)
++            diff_pos = special.index(idx) if idx in special else None
++            ok_diff = (len(changed) == 1 and diff_pos is not None
++                       and int(changed[0]) == int(diff_pos))
++
++        ok_swap = True
++        swapped = False
++        if len(normal) >= 2:
++            swapped = True
++            p3 = p.copy()
++            for col in range(3):
++                a, b = normal[0][col], normal[1][col]
++                p3[a], p3[b] = p3[b], p3[a]
++            c3 = fe._x_canon(p3, nm)
++            ok_swap = bool(np.allclose(c3, c0, rtol=1e-12, atol=0.0))
++
++        ok = bool(ok_cover and ok_len and ok_diff and ok_swap)
++        n_fail += (not ok)
++        rows.append(dict(model=nm, K=md['K'], topology=md['topology'],
++                         diffusion=md['diffusion'], special_arc=md['special_arc'],
++                         diffusion_suffix=ds, n_param=len(pn),
++                         n_canon=len(c0), covered_once=ok_cover,
++                         diffusion_changes_only_one=ok_diff,
++                         diffusion_canon_pos=diff_pos,
++                         normal_swap_invariant=ok_swap,
++                         swap_tested=swapped,
++                         pass_=ok))
++        print(('PASS' if ok else 'FAIL'), nm,
++              f'K={md["K"]} {md["topology"]} {md["diffusion"]} '
++              f'sp={md["special_arc"]} ds={ds} n={len(pn)} '
++              f'cover={ok_cover} diff={ok_diff} swap={ok_swap}')
++
++    OUT.write_text(json.dumps(dict(n_cases=len(rows), n_fail=n_fail,
++                                   rows=rows), ensure_ascii=False, indent=1),
++                   encoding='utf-8')
++    print('TOTAL', len(rows), 'FAIL', n_fail, 'OUT', OUT)
++    if n_fail:
++        raise SystemExit(1)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/tools/x_signature_test_results.json b/tools/x_signature_test_results.json
+new file mode 100644
+index 0000000..941c5fe
+--- /dev/null
++++ b/tools/x_signature_test_results.json
+@@ -0,0 +1,582 @@
++{
++ "n_cases": 36,
++ "n_fail": 0,
++ "rows": [
++  {
++   "model": "X-PALL-K1-ZARC-W",
++   "K": 1,
++   "topology": "PALL",
++   "diffusion": "W",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 5,
++   "n_canon": 5,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K1-ZARC-Ws",
++   "K": 1,
++   "topology": "PALL",
++   "diffusion": "Ws",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 6,
++   "n_canon": 6,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K1-ZARC-Wo",
++   "K": 1,
++   "topology": "PALL",
++   "diffusion": "Wo",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 6,
++   "n_canon": 6,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K2-ZARC-W",
++   "K": 2,
++   "topology": "PALL",
++   "diffusion": "W",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 8,
++   "n_canon": 8,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K2-ZARC-Ws",
++   "K": 2,
++   "topology": "PALL",
++   "diffusion": "Ws",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 9,
++   "n_canon": 9,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K2-ZARC-Wo",
++   "K": 2,
++   "topology": "PALL",
++   "diffusion": "Wo",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 9,
++   "n_canon": 9,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K3-ZARC-W",
++   "K": 3,
++   "topology": "PALL",
++   "diffusion": "W",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 11,
++   "n_canon": 11,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K3-ZARC-Ws",
++   "K": 3,
++   "topology": "PALL",
++   "diffusion": "Ws",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 12,
++   "n_canon": 12,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K3-ZARC-Wo",
++   "K": 3,
++   "topology": "PALL",
++   "diffusion": "Wo",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 12,
++   "n_canon": 12,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K4-ZARC-W",
++   "K": 4,
++   "topology": "PALL",
++   "diffusion": "W",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 14,
++   "n_canon": 14,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K4-ZARC-Ws",
++   "K": 4,
++   "topology": "PALL",
++   "diffusion": "Ws",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 15,
++   "n_canon": 15,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-PALL-K4-ZARC-Wo",
++   "K": 4,
++   "topology": "PALL",
++   "diffusion": "Wo",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 15,
++   "n_canon": 15,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K1-ZARC-W",
++   "K": 1,
++   "topology": "QSER",
++   "diffusion": "W",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 5,
++   "n_canon": 5,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K1-ZARC-Ws",
++   "K": 1,
++   "topology": "QSER",
++   "diffusion": "Ws",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 6,
++   "n_canon": 6,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K1-ZARC-Wo",
++   "K": 1,
++   "topology": "QSER",
++   "diffusion": "Wo",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 6,
++   "n_canon": 6,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K2-ZARC-W",
++   "K": 2,
++   "topology": "QSER",
++   "diffusion": "W",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 8,
++   "n_canon": 8,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K2-ZARC-Ws",
++   "K": 2,
++   "topology": "QSER",
++   "diffusion": "Ws",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 9,
++   "n_canon": 9,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K2-ZARC-Wo",
++   "K": 2,
++   "topology": "QSER",
++   "diffusion": "Wo",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 9,
++   "n_canon": 9,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K3-ZARC-W",
++   "K": 3,
++   "topology": "QSER",
++   "diffusion": "W",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 11,
++   "n_canon": 11,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K3-ZARC-Ws",
++   "K": 3,
++   "topology": "QSER",
++   "diffusion": "Ws",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 12,
++   "n_canon": 12,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K3-ZARC-Wo",
++   "K": 3,
++   "topology": "QSER",
++   "diffusion": "Wo",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 12,
++   "n_canon": 12,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K4-ZARC-W",
++   "K": 4,
++   "topology": "QSER",
++   "diffusion": "W",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 14,
++   "n_canon": 14,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K4-ZARC-Ws",
++   "K": 4,
++   "topology": "QSER",
++   "diffusion": "Ws",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 15,
++   "n_canon": 15,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 4,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-QSER-K4-ZARC-Wo",
++   "K": 4,
++   "topology": "QSER",
++   "diffusion": "Wo",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 15,
++   "n_canon": 15,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 5,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K1-ZARC-W",
++   "K": 1,
++   "topology": "RSER",
++   "diffusion": "W",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 5,
++   "n_canon": 5,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K1-ZARC-Ws",
++   "K": 1,
++   "topology": "RSER",
++   "diffusion": "Ws",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 6,
++   "n_canon": 6,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K1-ZARC-Wo",
++   "K": 1,
++   "topology": "RSER",
++   "diffusion": "Wo",
++   "special_arc": 1,
++   "diffusion_suffix": 1,
++   "n_param": 6,
++   "n_canon": 6,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 3,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K2-ZARC-W",
++   "K": 2,
++   "topology": "RSER",
++   "diffusion": "W",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 8,
++   "n_canon": 8,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K2-ZARC-Ws",
++   "K": 2,
++   "topology": "RSER",
++   "diffusion": "Ws",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 9,
++   "n_canon": 9,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K2-ZARC-Wo",
++   "K": 2,
++   "topology": "RSER",
++   "diffusion": "Wo",
++   "special_arc": 2,
++   "diffusion_suffix": 1,
++   "n_param": 9,
++   "n_canon": 9,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 3,
++   "normal_swap_invariant": true,
++   "swap_tested": false,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K3-ZARC-W",
++   "K": 3,
++   "topology": "RSER",
++   "diffusion": "W",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 11,
++   "n_canon": 11,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K3-ZARC-Ws",
++   "K": 3,
++   "topology": "RSER",
++   "diffusion": "Ws",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 12,
++   "n_canon": 12,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K3-ZARC-Wo",
++   "K": 3,
++   "topology": "RSER",
++   "diffusion": "Wo",
++   "special_arc": 3,
++   "diffusion_suffix": 1,
++   "n_param": 12,
++   "n_canon": 12,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 3,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K4-ZARC-W",
++   "K": 4,
++   "topology": "RSER",
++   "diffusion": "W",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 14,
++   "n_canon": 14,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K4-ZARC-Ws",
++   "K": 4,
++   "topology": "RSER",
++   "diffusion": "Ws",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 15,
++   "n_canon": 15,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 2,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  },
++  {
++   "model": "X-RSER-K4-ZARC-Wo",
++   "K": 4,
++   "topology": "RSER",
++   "diffusion": "Wo",
++   "special_arc": 4,
++   "diffusion_suffix": 1,
++   "n_param": 15,
++   "n_canon": 15,
++   "covered_once": true,
++   "diffusion_changes_only_one": true,
++   "diffusion_canon_pos": 3,
++   "normal_swap_invariant": true,
++   "swap_tested": true,
++   "pass_": true
++  }
++ ]
++}
+\ No newline at end of file
