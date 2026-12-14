@@ -60,22 +60,42 @@ def draw_ok(rec, q):
 
     做法：把 params.spec 移除（模拟生产链路里 params 本身不带 spec 的
     情况），只把 result_meta 放进传参视图——这正是 server.py 现在做的。
-    若 draw_circuit 回退去猜模型名/参数名，这里会画不出自定义 spec。
+    再 hook circuit_draw._draw_custom 捕获它**实际收到**的电路串：
+    若 draw_circuit 回退到按模型名的通用画法（没走 _draw_custom），
+    captured 为空，断言失败——测试不会因「画了个近似图」而误判成功。
     """
+    import circuit_draw as cd
     meta = q.get('result_meta') or {}
     view = {k: v for k, v in (q.get('params') or {}).items()
             if k != 'spec'}
     view['result_meta'] = meta
-    fig, ax = plt.subplots(figsize=(6, 3))
-    draw_circuit(ax, q['model'], view)
-    fig.canvas.draw()
-    plt.close(fig)
-    spec = meta.get('circuit_spec') or ''
+    captured = []
+    _orig = cd._draw_custom
+
+    def _spy(ax_, spec_, *a, **kw):
+        captured.append(str(spec_))
+        return _orig(ax_, spec_, *a, **kw)
+
+    cd._draw_custom = _spy
+    try:
+        fig, ax = plt.subplots(figsize=(6, 3))
+        draw_circuit(ax, q['model'], view)
+        fig.canvas.draw()
+        plt.close(fig)
+    finally:
+        cd._draw_custom = _orig
+    expect = meta.get('circuit_spec') or ''
     check(f"电路图消费 spec {q['model']}（params.spec 已移除）",
-          bool(spec), f'spec={spec}')
+          bool(expect), f'spec={expect}')
     check(f"电路图视图无 params.spec {q['model']}",
           'spec' not in view, 'spec removed')
-    return spec
+    check(f"电路图实际走 _draw_custom {q['model']}",
+          len(captured) == 1, f'captured={captured}')
+    check(f"电路图实际电路串等于 result_meta {q['model']}",
+          captured and captured[0] == expect,
+          f"got={captured[0] if captured else None} "
+          f"expect={expect}")
+    return expect
 
 
 def export_ok(rec, label):
@@ -145,6 +165,10 @@ def main():
                   top_meta.get('decision') is not None
                   and top_meta['decision'].get('chosen') == ch_name,
                   str(top_meta.get('decision'))[:120])
+        # P2-2：新结果的 source_commit 必须记录当前拟合代码版本。
+        check(f'{name} 新结果 source_commit 为当前版本',
+              q['result_meta']['source_commit'] not in ('', 'unknown'),
+              q['result_meta']['source_commit'])
         exported = export_ok(rec, name)
         check(f'{name} JSON 可序列化',
               'result_meta' in json.loads(json.dumps(rec, default=str)),
@@ -177,6 +201,23 @@ def main():
         check('旧 X 参数映射唯一',
               len(legacy_meta['legacy_param_map']) == len(mapping),
               f'n={len(mapping)}')
+    # P2-2：旧 X 无历史 commit 证据时，source_commit 不得冒充当前版本。
+    cur_commit = (meta_now or {}).get('source_commit')
+    check('旧 X 无历史 commit 时 source_commit=unknown',
+          legacy_meta['source_commit'] == 'unknown'
+          and legacy_meta['source_commit'] != cur_commit,
+          f"legacy={legacy_meta['source_commit']} current={cur_commit}")
+    check('旧 X 转换程序版本另记字段',
+          legacy_meta.get('meta_generated_by') == fe.source_commit(),
+          str(legacy_meta.get('meta_generated_by')))
+    # 有历史 commit 证据时原样保留
+    _params_hist = dict(old_params, source_commit='abc1234hist')
+    _m2, _meta2 = fe.legacy_result_meta('X-QSER-K2-ZARC-Ws', _params_hist)
+    check('旧 X 有历史 commit 时原样保留',
+          _meta2['source_commit'] == 'abc1234hist',
+          _meta2['source_commit'])
+    check('旧 X mapped 不含 spec 键', 'spec' not in _m2,
+          f'keys={sorted(_m2)}')
     # 修订2：直接检查旧 X 导出后的参数列名与数值 = mapped 规范名/值，
     # 而不是只看 legacy 元数据存在。原始记录不得被原地修改。
     raw_before = json.loads(json.dumps(old_rec, default=str))
@@ -215,6 +256,12 @@ def main():
     check('旧 X 原始记录未被原地修改',
           json.loads(json.dumps(old_rec, default=str)) == raw_before,
           'record unchanged')
+    # P2-2：legacy_result_meta 不得原地改写传入的 params 字典。
+    _probe = {'R1': 1.0, 'spec': 'X'}
+    _p_copy = dict(_probe)
+    fe.legacy_result_meta('X-QSER-K2-ZARC-Ws', _probe)
+    check('legacy_result_meta 不改写入参', _probe == _p_copy,
+          f'before={_p_copy} after={_probe}')
 
     # 旧 V 结果：无 legacy，但不得按 X 新编号解释，也不得崩溃。
     old_v = json.loads(json.dumps(recs[3], default=str))

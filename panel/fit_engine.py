@@ -908,11 +908,24 @@ def legacy_result_meta(model, params):
     if md.get('family') != 'X' or not leg:
         return params, None
     mapping = dict(leg.get('param_map') or {})
-    mapped = {mapping.get(k, k): v for k, v in (params or {}).items()}
+    # 'spec' 是电路串元数据，不属于元件参数，不参与参数名映射；
+    # 'source_commit' 是历史来源证据（上面已单独读取），同样不进参数表。
+    mapped = {}
+    for k, v in (params or {}).items():
+        if k in ('spec', 'source_commit'):
+            continue
+        mapped[mapping.get(k, k)] = v
     meta = _result_meta(model, md, decision=None)
     meta['circuit_spec'] = str(leg.get('circuit') or '')
     meta['legacy'] = True
     meta['legacy_param_map'] = mapping
+    # 来源语义（2026-12-14 审查）：旧结果不是当前代码拟合出来的，
+    # 不得把当前运行代码的 source_commit 冒充成旧拟合的代码版本。
+    # 原始记录里带历史 commit 证据时原样保留；没有证据就写 unknown。
+    # 当前转换程序版本另记在 meta_generated_by 字段，不与拟合来源混淆。
+    _hist = (params or {}).get('source_commit') if isinstance(params, dict) else None
+    meta['source_commit'] = str(_hist) if _hist else 'unknown'
+    meta['meta_generated_by'] = source_commit()
     return mapped, meta
 
 
