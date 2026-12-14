@@ -212,8 +212,8 @@ TOTAL 19/19 PASS
 
 | 仓库 | 提交 | 说明 |
 |---|---|---|
-| 主库 `bmdrt_fit` | **`__MAIN_P4_SHA__`** | P4 最终独立审查整改：`tools/verify_p4_e2e.py` 指标修订（truth_competition/topo/param_class/quality_flags）+ 重跑 `tools/p4_e2e_results.json` + 报告 3 份（已推送 `a98281e..__MAIN_P4_SHA__`） |
-| 绿色版 `LS拟合绿色版` | **`__GREEN_P4_SHA__`** | 同步：`tools/verify_p4_e2e.py`（LF，与主库同哈希）+ 重跑 `tools/p4_e2e_results.json` + 报告 3 份（已推送 `aadcd67..__GREEN_P4_SHA__`） |
+| 主库 `bmdrt_fit` | **`4ac2b36`** | P4 最终独立审查整改：`tools/verify_p4_e2e.py` 指标修订（truth_competition/topo/param_class/quality_flags）+ 重跑 `tools/p4_e2e_results.json` + 报告 3 份（已推送 `a98281e..4ac2b36`） |
+| 绿色版 `LS拟合绿色版` | **`44233c3`** | 同步：`tools/verify_p4_e2e.py`（LF，与主库同哈希）+ 重跑 `tools/p4_e2e_results.json` + 报告 3 份（已推送 `aadcd67..44233c3`） |
 
 ### 4.3.3 第三轮后仍遗留
 
