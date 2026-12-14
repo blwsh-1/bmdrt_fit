@@ -1,0 +1,142 @@
+{
+ "repo": "bmdrt_fit",
+ "commit": "714624a9f435e7c59b7615b8f71fa8ecb96731e3",
+ "seed": 20261214,
+ "budget": {
+  "n_starts": 2,
+  "pool": "VX",
+  "auto": "server default"
+ },
+ "input_hash": "3bdc83641c4638c2",
+ "elapsed_s": 89.2,
+ "n_pass": 21,
+ "n_total": 21,
+ "results": [
+  {
+   "section": "service",
+   "check": "服务健康",
+   "pass_": true,
+   "detail": "port=8901"
+  },
+  {
+   "section": "service",
+   "check": "导入 4 条合成谱",
+   "pass_": true,
+   "detail": "n=4"
+  },
+  {
+   "section": "service",
+   "check": "UI 模型列表 VX 与引擎展开一致",
+   "pass_": true,
+   "detail": "api=54 engine=54"
+  },
+  {
+   "section": "service",
+   "check": "提交 VX 拟合任务（auto=True）",
+   "pass_": true,
+   "detail": "{'ok': True, 'id': 'f6884d73'}"
+  },
+  {
+   "section": "service",
+   "check": "拟合任务完成",
+   "pass_": true,
+   "detail": "state=done"
+  },
+  {
+   "section": "service",
+   "check": "4 条结果落盘",
+   "pass_": true,
+   "detail": "n=4"
+  },
+  {
+   "section": "service",
+   "check": "P4-V-K2-W chosen/winner 语义存在",
+   "pass_": true,
+   "detail": "chosen=X-RSER-K1-ZARC-W winner=X-RSER-K1-ZARC-W"
+  },
+  {
+   "section": "service",
+   "check": "P4-V-K2-W decide() 实际运行（非用户指定）",
+   "pass_": true,
+   "detail": "reason="
+  },
+  {
+   "section": "service",
+   "check": "P4-PALL-K2-W chosen/winner 语义存在",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC winner=V-K1-RC"
+  },
+  {
+   "section": "service",
+   "check": "P4-PALL-K2-W decide() 实际运行（非用户指定）",
+   "pass_": true,
+   "detail": "reason="
+  },
+  {
+   "section": "service",
+   "check": "P4-QSER-K2-W chosen/winner 语义存在",
+   "pass_": true,
+   "detail": "chosen=X-QSER-K1-ZARC-W winner=X-QSER-K1-ZARC-W"
+  },
+  {
+   "section": "service",
+   "check": "P4-QSER-K2-W decide() 实际运行（非用户指定）",
+   "pass_": true,
+   "detail": "reason="
+  },
+  {
+   "section": "service",
+   "check": "P4-RSER-K2-W chosen/winner 语义存在",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC winner=V-K1-RC"
+  },
+  {
+   "section": "service",
+   "check": "P4-RSER-K2-W decide() 实际运行（非用户指定）",
+   "pass_": true,
+   "detail": "reason="
+  },
+  {
+   "section": "service",
+   "check": "候选页含 X 候选",
+   "pass_": true,
+   "detail": "keys=['ok', 'id', 'name', 'potential_V', 'reason', 'rows']"
+  },
+  {
+   "section": "service",
+   "check": "电路图端点返回 PNG",
+   "pass_": true,
+   "detail": "31624 bytes"
+  },
+  {
+   "section": "service",
+   "check": "summary CSV 含元数据列",
+   "pass_": true,
+   "detail": "3424 bytes"
+  },
+  {
+   "section": "service",
+   "check": "params CSV 含元数据列",
+   "pass_": true,
+   "detail": "49175 bytes"
+  },
+  {
+   "section": "service",
+   "check": "summary+params xlsx 生成",
+   "pass_": true,
+   "detail": "37740 bytes"
+  },
+  {
+   "section": "service",
+   "check": "旧 X legacy 映射可用",
+   "pass_": true,
+   "detail": "spec=R + (R|(Q+Ws)) + (R|Q)"
+  },
+  {
+   "section": "service",
+   "check": "旧 X mapped 规范名齐全",
+   "pass_": true,
+   "detail": "keys=['Q1', 'Q2', 'R1', 'R2', 'Rs', 'Rws1', 'n1', 'n2', 'taus1']"
+  }
+ ]
+}

@@ -150,9 +150,11 @@ def main():
               vx_names == exp_vx and len(vx_names) == len(exp_vx),
               f'api={len(vx_names)} engine={len(exp_vx)}')
 
-        # ---- 拟合：VX 池、小预算 ----
-        job = http_post('/api/fit', dict(ids=ids, models=['VX'], n_starts=2))
-        check('service', '提交 VX 拟合任务', job.get('ok') and job.get('id'),
+        # ---- 拟合：VX 池、小预算；显式传 auto=True 确保走生产 decide() ----
+        job = http_post('/api/fit', dict(ids=ids, models=['VX'], n_starts=2,
+                                         auto=True))
+        check('service', '提交 VX 拟合任务（auto=True）',
+              job.get('ok') and job.get('id'),
               str(job)[:120])
         jid = job['id']
         for _ in range(240):
@@ -164,7 +166,7 @@ def main():
               st.get('ok') and st['job'].get('state') == 'done',
               f"state={st.get('job', {}).get('state')}")
 
-        # ---- 结果 / 候选 / chosen 语义 ----
+        # ---- 结果 / 候选 / chosen 语义（审查修订：检查决策链真实性） ----
         res = json.loads(http_get('/api/results').decode('utf-8'))
         rows = {r['id']: r for r in res.get('results') or []}
         check('service', '4 条结果落盘', len(rows) >= 4, f'n={len(rows)}')
@@ -173,6 +175,12 @@ def main():
             check('service', f'{sid} chosen/winner 语义存在',
                   r and r.get('chosen') and r.get('winner') is not None,
                   f"chosen={r and r.get('chosen')} winner={r and r.get('winner')}")
+            # 检查决策链是否实际运行（非用户指定）
+            dec = r.get('dec') or {}
+            reason = dec.get('reason', '')
+            check('service', f'{sid} decide() 实际运行（非用户指定）',
+                  reason != '用户指定',
+                  f"reason={reason[:80]}")
         cand = json.loads(http_get('/api/candidates', id=cases[1][0]).decode('utf-8'))
         check('service', '候选页含 X 候选',
               any(str(c.get('model', '')).startswith('X-')

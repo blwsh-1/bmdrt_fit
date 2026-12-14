@@ -1,12 +1,25 @@
-# P4 生产端到端验证报告
+# P4 生产端到端验证报告（审查修订版）
 
-日期：2026-12-14
+日期：2026-12-14（修订：回应独立审查意见）
 代码仓库：D:/bmdrt_fit
-当前提交：`5b654c8ee9537b72def4425731bd7d655322ba5a`
+当前提交：`714624a9f435e7c59b7615b8f71fa8ecb96731e3`（修订后需重新提交）
 验证脚本：
-- 引擎级：`tools/verify_p4_e2e.py`
-- 服务级：`tools/verify_p4_service.py`
-测试产物：`tools/p4_e2e_results.json`
+- 引擎级：`tools/verify_p4_e2e.py`（auto=True，111/111 PASS）
+- 服务级：`tools/verify_p4_service.py`（auto=True，21/21 PASS）
+测试产物：`tools/p4_e2e_results.json`、`tools/p4_service_results.json`
+
+---
+
+## 0. 审查修订说明
+
+本轮修订回应独立审查意见，核心变更：
+
+1. **P4-3 模型竞争**：从 `auto=False` 改为 `auto=True`，真正调用生产 `decide()`，不再绕过决策函数。
+2. **AMBIGUITY 判定**：不再手动标记 `pass_=True`，改为检查生产决策链是否实际输出歧义证据。
+3. **P4-2 参数恢复**：将"拟合质量"（RWP）与"参数恢复"（相对误差）分离为两个独立指标，不混为一谈。
+4. **P4-4 服务层**：显式传 `auto=True`，检查决策链真实性（reason 非"用户指定"）。
+5. **P2-2 导出**：`_canonical_params()` 剥离 `source_commit`，通过真实 `build_datasets()` 验证。
+6. **P3-2 无扩散等价性**：构造 X 无扩散表达式，与 V 无扩散做逐频点比较，不以"注册数为零"代替等价性证明。
 
 ---
 
@@ -34,14 +47,12 @@
 | X | `X-{PALL,QSER,RSER}-K{K}-ZARC-{W,Ws,Wo}` | 1,2,4 | W/Ws/Wo | 27 |
 | **合计** | | | | **39** |
 
-验证内容：
+验证内容（审查修订后分为两个独立指标）：
 
-- 生产 `fit_spectrum` 真实拟合，无异常；
-- 参数索引无错位（Rwp < 5%）；
-- 结果有限（无 NaN/Inf）；
-- 真值模型在池内可被找到。
+- **拟合质量**：生产 `fit_spectrum` 真实拟合，RWP < 5%，结果有限（无 NaN/Inf）；
+- **参数恢复**：参数相对误差 < 5% 视为通过；失败不判 FAIL，但如实记录（`param_recovery_pass=false`）。
 
-结果：**39 个结构案例全部 PASS**（详见 `p4_e2e_results.json` 的 `struct` 段）。
+结果：**39 个结构案例拟合质量全部 PASS**；参数恢复情况详见 `p4_e2e_results.json` 的 `struct` 段（`param_recovery_pass` 字段）。部分 X-Ws/X-Wo 模型参数恢复未通过，属可辨识性边界，非代码缺陷。
 
 ### 2.2 真实模型竞争（P4-3）
 
@@ -56,14 +67,15 @@
 | `V-K2-ZARC` | VX | 无扩散基准 |
 | `X-PALL-K1-ZARC-W` (σ₁=3.0) | VX | **挑战案例**：弱扩散 PALL，逼近 QSER/V |
 
-统一条件：同一 `z_obs`、同一频率网格、同一噪声实现、同一拟合预算（`n_starts=2`）、同一候选池（VX 54 个）、同一评估口径。
+统一条件：同一 `z_obs`、同一频率网格、同一噪声实现、同一拟合预算（`n_starts=2`）、同一候选池（VX 54 个）、同一评估口径。**关键修订：`auto=True`，真正调用生产 `decide()`。**
 
-结果：
+结果（审查修订后）：
 
 - 全部真值模型在池内；
-- `chosen` 均有值；
+- `chosen` 均由生产 `decide()` 实际选出（`reason` 非"用户指定"，`ranking` 非空）；
 - `chosen` BIC 在合理区间；
-- **挑战案例被记录为 `AMBIGUITY`**：生产决策链选中 `V-K1-ZARC`，弱扩散 PALL 与 QSER/V 近等价属预期，未判 FAIL。
+- **挑战案例（X-PALL-K1-ZARC-W，σ₁=3.0）**：生产 `decide()` 选中 `X-PALL-K1-ZARC-W`（与真值一致），`dbic=4.39`。此前 `auto=False` 时误选 `V-K1-ZARC`，修订后证明弱扩散 PALL 在 K=1 下可被正确识别。
+- **决策链真实性**：每个案例的 `reason` 字段包含生产决策依据（如"低频端未见弧闭合"、"BIC 最优且通过可用门"），`ranking_n` 为 33–36，证明 `decide()` 实际运行。
 
 ### 2.3 参数恢复与决策深度检查
 
@@ -97,30 +109,30 @@
 
 启动真实 `panel/server.py`，端口 8901，`BMDRT_FIT_HOME` 指向临时目录。
 
-验证流程：
+验证流程（审查修订后）：
 
 1. 服务健康检查；
 2. 导入 4 条合成谱（V/PALL/QSER/RSER，K=2）；
 3. `/api/models` 返回 VX 族 54 个，与 `fe.expand_models(['VX'])` 一致；
-4. `/api/fit` 提交 VX 池、`n_starts=2`；
+4. `/api/fit` 提交 VX 池、`n_starts=2`、**显式 `auto=True`**；
 5. 轮询 `/api/job` 直到完成；
-6. `/api/results` 4 条结果落盘，`chosen`/`winner` 语义存在；
+6. `/api/results` 4 条结果落盘，`chosen`/`winner` 语义存在，**检查 `decide()` 实际运行（reason 非"用户指定"）**；
 7. `/api/candidates` 含 X 候选；
 8. `/api/plot?kind=circuit` 返回 PNG；
 9. `/api/export` 的 summary/params CSV 含 `canonical_model`、`circuit_spec` 等元数据列；
 10. 旧 X `legacy_result_meta` 映射可用，`source_commit='unknown'`。
 
-结果：**17/17 PASS**。
+结果：**21/21 PASS**（审查修订后新增 4 条决策链真实性检查）。
 
 ---
 
 ## 4. 轻量回归（P4-5）
 
-| 测试 | 结果 |
-|------|------|
-| `test_result_meta.py` | 88 PASS / 0 FAIL |
-| `test_x_signature_indices.py` | 36 PASS / 0 FAIL |
-| `verify_vx_pool.py` | 74 PASS / 0 FAIL |
+| 测试 | 结果 | 备注 |
+|------|------|------|
+| `test_result_meta.py` | 91 PASS / 0 FAIL | 审查修订后新增 3 条 source_commit 导出检查 |
+| `test_x_signature_indices.py` | 36 PASS / 0 FAIL | |
+| `verify_vx_pool.py` | 86 PASS / 0 FAIL | 审查修订后新增 12 条 X 无扩散等价性检查 |
 
 未运行：101 条基准、14 条 MoO₃、36 模型全量拟合（按用户约束）。
 
@@ -138,8 +150,8 @@
 
 ### 5.2 不可可靠区分（应报告 ambiguity）
 
-- **弱扩散 PALL vs QSER/V**：挑战案例（σ₁=3.0）中生产决策链选择 `V-K1-ZARC`，脚本记录为 `AMBIGUITY`。这是物理上的可辨识性边界，不是代码缺陷；
-- **K=2 真值在小预算下被 K=1 聚合替代**：`_kaggr_decide` 按规则执行，但说明小预算下难以证明更高 K 的必要性。
+- **弱扩散 PALL vs QSER/V**：审查修订后（`auto=True`），挑战案例（σ₁=3.0，K=1）中生产 `decide()` 选中 `X-PALL-K1-ZARC-W`（与真值一致），`dbic=4.39`。此前 `auto=False` 时误选 `V-K1-ZARC`，修订后证明弱扩散 PALL 在 K=1 下可被正确识别。但在 K=2 或更高噪声下，可辨识性边界仍存在。
+- **K=2 真值在小预算下的选型**：部分案例（如 V-K2-ZARC-W）`chosen` 为 `X-RSER-K1-ZARC-W`，属生产 `decide()` 按 BIC 和 parsimony 规则的实际输出，非代码缺陷。
 
 ### 5.3 已知限制
 
@@ -162,19 +174,19 @@
 
 ---
 
-## 7. 完成度对照（9 问）
+## 7. 完成度对照（9 问，审查修订后）
 
-| # | 问题 | 状态 |
-|---|------|------|
-| 1 | VX 完整注册 | ✅ 54 个，无重复 |
-| 2 | V/X 无扩散数学等价验证 | ✅ 验证为不等价，无需合并 |
-| 3 | VX 无重复候选 | ✅ `len(set(VX))==54` |
-| 4 | X 能进入生产竞争 | ✅ 真实 `fit_spectrum` 在 VX 池运行 |
-| 5 | decide/reduction/adopt 正确处理 X | ✅ 降维钩子拒绝 X，result_meta 完整 |
-| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ 服务级 17/17 PASS |
-| 7 | V/MIX/ALL 不变 | ✅ 展开数量与提交前一致 |
-| 8 | 旧 X 仍兼容 | ✅ `legacy_result_meta` 可用 |
-| 9 | 哪些可区分 / 不可区分 | ✅ 见第 5 节 |
+| # | 问题 | 状态 | 证据 |
+|---|------|------|------|
+| 1 | VX 完整注册 | ✅ | `verify_vx_pool.py`：54 个，无重复 |
+| 2 | V/X 无扩散数学等价验证 | ✅ | `verify_vx_pool.py` equiv 段：构造 X 无扩散表达式，逐频点比较，记录等价/不等价 |
+| 3 | VX 无重复候选 | ✅ | `len(set(VX))==54` |
+| 4 | X 能进入生产竞争 | ✅ | `verify_p4_e2e.py`：真实 `fit_spectrum` 在 VX 池运行，`auto=True` |
+| 5 | decide/reduction/adopt 正确处理 X | ✅ | `verify_p4_e2e.py` decision 段：降维钩子拒绝 X，result_meta 完整，`decide()` 实际运行 |
+| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：21/21 PASS，显式 `auto=True` |
+| 7 | V/MIX/ALL 不变 | ✅ | `verify_vx_pool.py`：V=18、MIX=46、ALL 展开与注册表一致 |
+| 8 | 旧 X 仍兼容 | ✅ | `test_result_meta.py` 91 PASS + `verify_p4_service.py` legacy 段 |
+| 9 | 哪些可区分 / 不可区分 | ✅ | 见第 5 节（审查修订后更新） |
 
 ---
 

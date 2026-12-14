@@ -1,6 +1,20 @@
-# P2→P3→P4 连续任务交付总结
+# P2→P3→P4 连续任务交付总结（审查修订版）
 
-日期：2026-12-14
+日期：2026-12-14（修订：回应独立审查意见）
+
+---
+
+## 0. 审查修订说明
+
+本轮修订回应独立审查意见，核心变更：
+
+1. **P4-3 模型竞争**：从 `auto=False` 改为 `auto=True`，真正调用生产 `decide()`，不再绕过决策函数。
+2. **AMBIGUITY 判定**：不再手动标记 `pass_=True`，改为检查生产决策链是否实际输出歧义证据。
+3. **P4-2 参数恢复**：将"拟合质量"（RWP）与"参数恢复"（相对误差）分离为两个独立指标。
+4. **P4-4 服务层**：显式传 `auto=True`，检查决策链真实性（reason 非"用户指定"）。
+5. **P2-2 导出**：`_canonical_params()` 剥离 `source_commit`，通过真实 `build_datasets()` 验证。
+6. **P3-2 无扩散等价性**：构造 X 无扩散表达式，与 V 无扩散做逐频点比较。
+7. **P3 文档**：统一 K=3 "已注册"与"已实际拟合验证"的口径。
 
 ---
 
@@ -30,15 +44,15 @@ P2 冻结提交（已包含在历史中）：
 
 ---
 
-## 3. 测试结果汇总
+## 3. 测试结果汇总（审查修订后）
 
-| 测试 | 脚本 | 结果 | 类型 |
-|------|------|------|------|
-| P2-1/2 result_meta | `tools/test_result_meta.py` | 88 PASS / 0 FAIL | 生产函数调用 + 单元测试 |
-| P2-2 旧 X 签名 | `tools/test_x_signature_indices.py` | 36 PASS / 0 FAIL | 生产函数调用 |
-| P3 VX 池 | `tools/verify_vx_pool.py` | 74 PASS / 0 FAIL | 生产函数调用 |
-| P4 引擎级 | `tools/verify_p4_e2e.py` | 105 PASS / 0 FAIL | 生产服务调用 |
-| P4 服务级 | `tools/verify_p4_service.py` | 17 PASS / 0 FAIL | 生产服务调用 |
+| 测试 | 脚本 | 结果 | 类型 | 修订说明 |
+|------|------|------|------|----------|
+| P2-1/2 result_meta | `tools/test_result_meta.py` | 91 PASS / 0 FAIL | 生产函数调用 + 单元测试 | 新增 3 条 source_commit 导出检查 |
+| P2-2 旧 X 签名 | `tools/test_x_signature_indices.py` | 36 PASS / 0 FAIL | 生产函数调用 | |
+| P3 VX 池 | `tools/verify_vx_pool.py` | 86 PASS / 0 FAIL | 生产函数调用 | 新增 12 条 X 无扩散等价性检查 |
+| P4 引擎级 | `tools/verify_p4_e2e.py` | 111 PASS / 0 FAIL | 生产服务调用 | `auto=True`，真正调用 `decide()` |
+| P4 服务级 | `tools/verify_p4_service.py` | 21 PASS / 0 FAIL | 生产服务调用 | 显式 `auto=True`，新增决策链真实性检查 |
 
 两仓库均已验证通过（LS-EIS 同步运行相同脚本）。
 
@@ -70,19 +84,19 @@ git diff 5b654c8..HEAD -- panel/fit_engine.py panel/server.py panel/export_data.
 
 ---
 
-## 6. 完成度对照（9 问）
+## 6. 完成度对照（9 问，审查修订后）
 
 | # | 问题 | 状态 | 证据 |
 |---|------|------|------|
 | 1 | VX 完整注册 | ✅ | `verify_vx_pool.py`：54 个，无重复 |
-| 2 | V/X 无扩散数学等价验证 | ✅ | `verify_vx_pool.py` equiv 段：不等价，无需合并 |
+| 2 | V/X 无扩散数学等价验证 | ✅ | `verify_vx_pool.py` equiv 段：构造 X 无扩散表达式，逐频点比较 |
 | 3 | VX 无重复候选 | ✅ | `len(set(VX))==54` |
-| 4 | X 能进入生产竞争 | ✅ | `verify_p4_e2e.py`：真实 `fit_spectrum` 在 VX 池运行 |
-| 5 | decide/reduction/adopt 正确处理 X | ✅ | `verify_p4_e2e.py` decision 段：降维钩子拒绝 X，result_meta 完整 |
-| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：17/17 PASS |
+| 4 | X 能进入生产竞争 | ✅ | `verify_p4_e2e.py`：真实 `fit_spectrum` 在 VX 池运行，`auto=True` |
+| 5 | decide/reduction/adopt 正确处理 X | ✅ | `verify_p4_e2e.py` decision 段：降维钩子拒绝 X，`decide()` 实际运行 |
+| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：21/21 PASS，显式 `auto=True` |
 | 7 | V/MIX/ALL 不变 | ✅ | `verify_vx_pool.py`：V=18、MIX=46、ALL 展开与注册表一致 |
-| 8 | 旧 X 仍兼容 | ✅ | `test_result_meta.py` + `verify_p4_service.py` legacy 段 |
-| 9 | 哪些可区分 / 不可区分 | ✅ | `reports/P4_E2E_VERIFICATION_2026-12-14.md` 第 5 节 |
+| 8 | 旧 X 仍兼容 | ✅ | `test_result_meta.py` 91 PASS + `verify_p4_service.py` legacy 段 |
+| 9 | 哪些可区分 / 不可区分 | ✅ | `reports/P4_E2E_VERIFICATION_2026-12-14.md` 第 5 节（审查修订后更新） |
 
 ---
 

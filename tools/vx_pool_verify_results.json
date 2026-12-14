@@ -1,12 +1,12 @@
 {
  "repo": "bmdrt_fit",
- "commit": "5b654c8ee9537b72def4425731bd7d655322ba5a",
+ "commit": "714624a9f435e7c59b7615b8f71fa8ecb96731e3",
  "seed": 20261214,
  "n_starts": 2,
  "input_hash": "abf7f9fa354512a1",
- "elapsed_s": 59.7,
- "n_pass": 74,
- "n_total": 74,
+ "elapsed_s": 58.2,
+ "n_pass": 86,
+ "n_total": 86,
  "results": [
   {
    "section": "pool",
@@ -298,7 +298,7 @@
   },
   {
    "section": "equiv",
-   "check": "X 族无扩散注册数 = 0（无重复竞争源）",
+   "check": "X 族无扩散注册数 = 0（当前注册状态）",
    "pass_": true,
    "detail": "[]"
   },
@@ -307,6 +307,78 @@
    "check": "VX 含 V 无扩散基准 K=1..4",
    "pass_": true,
    "detail": "['V-K1-ZARC', 'V-K2-ZARC', 'V-K3-ZARC', 'V-K4-ZARC', 'V-K1-RC', 'V-K2-RC']"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K1-ZARC vs X-PALL-K1-ZARC-W(σ→0) 不等价",
+   "pass_": true,
+   "detail": "rel=5.550e-01"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K1-ZARC vs X-QSER-K1-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=2.165e-09"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K1-ZARC vs X-RSER-K1-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=6.987e-08"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K2-ZARC vs X-PALL-K2-ZARC-W(σ→0) 不等价",
+   "pass_": true,
+   "detail": "rel=2.993e-01"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K2-ZARC vs X-QSER-K2-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=1.641e-09"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K2-ZARC vs X-RSER-K2-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=4.901e-08"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K3-ZARC vs X-PALL-K3-ZARC-W(σ→0) 不等价",
+   "pass_": true,
+   "detail": "rel=2.005e-01"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K3-ZARC vs X-QSER-K3-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=1.352e-09"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K3-ZARC vs X-RSER-K3-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=3.944e-08"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K4-ZARC vs X-PALL-K4-ZARC-W(σ→0) 不等价",
+   "pass_": true,
+   "detail": "rel=1.529e-01"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K4-ZARC vs X-QSER-K4-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=1.168e-09"
+  },
+  {
+   "section": "equiv",
+   "check": "V-K4-ZARC vs X-RSER-K4-ZARC-W(σ→0) 等价",
+   "pass_": true,
+   "detail": "rel=3.388e-08"
   },
   {
    "section": "equiv",

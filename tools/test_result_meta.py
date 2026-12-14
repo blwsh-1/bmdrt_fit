@@ -262,6 +262,35 @@ def main():
     fe.legacy_result_meta('X-QSER-K2-ZARC-Ws', _probe)
     check('legacy_result_meta 不改写入参', _probe == _p_copy,
           f'before={_p_copy} after={_probe}')
+    # P2-2 修订：_canonical_params 必须剥离 source_commit（历史来源证据，
+    # 不是元件参数），但保留在 meta 中。通过真实 build_datasets 验证。
+    _hist_rec = json.loads(json.dumps(old_rec, default=str))
+    _hist_q = next(q for q in _hist_rec['fits']
+                   if q.get('model') == 'X-QSER-K2-ZARC-Ws')
+    _hist_q['params']['source_commit'] = 'abc1234hist'
+    _hist_datasets = ex.build_datasets(
+        [_hist_rec], {}, ['params'], models=fe.MODELS, header=True)
+    _hist_params_ds = next((d for d in _hist_datasets
+                            if d['key'] == 'params'), None)
+    check('旧 X 导出含 source_commit 列（元数据）',
+          _hist_params_ds and 'source_commit' in _hist_params_ds['header'],
+          f'header={_hist_params_ds["header"][:5] if _hist_params_ds else None}')
+    _hist_row = _hist_params_ds['rows'][0] if _hist_params_ds else []
+    _hist_ci = _hist_params_ds['header'].index('source_commit') \
+        if 'source_commit' in _hist_params_ds['header'] else -1
+    check('旧 X 导出 source_commit 值保留在元数据列',
+          _hist_ci >= 0 and _hist_row[_hist_ci] == 'abc1234hist',
+          f'value={_hist_row[_hist_ci] if _hist_ci >= 0 else None}')
+    # source_commit 不得作为普通参数列出现（即不在 pnames 收集的元件参数中）
+    _hist_pnames = [h for h in _hist_params_ds['header']
+                    if h not in ('sample', 'potential_V', 'model', 'family',
+                                 'is_chosen', 'is_winner', 'is_fitline',
+                                 'gate', 'opt_status', 'opt_msg', 'rmse',
+                                 'BIC', 'Rwp_pct', 'Rwp_w_pct', 'ACF')
+                    and h not in ex.META_FIELDS]
+    check('旧 X 导出 source_commit 不在元件参数列',
+          'source_commit' not in _hist_pnames,
+          f'pnames={_hist_pnames[:10]}')
 
     # 旧 V 结果：无 legacy，但不得按 X 新编号解释，也不得崩溃。
     old_v = json.loads(json.dumps(recs[3], default=str))

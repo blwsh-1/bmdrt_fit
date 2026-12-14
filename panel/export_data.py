@@ -351,6 +351,8 @@ def _canonical_params(q):
     params = dict(q.get('params') or {})
     # 'spec' 是电路串元数据（供绘图消费），不是元件参数，不进参数列。
     params.pop('spec', None)
+    # 'source_commit' 是历史来源证据，不是元件参数，不进参数列。
+    params.pop('source_commit', None)
     meta = q.get('result_meta')
     if isinstance(meta, dict):
         return params, meta
