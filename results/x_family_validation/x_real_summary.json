@@ -1,0 +1,10 @@
+{
+  "generated": "2026-12-14",
+  "n_spectra": 8,
+  "n_zero_regression_diffs": 0,
+  "x_chosen_count": 7,
+  "x_rwp_best_count": 0,
+  "elapsed_sec": 382.3,
+  "note": "8 条代表谱经生产 fit_spectrum + decide 的 X/VX 池验证；V-only 同参数预算对照用于零回归；arcpos_results.json 未作为验收依据。",
+  "zero_regression_tolerance": "max(1e-6, 1e-6*|value|)，仅吸收末位浮点差"
+}

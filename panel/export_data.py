@@ -291,7 +291,8 @@ def _family(name):
     """
     s = str(name or '').upper()
     for pfx, fam in (('BMDRT_AUTO_', 'V'), ('BMDRT_', 'V'), ('BAYES_V_', 'V'),
-                     ('V-K', 'V'), ('T1', 'NA'), ('CUSTOM', 'CUSTOM')):
+                     ('V-K', 'V'), ('X-PALL-', 'X'), ('X-QSER-', 'X'),
+                     ('X-RSER-', 'X'), ('T1', 'NA'), ('CUSTOM', 'CUSTOM')):
         if s.startswith(pfx):
             return fam
     return ''

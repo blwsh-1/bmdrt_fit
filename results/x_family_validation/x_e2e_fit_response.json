@@ -1,0 +1,23 @@
+{
+ "sid": "X_E2E_synthetic",
+ "job": {
+  "id": "b8633b97",
+  "state": "done",
+  "total": 1,
+  "done": 1,
+  "current": "X_E2E_synthetic",
+  "errors": [],
+  "cancel": false,
+  "cancelled": false,
+  "started": 1797234819.0159109,
+  "sub": 0.0,
+  "cur_model": "",
+  "cur_start": 0,
+  "cur_starts": 0,
+  "updated": 1797234821.0320787,
+  "finished": 1797234821.0330794,
+  "results": [
+   "X_E2E_synthetic"
+  ]
+ }
+}

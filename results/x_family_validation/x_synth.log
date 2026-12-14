@@ -1,0 +1,217 @@
+[1/144] X-PALL-K1-ZARC-W clean rwp=1.286e-14 bound=2 clusters=1 t=2s
+[2/144] X-PALL-K1-ZARC-W noise1pct rwp=1.025 bound=2 clusters=1 t=2s
+[3/144] X-PALL-K1-ZARC-W overlap rwp=0.9894 bound=2 clusters=1 t=2s
+[4/144] X-PALL-K1-ZARC-W boundary rwp=0.976 bound=2 clusters=1 t=3s
+[5/144] X-PALL-K1-ZARC-Ws clean rwp=1.129e-14 bound=3 clusters=1 t=3s
+[6/144] X-PALL-K1-ZARC-Ws noise1pct rwp=1.107 bound=3 clusters=1 t=6s
+[7/144] X-PALL-K1-ZARC-Ws overlap rwp=0.7968 bound=3 clusters=1 t=9s
+[8/144] X-PALL-K1-ZARC-Ws boundary rwp=1.006 bound=3 clusters=1 t=11s
+[9/144] X-PALL-K1-ZARC-Wo clean rwp=2.208 bound=3 clusters=1 t=16s
+[10/144] X-PALL-K1-ZARC-Wo noise1pct rwp=1.022 bound=3 clusters=1 t=19s
+[11/144] X-PALL-K1-ZARC-Wo overlap rwp=0.9494 bound=3 clusters=1 t=21s
+[12/144] X-PALL-K1-ZARC-Wo boundary rwp=1.063 bound=4 clusters=0 t=27s
+[13/144] X-PALL-K2-ZARC-W clean rwp=0.03637 bound=4 clusters=1 t=28s
+[14/144] X-PALL-K2-ZARC-W noise1pct rwp=0.9249 bound=3 clusters=1 t=29s
+[15/144] X-PALL-K2-ZARC-W overlap rwp=0.8832 bound=5 clusters=1 t=29s
+[16/144] X-PALL-K2-ZARC-W boundary rwp=0.8694 bound=4 clusters=1 t=30s
+[17/144] X-PALL-K2-ZARC-Ws clean rwp=0.2654 bound=4 clusters=1 t=31s
+[18/144] X-PALL-K2-ZARC-Ws noise1pct rwp=1.057 bound=5 clusters=1 t=32s
+[19/144] X-PALL-K2-ZARC-Ws overlap rwp=0.9376 bound=5 clusters=1 t=39s
+[20/144] X-PALL-K2-ZARC-Ws boundary rwp=1.056 bound=6 clusters=1 t=45s
+[21/144] X-PALL-K2-ZARC-Wo clean rwp=0.08345 bound=6 clusters=0 t=49s
+[22/144] X-PALL-K2-ZARC-Wo noise1pct rwp=1.059 bound=5 clusters=1 t=50s
+[23/144] X-PALL-K2-ZARC-Wo overlap rwp=0.9376 bound=6 clusters=1 t=53s
+[24/144] X-PALL-K2-ZARC-Wo boundary rwp=1.031 bound=6 clusters=1 t=57s
+[25/144] X-PALL-K3-ZARC-W clean rwp=0.02679 bound=7 clusters=0 t=58s
+[26/144] X-PALL-K3-ZARC-W noise1pct rwp=0.8277 bound=6 clusters=1 t=60s
+[27/144] X-PALL-K3-ZARC-W overlap rwp=1.056 bound=6 clusters=2 t=65s
+[28/144] X-PALL-K3-ZARC-W boundary rwp=0.9427 bound=8 clusters=1 t=67s
+[29/144] X-PALL-K3-ZARC-Ws clean rwp=0.1051 bound=9 clusters=0 t=69s
+[30/144] X-PALL-K3-ZARC-Ws noise1pct rwp=1.11 bound=9 clusters=1 t=78s
+[31/144] X-PALL-K3-ZARC-Ws overlap rwp=0.9323 bound=6 clusters=1 t=87s
+[32/144] X-PALL-K3-ZARC-Ws boundary rwp=0.9503 bound=9 clusters=1 t=89s
+[33/144] X-PALL-K3-ZARC-Wo clean rwp=0.06331 bound=8 clusters=0 t=99s
+[34/144] X-PALL-K3-ZARC-Wo noise1pct rwp=0.9589 bound=7 clusters=1 t=102s
+[35/144] X-PALL-K3-ZARC-Wo overlap rwp=0.9883 bound=8 clusters=1 t=106s
+[36/144] X-PALL-K3-ZARC-Wo boundary rwp=0.9631 bound=9 clusters=1 t=109s
+[37/144] X-PALL-K4-ZARC-W clean rwp=0.007 bound=6 clusters=0 t=114s
+[38/144] X-PALL-K4-ZARC-W noise1pct rwp=0.9044 bound=9 clusters=1 t=116s
+[39/144] X-PALL-K4-ZARC-W overlap rwp=0.9515 bound=10 clusters=1 t=131s
+[40/144] X-PALL-K4-ZARC-W boundary rwp=0.9958 bound=11 clusters=1 t=134s
+[41/144] X-PALL-K4-ZARC-Ws clean rwp=0.01384 bound=9 clusters=1 t=160s
+[42/144] X-PALL-K4-ZARC-Ws noise1pct rwp=0.951 bound=12 clusters=2 t=198s
+[43/144] X-PALL-K4-ZARC-Ws overlap rwp=0.9147 bound=11 clusters=2 t=216s
+[44/144] X-PALL-K4-ZARC-Ws boundary rwp=0.9674 bound=12 clusters=1 t=244s
+[45/144] X-PALL-K4-ZARC-Wo clean rwp=0.06896 bound=10 clusters=1 t=250s
+[46/144] X-PALL-K4-ZARC-Wo noise1pct rwp=1.067 bound=12 clusters=1 t=280s
+[47/144] X-PALL-K4-ZARC-Wo overlap rwp=0.9701 bound=10 clusters=1 t=293s
+[48/144] X-PALL-K4-ZARC-Wo boundary rwp=1.01 bound=11 clusters=1 t=307s
+[49/144] X-QSER-K1-ZARC-W clean rwp=2.061e-14 bound=2 clusters=0 t=307s
+[50/144] X-QSER-K1-ZARC-W noise1pct rwp=1.033 bound=2 clusters=1 t=307s
+[51/144] X-QSER-K1-ZARC-W overlap rwp=0.9021 bound=2 clusters=1 t=307s
+[52/144] X-QSER-K1-ZARC-W boundary rwp=0.905 bound=3 clusters=0 t=307s
+[53/144] X-QSER-K1-ZARC-Ws clean rwp=1.659e-13 bound=3 clusters=0 t=307s
+[54/144] X-QSER-K1-ZARC-Ws noise1pct rwp=0.9843 bound=3 clusters=1 t=307s
+[55/144] X-QSER-K1-ZARC-Ws overlap rwp=0.975 bound=3 clusters=1 t=308s
+[56/144] X-QSER-K1-ZARC-Ws boundary rwp=2.687 bound=3 clusters=2 t=309s
+[57/144] X-QSER-K1-ZARC-Wo clean rwp=0.3408 bound=3 clusters=1 t=309s
+[58/144] X-QSER-K1-ZARC-Wo noise1pct rwp=0.9067 bound=3 clusters=1 t=309s
+[59/144] X-QSER-K1-ZARC-Wo overlap rwp=0.9662 bound=3 clusters=1 t=309s
+[60/144] X-QSER-K1-ZARC-Wo boundary rwp=0.9527 bound=4 clusters=1 t=309s
+[61/144] X-QSER-K2-ZARC-W clean rwp=5.018e-14 bound=3 clusters=0 t=310s
+[62/144] X-QSER-K2-ZARC-W noise1pct rwp=0.9303 bound=3 clusters=1 t=310s
+[63/144] X-QSER-K2-ZARC-W overlap rwp=1.035 bound=3 clusters=1 t=311s
+[64/144] X-QSER-K2-ZARC-W boundary rwp=0.965 bound=3 clusters=0 t=311s
+[65/144] X-QSER-K2-ZARC-Ws clean rwp=2.715e-10 bound=4 clusters=0 t=311s
+[66/144] X-QSER-K2-ZARC-Ws noise1pct rwp=0.9722 bound=4 clusters=2 t=312s
+[67/144] X-QSER-K2-ZARC-Ws overlap rwp=0.9266 bound=4 clusters=1 t=312s
+[68/144] X-QSER-K2-ZARC-Ws boundary rwp=0.9234 bound=5 clusters=1 t=313s
+[69/144] X-QSER-K2-ZARC-Wo clean rwp=0.1019 bound=4 clusters=0 t=319s
+[70/144] X-QSER-K2-ZARC-Wo noise1pct rwp=0.9744 bound=6 clusters=1 t=320s
+[71/144] X-QSER-K2-ZARC-Wo overlap rwp=0.9279 bound=5 clusters=2 t=324s
+[72/144] X-QSER-K2-ZARC-Wo boundary rwp=1.525 bound=5 clusters=1 t=324s
+[73/144] X-QSER-K3-ZARC-W clean rwp=0.04058 bound=5 clusters=2 t=327s
+[74/144] X-QSER-K3-ZARC-W noise1pct rwp=0.9379 bound=6 clusters=1 t=329s
+[75/144] X-QSER-K3-ZARC-W overlap rwp=1.037 bound=7 clusters=1 t=333s
+[76/144] X-QSER-K3-ZARC-W boundary rwp=1.008 bound=4 clusters=1 t=334s
+[77/144] X-QSER-K3-ZARC-Ws clean rwp=0.1863 bound=7 clusters=0 t=336s
+[78/144] X-QSER-K3-ZARC-Ws noise1pct rwp=0.983 bound=8 clusters=1 t=340s
+[79/144] X-QSER-K3-ZARC-Ws overlap rwp=0.9975 bound=8 clusters=1 t=343s
+[80/144] X-QSER-K3-ZARC-Ws boundary rwp=0.8735 bound=5 clusters=1 t=345s
+[81/144] X-QSER-K3-ZARC-Wo clean rwp=0.03782 bound=7 clusters=0 t=352s
+[82/144] X-QSER-K3-ZARC-Wo noise1pct rwp=0.944 bound=7 clusters=1 t=353s
+[83/144] X-QSER-K3-ZARC-Wo overlap rwp=1.009 bound=8 clusters=1 t=356s
+[84/144] X-QSER-K3-ZARC-Wo boundary rwp=0.9414 bound=8 clusters=1 t=359s
+[85/144] X-QSER-K4-ZARC-W clean rwp=0.001245 bound=5 clusters=0 t=369s
+[86/144] X-QSER-K4-ZARC-W noise1pct rwp=0.9379 bound=8 clusters=1 t=372s
+[87/144] X-QSER-K4-ZARC-W overlap rwp=0.97 bound=8 clusters=1 t=378s
+[88/144] X-QSER-K4-ZARC-W boundary rwp=0.9508 bound=7 clusters=1 t=386s
+[89/144] X-QSER-K4-ZARC-Ws clean rwp=0.01281 bound=9 clusters=0 t=399s
+[90/144] X-QSER-K4-ZARC-Ws noise1pct rwp=0.9254 bound=11 clusters=0 t=411s
+[91/144] X-QSER-K4-ZARC-Ws overlap rwp=1.028 bound=10 clusters=1 t=418s
+[92/144] X-QSER-K4-ZARC-Ws boundary rwp=0.9025 bound=9 clusters=1 t=441s
+[93/144] X-QSER-K4-ZARC-Wo clean rwp=0.08159 bound=9 clusters=1 t=446s
+[94/144] X-QSER-K4-ZARC-Wo noise1pct rwp=0.9243 bound=9 clusters=1 t=458s
+[95/144] X-QSER-K4-ZARC-Wo overlap rwp=0.8844 bound=8 clusters=1 t=461s
+[96/144] X-QSER-K4-ZARC-Wo boundary rwp=0.919 bound=7 clusters=1 t=468s
+[97/144] X-RSER-K1-ZARC-W clean rwp=3.714e-13 bound=2 clusters=0 t=468s
+[98/144] X-RSER-K1-ZARC-W noise1pct rwp=0.9945 bound=2 clusters=1 t=468s
+[99/144] X-RSER-K1-ZARC-W overlap rwp=0.9985 bound=2 clusters=1 t=468s
+[100/144] X-RSER-K1-ZARC-W boundary rwp=0.9441 bound=3 clusters=1 t=468s
+[101/144] X-RSER-K1-ZARC-Ws clean rwp=1.36e-13 bound=3 clusters=0 t=469s
+[102/144] X-RSER-K1-ZARC-Ws noise1pct rwp=1.065 bound=3 clusters=1 t=469s
+[103/144] X-RSER-K1-ZARC-Ws overlap rwp=0.98 bound=3 clusters=1 t=469s
+[104/144] X-RSER-K1-ZARC-Ws boundary rwp=0.8893 bound=3 clusters=1 t=469s
+[105/144] X-RSER-K1-ZARC-Wo clean rwp=2.117e-14 bound=3 clusters=1 t=469s
+[106/144] X-RSER-K1-ZARC-Wo noise1pct rwp=0.9296 bound=3 clusters=0 t=469s
+[107/144] X-RSER-K1-ZARC-Wo overlap rwp=1.014 bound=4 clusters=1 t=469s
+[108/144] X-RSER-K1-ZARC-Wo boundary rwp=1.089 bound=5 clusters=1 t=469s
+[109/144] X-RSER-K2-ZARC-W clean rwp=6.758e-14 bound=3 clusters=0 t=470s
+[110/144] X-RSER-K2-ZARC-W noise1pct rwp=0.9925 bound=5 clusters=1 t=473s
+[111/144] X-RSER-K2-ZARC-W overlap rwp=1.07 bound=5 clusters=1 t=475s
+[112/144] X-RSER-K2-ZARC-W boundary rwp=1.081 bound=4 clusters=1 t=475s
+[113/144] X-RSER-K2-ZARC-Ws clean rwp=2.338e-12 bound=4 clusters=0 t=476s
+[114/144] X-RSER-K2-ZARC-Ws noise1pct rwp=1.048 bound=6 clusters=1 t=476s
+[115/144] X-RSER-K2-ZARC-Ws overlap rwp=0.936 bound=5 clusters=1 t=477s
+[116/144] X-RSER-K2-ZARC-Ws boundary rwp=0.9091 bound=4 clusters=2 t=477s
+[117/144] X-RSER-K2-ZARC-Wo clean rwp=1.76e-14 bound=5 clusters=1 t=478s
+[118/144] X-RSER-K2-ZARC-Wo noise1pct rwp=1.558 bound=7 clusters=1 t=482s
+[119/144] X-RSER-K2-ZARC-Wo overlap rwp=0.9866 bound=6 clusters=1 t=486s
+[120/144] X-RSER-K2-ZARC-Wo boundary rwp=1.064 bound=6 clusters=1 t=486s
+[121/144] X-RSER-K3-ZARC-W clean rwp=0.01678 bound=4 clusters=1 t=492s
+[122/144] X-RSER-K3-ZARC-W noise1pct rwp=0.9427 bound=6 clusters=2 t=495s
+[123/144] X-RSER-K3-ZARC-W overlap rwp=1.013 bound=7 clusters=1 t=497s
+[124/144] X-RSER-K3-ZARC-W boundary rwp=0.9539 bound=6 clusters=1 t=499s
+[125/144] X-RSER-K3-ZARC-Ws clean rwp=0.0121 bound=6 clusters=1 t=506s
+[126/144] X-RSER-K3-ZARC-Ws noise1pct rwp=0.9932 bound=7 clusters=1 t=508s
+[127/144] X-RSER-K3-ZARC-Ws overlap rwp=0.9022 bound=10 clusters=1 t=516s
+[128/144] X-RSER-K3-ZARC-Ws boundary rwp=0.8689 bound=6 clusters=1 t=518s
+[129/144] X-RSER-K3-ZARC-Wo clean rwp=0.03153 bound=8 clusters=1 t=527s
+[130/144] X-RSER-K3-ZARC-Wo noise1pct rwp=0.8655 bound=10 clusters=1 t=528s
+[131/144] X-RSER-K3-ZARC-Wo overlap rwp=1.018 bound=10 clusters=1 t=533s
+[132/144] X-RSER-K3-ZARC-Wo boundary rwp=0.9163 bound=8 clusters=1 t=541s
+[133/144] X-RSER-K4-ZARC-W clean rwp=0.0002697 bound=6 clusters=0 t=558s
+[134/144] X-RSER-K4-ZARC-W noise1pct rwp=0.9186 bound=9 clusters=1 t=570s
+[135/144] X-RSER-K4-ZARC-W overlap rwp=0.9942 bound=12 clusters=1 t=572s
+[136/144] X-RSER-K4-ZARC-W boundary rwp=0.8573 bound=7 clusters=1 t=576s
+[137/144] X-RSER-K4-ZARC-Ws clean rwp=0.00781 bound=9 clusters=1 t=588s
+[138/144] X-RSER-K4-ZARC-Ws noise1pct rwp=0.8989 bound=10 clusters=1 t=597s
+[139/144] X-RSER-K4-ZARC-Ws overlap rwp=0.9243 bound=9 clusters=1 t=609s
+[140/144] X-RSER-K4-ZARC-Ws boundary rwp=0.9826 bound=9 clusters=1 t=615s
+[141/144] X-RSER-K4-ZARC-Wo clean rwp=0.002035 bound=11 clusters=0 t=631s
+[142/144] X-RSER-K4-ZARC-Wo noise1pct rwp=0.941 bound=12 clusters=1 t=636s
+[143/144] X-RSER-K4-ZARC-Wo overlap rwp=0.874 bound=10 clusters=1 t=646s
+[144/144] X-RSER-K4-ZARC-Wo boundary rwp=0.8736 bound=9 clusters=1 t=661s
+[comp 1/72] X-PALL-K1-ZARC-W vs V-K1-ZARC-W
+[comp 2/72] X-PALL-K1-ZARC-W vs V-K1-ZARC-W
+[comp 3/72] X-PALL-K1-ZARC-Ws vs V-K1-ZARC-Ws
+[comp 4/72] X-PALL-K1-ZARC-Ws vs V-K1-ZARC-Ws
+[comp 5/72] X-PALL-K1-ZARC-Wo vs V-K1-ZARC-Wo
+[comp 6/72] X-PALL-K1-ZARC-Wo vs V-K1-ZARC-Wo
+[comp 7/72] X-PALL-K2-ZARC-W vs V-K2-ZARC-W
+[comp 8/72] X-PALL-K2-ZARC-W vs V-K2-ZARC-W
+[comp 9/72] X-PALL-K2-ZARC-Ws vs V-K2-ZARC-Ws
+[comp 10/72] X-PALL-K2-ZARC-Ws vs V-K2-ZARC-Ws
+[comp 11/72] X-PALL-K2-ZARC-Wo vs V-K2-ZARC-Wo
+[comp 12/72] X-PALL-K2-ZARC-Wo vs V-K2-ZARC-Wo
+[comp 13/72] X-PALL-K3-ZARC-W vs V-K3-ZARC-W
+[comp 14/72] X-PALL-K3-ZARC-W vs V-K3-ZARC-W
+[comp 15/72] X-PALL-K3-ZARC-Ws vs V-K3-ZARC-Ws
+[comp 16/72] X-PALL-K3-ZARC-Ws vs V-K3-ZARC-Ws
+[comp 17/72] X-PALL-K3-ZARC-Wo vs V-K3-ZARC-Wo
+[comp 18/72] X-PALL-K3-ZARC-Wo vs V-K3-ZARC-Wo
+[comp 19/72] X-PALL-K4-ZARC-W vs V-K4-ZARC-W
+[comp 20/72] X-PALL-K4-ZARC-W vs V-K4-ZARC-W
+[comp 21/72] X-PALL-K4-ZARC-Ws vs V-K4-ZARC-Ws
+[comp 22/72] X-PALL-K4-ZARC-Ws vs V-K4-ZARC-Ws
+[comp 23/72] X-PALL-K4-ZARC-Wo vs V-K4-ZARC-Wo
+[comp 24/72] X-PALL-K4-ZARC-Wo vs V-K4-ZARC-Wo
+[comp 25/72] X-QSER-K1-ZARC-W vs V-K1-ZARC-W
+[comp 26/72] X-QSER-K1-ZARC-W vs V-K1-ZARC-W
+[comp 27/72] X-QSER-K1-ZARC-Ws vs V-K1-ZARC-Ws
+[comp 28/72] X-QSER-K1-ZARC-Ws vs V-K1-ZARC-Ws
+[comp 29/72] X-QSER-K1-ZARC-Wo vs V-K1-ZARC-Wo
+[comp 30/72] X-QSER-K1-ZARC-Wo vs V-K1-ZARC-Wo
+[comp 31/72] X-QSER-K2-ZARC-W vs V-K2-ZARC-W
+[comp 32/72] X-QSER-K2-ZARC-W vs V-K2-ZARC-W
+[comp 33/72] X-QSER-K2-ZARC-Ws vs V-K2-ZARC-Ws
+[comp 34/72] X-QSER-K2-ZARC-Ws vs V-K2-ZARC-Ws
+[comp 35/72] X-QSER-K2-ZARC-Wo vs V-K2-ZARC-Wo
+[comp 36/72] X-QSER-K2-ZARC-Wo vs V-K2-ZARC-Wo
+[comp 37/72] X-QSER-K3-ZARC-W vs V-K3-ZARC-W
+[comp 38/72] X-QSER-K3-ZARC-W vs V-K3-ZARC-W
+[comp 39/72] X-QSER-K3-ZARC-Ws vs V-K3-ZARC-Ws
+[comp 40/72] X-QSER-K3-ZARC-Ws vs V-K3-ZARC-Ws
+[comp 41/72] X-QSER-K3-ZARC-Wo vs V-K3-ZARC-Wo
+[comp 42/72] X-QSER-K3-ZARC-Wo vs V-K3-ZARC-Wo
+[comp 43/72] X-QSER-K4-ZARC-W vs V-K4-ZARC-W
+[comp 44/72] X-QSER-K4-ZARC-W vs V-K4-ZARC-W
+[comp 45/72] X-QSER-K4-ZARC-Ws vs V-K4-ZARC-Ws
+[comp 46/72] X-QSER-K4-ZARC-Ws vs V-K4-ZARC-Ws
+[comp 47/72] X-QSER-K4-ZARC-Wo vs V-K4-ZARC-Wo
+[comp 48/72] X-QSER-K4-ZARC-Wo vs V-K4-ZARC-Wo
+[comp 49/72] X-RSER-K1-ZARC-W vs V-K1-ZARC-W
+[comp 50/72] X-RSER-K1-ZARC-W vs V-K1-ZARC-W
+[comp 51/72] X-RSER-K1-ZARC-Ws vs V-K1-ZARC-Ws
+[comp 52/72] X-RSER-K1-ZARC-Ws vs V-K1-ZARC-Ws
+[comp 53/72] X-RSER-K1-ZARC-Wo vs V-K1-ZARC-Wo
+[comp 54/72] X-RSER-K1-ZARC-Wo vs V-K1-ZARC-Wo
+[comp 55/72] X-RSER-K2-ZARC-W vs V-K2-ZARC-W
+[comp 56/72] X-RSER-K2-ZARC-W vs V-K2-ZARC-W
+[comp 57/72] X-RSER-K2-ZARC-Ws vs V-K2-ZARC-Ws
+[comp 58/72] X-RSER-K2-ZARC-Ws vs V-K2-ZARC-Ws
+[comp 59/72] X-RSER-K2-ZARC-Wo vs V-K2-ZARC-Wo
+[comp 60/72] X-RSER-K2-ZARC-Wo vs V-K2-ZARC-Wo
+[comp 61/72] X-RSER-K3-ZARC-W vs V-K3-ZARC-W
+[comp 62/72] X-RSER-K3-ZARC-W vs V-K3-ZARC-W
+[comp 63/72] X-RSER-K3-ZARC-Ws vs V-K3-ZARC-Ws
+[comp 64/72] X-RSER-K3-ZARC-Ws vs V-K3-ZARC-Ws
+[comp 65/72] X-RSER-K3-ZARC-Wo vs V-K3-ZARC-Wo
+[comp 66/72] X-RSER-K3-ZARC-Wo vs V-K3-ZARC-Wo
+[comp 67/72] X-RSER-K4-ZARC-W vs V-K4-ZARC-W
+[comp 68/72] X-RSER-K4-ZARC-W vs V-K4-ZARC-W
+[comp 69/72] X-RSER-K4-ZARC-Ws vs V-K4-ZARC-Ws
+[comp 70/72] X-RSER-K4-ZARC-Ws vs V-K4-ZARC-Ws
+[comp 71/72] X-RSER-K4-ZARC-Wo vs V-K4-ZARC-Wo
+[comp 72/72] X-RSER-K4-ZARC-Wo vs V-K4-ZARC-Wo
+done 144 72 1046.87362408638

@@ -51,6 +51,9 @@ student_t = _StudentT()
 from circuit_builder import build_circuit, register_templates, CATALOG
 from na_family import NA_ALL, NA_CORE
 from lit_lib import P_CONFIGS, register_p
+from x_family import (TOPOLOGIES as X_TOPOLOGIES, register_x as register_x_models,
+                      x_feature_diag as _x_feature_diag,
+                      normal_arc_numbers as _x_normal_arc_numbers)
 
 MODELS = {}
 TEMPLATES = register_templates(MODELS)
@@ -88,6 +91,7 @@ ARC_TYPE = {'ZARC': 'ARC', 'RC': '(R|C)'}
 # ---------------------------------------------------------------------------
 FAMILY_OF_PREFIX = (('BMDRT_AUTO_', 'V'), ('BMDRT_', 'V'),
                     ('BAYES_V_', 'V'), ('V-K', 'V'),
+                    ('X-PALL-', 'X'), ('X-QSER-', 'X'), ('X-RSER-', 'X'),
                     ('N-', 'NA'), ('P-', 'P'),
                     # 旧模板 T01–T14 属于串联骨架（T15–T18 自己带 family 字段，
                     # 走上面那条分支，不受这一行影响）。早先这里写的是 ('T1','NA')，
@@ -512,6 +516,9 @@ def _register_rc(models):
 
 
 VK_MODELS = _register_vk(MODELS) + _register_rc(MODELS)
+# X 族：沿用 V 的 K 弧骨架，只把一个扩散元件嵌入第 1 弧（36 个基础模型）。
+# 独立注册函数，不改 V 的定义/边界/默认池；族键见 FAMILY_MODELS。
+X_MODELS = register_x_models(MODELS, build_circuit)
 # 并列骨架（P 族）：同一节点挂三条以上支路、支路内还能再嵌套。V（串联）和
 # n/a（两分支梯形）都画不出这种形状，见 lit_lib 的模块注释。
 P_MODELS = register_p(MODELS, build_circuit)
@@ -632,6 +639,11 @@ FAMILY_MODELS = {
     # 的 BIC 可直接比，只是机制解释口径不同）。UI 原来按族单选，看不到这个
     # 能力；加一个显式族把两族同时摆进多选列表。
     'MIX': list(dict.fromkeys(V_ALL + NA_NESTED)),
+    # X 族：弧内扩散连接拓扑（PALL/QSER/RSER × W/Ws/Wo × K1..4，36 个）。
+    # 独立族；不塞进 V，避免改变 V 默认池的耗时与结果。
+    'X': list(X_MODELS),
+    # V+X 同池对照：V 的 K 扫描 + X 全部；用于同数据、同权重公平竞争。
+    'VX': list(dict.fromkeys(VK_SCAN + X_MODELS)),
     # 并列骨架（P）：同一节点挂三条以上支路、支路内还能再嵌套。
     # adr（T15）是「最简的 P」——Qw ∥ Rct ∥ RL 三条支路平铺在一个节点上，
     # 结构上属于并列而不是梯形，所以它在 P 池里、不在 N 池里（`NA_ALL` 仍
@@ -640,11 +652,13 @@ FAMILY_MODELS = {
     # 全池用 VK_SCAN（18，K=1–4 × 扩散四档 + 2 条 RC，不含 -L）而不是 V_ALL：
     # V_ALL 里的 32 个含 L 变体 + 4 个旧模板会让池子涨到 50+，单条谱 40 s 起；
     # 含感抗的谱由 auto_L 在 detect_L 命中时补 V-K*-L，效果一样但只在该补时补。
-    'ALL': list(dict.fromkeys(VK_SCAN + NA_NESTED + P_POOL)),
+    # ALL 现在显式含 X；默认族仍是 V，ALL 仍不是默认入口。
+    'ALL': list(dict.fromkeys(VK_SCAN + NA_NESTED + P_POOL + X_MODELS)),
 }
 # UI 下拉：S 串联（默认，key 仍叫 V，老脚本/会话快照都按这个 key 取）/ N 嵌套 /
-# 跨族 / P 并列 / 全池。key 不改是为了兼容已存结果与旧脚本，只改显示名。
-FAMILY_VISIBLE = ('V', 'NA', 'MIX', 'P', 'ALL')
+# 跨族 / P 并列 / X 弧内扩散 / VX 弧外对弧内 / 全池。
+# key 不改是为了兼容已存结果与旧脚本，只改显示名。
+FAMILY_VISIBLE = ('V', 'NA', 'MIX', 'P', 'X', 'VX', 'ALL')
 # 下拉框只有一行的宽度：标签只留「骨架 + 规模」，细节在框下面的 FAMILY_NOTES 里
 # （原来把整句说明塞进 option，右侧被截成半句，看着像文字出框）。
 FAMILY_LABELS = {
@@ -656,8 +670,10 @@ FAMILY_LABELS = {
     'NA:all': 'N 嵌套 · 全部（%d）' % len(NA_NESTED),
     'MIX': '跨族 · S + N（同池比较）',
     'P': 'P 并列 · 三/四支路（%d）' % len(P_POOL),
-    'ALL': '全池 · S + N + P（%d）'
-           % len(list(dict.fromkeys(VK_SCAN + NA_NESTED + P_POOL))),
+    'X': 'X 弧内扩散 · PALL/QSER/RSER（%d）' % len(X_MODELS),
+    'VX': 'VX 对照 · V 弧外 + X 弧内（%d）' % len(FAMILY_MODELS['VX']),
+    'ALL': '全池 · S + N + P + X（%d）'
+           % len(FAMILY_MODELS['ALL']),
 }
 
 #: n/a 族的对外显示名：T15/T16 是内部编号，用户没法从名字验证电路长什么样。
@@ -1313,6 +1329,10 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None,
                rss_w=rss_w,
                zmodel=zm, opt=opt, all_starts_p=all_starts_p,
                all_starts_cost=costs)
+    if m.get('family') == 'X':
+        # 电路图按 spec 走通用画法：X 的串并联形状无法从模型名推断，
+        # 不写 spec 会被 circuit_draw 当成普通串联弧画错。
+        out['params']['spec'] = str(m.get('circuit') or m.get('spec') or '')
     if not opt['converged']:
         # 与 bmdrt 链同一键名（2103 行同款）：decide 的采纳池据此把未收敛
         # 候选排除在「全池最优」基准外，候选页 verdict 也据此写明剔除原因。
@@ -1424,7 +1444,17 @@ def _resid_quality(zm, z):
     return rwp, rwp_w, acf
 
 
-def _slow_tau(params):
+def _arc_ids_for_model(p, model=None):
+    """标准 ZARC 弧编号；X 族剔除第 1 个弧（那个弧含扩散，τ 形式量非物理）。"""
+    ids = sorted({int(k[1:]) for k in (p or {}) if re.fullmatch(r'R\d+', k)
+                  and f'Q{k[1:]}' in p and f'n{k[1:]}' in p})
+    md = MODELS.get(model) if model else None
+    if md is not None and md.get('family') == 'X':
+        ids = [i for i in ids if i != int(md.get('special_arc') or 1)]
+    return ids
+
+
+def _slow_tau(params, model=None):
     """最慢过程的时间常数：RQ 弧的 (R·Q)^(1/n) 与 Ws/Wo 的 τ 一起看。
 
     半无限 W 没有 τ（它的尾巴不是弧），所以不参与。弧尾是否闭合要看的就是
@@ -1438,6 +1468,10 @@ def _slow_tau(params):
         m = re.fullmatch(r'Q(\d+)', k)
         if m:
             i = m.group(1)
+            md = MODELS.get(model) if model else None
+            if (md is not None and md.get('family') == 'X'
+                    and int(i) == int(md.get('special_arc') or 1)):
+                continue          # X 特殊弧的 τ_form 不作物理时间常数
             R, nn = params.get(f'R{i}'), params.get(f'n{i}')
             try:
                 if float(v) > 0 and float(R) > 0 and float(nn) > 0:
@@ -1475,10 +1509,13 @@ def _k_of(m):
     return int(mt.group(1)) if mt else None
 
 
-def _tau_list(p):
-    """各弧的时间常数 τ_i = (R_i·Q_i)^(1/n_i)。"""
-    ids = sorted({int(k[1:]) for k in p if re.fullmatch(r'R\d+', k)
-                  and f'Q{k[1:]}' in p and f'n{k[1:]}' in p})
+def _tau_list(p, model=None):
+    """各普通 ZARC 弧的 τ_i = (R_i·Q_i)^(1/n_i)。
+
+    X 族第 1 弧含扩散，R1/Q1/n1 不再构成标准 ZARC——这里显式剔除，
+    避免把形式 τ 当物理时间常数去排序/做间距硬门（见 x_family 注释）。
+    """
+    ids = _arc_ids_for_model(p, model)
     return ids, [(p[f'R{i}']*p[f'Q{i}'])**(1.0/p[f'n{i}']) for i in ids]
 
 
@@ -1498,37 +1535,72 @@ SIG_CLUSTER_DIST = 0.45     # 参数对数空间距离阈值
 SIG_CLUSTER_MIN_SIZE = 2    # 少于此起点的簇视为数值噪声
 
 
-def _signature_diagnose(g):
-    """Return a warning string if >=2 substantive near-optimal solution clusters."""
+def _signature_diagnose(g, model=None):
+    """Return a warning string if >=2 substantive near-optimal solution clusters.
+
+    X 族的参数顺序不是 Rs,R,Q,n 三元组（RSER 把扩散插在 R/Q 之间），
+    而且特殊弧没有物理 τ，所以这里按 param_names 分组：特殊弧与扩散参数
+    固定在前面，只对普通 ZARC 弧按形式 τ 做排列规范化。
+    """
     P = g.get('all_starts_p')
     C = g.get('all_starts_cost')
     if P is None or C is None or len(P) < 4:
         return None
     P = np.asarray(P, float)
     C = np.asarray(C, float)
-    k = P.shape[1]
-    n_arc = max(0, (k - 1) // 3)
+    model = model or g.get('model')
+    md = MODELS.get(model) if model else None
+    is_x = bool(md and md.get('family') == 'X')
+    if is_x:
+        pn = list(md.get('param_names') or [])
+        special_re = re.compile(r'^(Rs|R1|Q1|n1|sigma1|Rws1|taus1|Rw1|taud1)$')
+        special = [i for i, nm in enumerate(pn) if special_re.match(str(nm))]
+        normal = []
+        for arc in _x_normal_arc_numbers(md):
+            try:
+                normal.append([pn.index(f'R{arc}'), pn.index(f'Q{arc}'),
+                               pn.index(f'n{arc}')])
+            except ValueError:
+                pass
 
-    def canon(p):
-        if n_arc == 0:
-            return np.asarray(p, float)
-        taus = [(max(p[1 + 3 * i], 1e-9) * max(p[2 + 3 * i], 1e-15))
-                ** (1.0 / max(p[3 + 3 * i], 0.3)) for i in range(n_arc)]
-        order = sorted(range(n_arc), key=lambda i: -taus[i])
-        out = [p[0]]
-        for i in order:
-            out += [p[1 + 3 * i], p[2 + 3 * i], p[3 + 3 * i]]
-        return np.asarray(out)
+        def canon(p):
+            out = [p[i] for i in special]
+            groups = []
+            for idx in normal:
+                R, Q, n_ = p[idx[0]], p[idx[1]], p[idx[2]]
+                tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
+                groups.append((tau, [p[i] for i in idx]))
+            groups.sort(key=lambda x: -x[0])
+            for _, vals in groups:
+                out.extend(vals)
+            return np.asarray(out, float)
 
-    def feats(p):
-        if n_arc == 0:
+        def feats(p):
             return np.log(np.maximum(np.abs(p), 1e-30))
-        out = [np.log(max(p[0], 1e-9))]
-        for i in range(n_arc):
-            R, Q, n_ = p[1 + 3 * i], p[2 + 3 * i], p[3 + 3 * i]
-            tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
-            out += [np.log(max(R, 1e-9)), np.log(max(tau, 1e-12)), np.log(n_)]
-        return np.asarray(out)
+    else:
+        k = P.shape[1]
+        n_arc = max(0, (k - 1) // 3)
+
+        def canon(p):
+            if n_arc == 0:
+                return np.asarray(p, float)
+            taus = [(max(p[1 + 3 * i], 1e-9) * max(p[2 + 3 * i], 1e-15))
+                    ** (1.0 / max(p[3 + 3 * i], 0.3)) for i in range(n_arc)]
+            order = sorted(range(n_arc), key=lambda i: -taus[i])
+            out = [p[0]]
+            for i in order:
+                out += [p[1 + 3 * i], p[2 + 3 * i], p[3 + 3 * i]]
+            return np.asarray(out)
+
+        def feats(p):
+            if n_arc == 0:
+                return np.log(np.maximum(np.abs(p), 1e-30))
+            out = [np.log(max(p[0], 1e-9))]
+            for i in range(n_arc):
+                R, Q, n_ = p[1 + 3 * i], p[2 + 3 * i], p[3 + 3 * i]
+                tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
+                out += [np.log(max(R, 1e-9)), np.log(max(tau, 1e-12)), np.log(n_)]
+            return np.asarray(out)
 
     best_c = float(np.min(C))
     # cost is 0.5*sum(res^2); rwp ratio ~ sqrt(cost ratio), hence square the tol
@@ -1594,9 +1666,9 @@ USURP_GAMMA = 0.5
 USURP_TAUDEC = 2.0       # dec：τ_D 比该候选最慢的**弧**（RQ 弛豫）还慢几个数量级
 
 
-def _tau_clusters(p, gap=KAGGR_GAP):
+def _tau_clusters(p, gap=KAGGR_GAP, model=None):
     """按 τ 的 log10 间隙把谐波聚成簇（同一簇 = 同一个物理过程）。"""
-    ids, taus = _tau_list(p)
+    ids, taus = _tau_list(p, model)
     if not taus:
         return 0
     ts = sorted(float(t) for t in taus if np.isfinite(t) and t > 0)
@@ -1610,10 +1682,14 @@ def _tau_clusters(p, gap=KAGGR_GAP):
 
 
 def _family_key(m):
-    """聚合键：同扩散档、同 include_L、同 branch 才算同族。"""
+    """聚合键：同扩散档、同 include_L、同 branch 才算同族。
+
+    X 族必须再按 topology 分开：PALL 的 K2 与 QSER 的 K2 是不同电路，
+    K 聚合/C4 剪枝跨拓扑会误剪。
+    """
     md = MODELS.get(m) or {}
     return (str(md.get('diffusion')), bool(md.get('with_L')),
-            md.get('branch'), md.get('kind'))
+            md.get('branch'), md.get('kind'), md.get('topology'))
 
 
 def _tau_d_by_model(fits):
@@ -1707,7 +1783,7 @@ def _usurp_diagnose(fits):
                 break
         if td is None:
             continue
-        _ids, taus = _tau_list(pm)
+        _ids, taus = _tau_list(pm, m)
         tmax = max(taus) if taus else None
         if not (tmax and tmax > 0):
             continue
@@ -1747,7 +1823,7 @@ def _kaggr_decide(ok, fits, bic_w):
         prev = None
         cl = []
         for m in ms:
-            c = _tau_clusters(fits[m]['params'])
+            c = _tau_clusters(fits[m]['params'], model=m)
             if prev is not None and c > prev:
                 # 多出的弧贴着旧弧（没有形成新簇）
                 pass
@@ -2084,7 +2160,7 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
             if not _same_arc_qn:
                 warn.append('参数强相关' + (f'（{_a}↔{_b} ρ={ct[2]:.4f}）'
                                            if ct else ''))
-        ids, taus = _tau_list(p)
+        ids, taus = _tau_list(p, m)
         tau_sep = (max(np.log10(max(taus)/min(taus)), 0.0) if len(taus) >= 2
                    and min(taus) > 0 else np.nan)
         if len(taus) >= 2 and np.isfinite(tau_sep) and tau_sep < 0.5:
@@ -2103,19 +2179,30 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
         # 1.2V 的 K2：τ=2.4 s → 0.066 Hz（f_min 的 1/1.5）→ 留；
         # 0.7V 的 K1-W：τ=10 s → 0.016 Hz（1/6）→ 剔。
         if not arc_closed and not allow_extrapolate:
-            _ts = _slow_tau(p)
+            _ts = _slow_tau(p, m)
             if _ts and f_lo:
                 _fa = 1.0/(2*np.pi*_ts)
                 if _fa < f_lo/2.0:
                     hard.append(f'弧尾外推（最慢过程峰位 {_fa:.3g} Hz < '
                                 f'f_min/2={f_lo/2:.3g} Hz）')
+        # X 族专属诊断：特殊弧没有物理 ZARC τ，单列形式峰与扩散特征频率的
+        # 重叠告警，并把「不适用 V 的 τ 间距硬门」明确记下来（不静默跳过）。
+        _xd = None
+        if md_.get('family') == 'X':
+            _xd = _x_feature_diag(m, p, 2*np.pi*np.asarray(f, float)
+                                  if f is not None else None, md_)
+            if _xd.get('overlap_dec') is not None and _xd['overlap_dec'] < 1.0:
+                warn.append(_xd['note'])
+            else:
+                warn.append('X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；'
+                            'V 的弧间 τ 间距门对本拓扑不适用（已跳过）')
         # 多解诊断：纯告警，不剔除。见 _signature_diagnose 注释。
-        _sig = _signature_diagnose(dg)
+        _sig = _signature_diagnose(dg, m)
         if _sig:
             warn.append(_sig)
         diag[m] = dict(hard=hard, warn=warn, peak_out=peak_out,
                        tau_sep=tau_sep, rs_dev=rs_dev,
-                       signature=_sig)
+                       signature=_sig, x_features=_xd)
 
     # ---- 弧尾超窗（所有候选的主峰都在窗口外）----
     # 不再一刀切 NONE：f_peak 贴在最低频，只说明「弧没闭合」，不说明「一定
@@ -2276,7 +2363,7 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
     # 2 倍线上。另外要区分「弧没闭合」与「低频端本来就只有扩散尾」——
     # 后者（如 1.3V 的 K1-W：慢弧 659 Hz，低频抬升来自 σ）不该按弧尾判。
     if chosen is not None and not arc_closed:
-        _t = _slow_tau(fits[chosen].get('params') or {})
+        _t = _slow_tau(fits[chosen].get('params') or {}, chosen)
         _fa = (1.0/(2*np.pi*_t)) if _t else None
         if allow_extrapolate:
             reason = '弧尾超窗（已勾选允许外推，τ/Rct 谨慎引用）；' + reason
@@ -2410,7 +2497,7 @@ def decide(fits, z, rs_hf=None, f_peak=None, fallback=None,
     _lfr = 'unknown'
     if f_lo is not None and chosen in fits:
         _chosen_params = fits[chosen].get('params') or {}
-        _ts = _slow_tau(_chosen_params)
+        _ts = _slow_tau(_chosen_params, chosen)
         if _ts:
             _fa = 1.0 / (2 * np.pi * _ts)
             _ratio = _fa / f_lo
@@ -2882,6 +2969,12 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                 str(MODELS.get(m, {}).get('diffusion')),
                 _k_of(m) or 0, m)
     seq = sorted(models, key=_order)
+    # 起点 seed 必须只由模型本身决定：VX 池里 V 模型的排序位置会被 X 插队改变，
+    # 若继续用循环下标当 seed，同一 V 模型在 V-only / VX 里会跑出不同结果，
+    # 看起来像「X 注册导致 V 回归」。V 模型按 V-only 的顺序重编号，保持与
+    # 历史结果逐位一致；其余模型（X/NA/P）仍用当前池内位置，避免改动旧路径。
+    _vseq = sorted([m for m in seq if m in VK_SCAN], key=_order)
+    _seed_of = {m: 100 + i for i, m in enumerate(_vseq)}
     _nseq = max(len(seq), 1)       # 谱内进度的分母（候选总数，剪枝前）
     _nskip = 0                     # 已被剪枝跳过、不会真跑的候选数
     fits = {}
@@ -2895,6 +2988,18 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     # 「连跑都不必跑」，硬门是「跑了也不采纳」，前者更保守。
     skip_after = {}                # diff 档 → (触发 K, max_corr, 触发模型名)
     prune_notes = []
+
+    def _prune_group(_m):
+        """X 的剪枝键 = (X, topology, diffusion)，其余模型沿用旧的全局口径。"""
+        _md = MODELS.get(_m) or {}
+        if _md.get('family') == 'X':
+            return ('X', str(_md.get('topology')), str(_md.get('diffusion')))
+        return None
+
+    x_pool = any(_prune_group(_m) is not None for _m in seq)
+    skip_after_x = {}              # X 分组 → (触发 K, max_corr, 触发模型名)
+    skip_k_after_x = {}            # X 分组 → 该组要跳过的最大 K
+    look_note_x = {}               # X 分组 → 对应的前瞻说明
     # DRT 引导：峰表算一次，所有 V-K* 模型共用（面板同款 Gaussian-RBF DRT）
     peaks = None
     if any(m.startswith('V-K') for m in seq):
@@ -2909,30 +3014,47 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     skip_k_after = None
     look_note = ''
     n_pts = 2*len(f)                 # BIC 的 n（实部、虚部各 len(f) 个残差）
-    _k_left = {}                     # K 档 → 还没跑的变体数
+    _k_left = {}                     # K 档 → 还没跑的变体数（非 X，旧口径）
+    _k_left_x = {}                   # (X 分组, K) → 还没跑的变体数
     for _m in seq:
         _k = _k_of(_m)
-        if _k is not None:
+        if _k is None:
+            continue
+        _g = _prune_group(_m)
+        if _g is not None:
+            _lk = (_g, _k)
+            _k_left_x[_lk] = _k_left_x.get(_lk, 0) + 1
+        else:
             _k_left[_k] = _k_left.get(_k, 0) + 1
     for i, m in enumerate(seq):
         p0x = []
         md = MODELS.get(m, {})
         key = str(md.get('diffusion'))
         kk = _k_of(m) or 0
+        _grp = _prune_group(m)
+        _pkey = _grp if _grp is not None else key
+        _lk = (_grp, kk) if _grp is not None else kk
+        _tag = (f'{_grp[1]}·{key}' if _grp is not None
+                else (key if key != 'None' else '无扩散'))
         # --- BIC 前瞻拦截：更高 K 已判「数学上追不上」（见 _lookahead_stop） ---
-        if skip_k_after is not None and kk > skip_k_after:
+        _skip_k = (skip_k_after_x.get(_grp) if _grp is not None
+                   else skip_k_after)
+        if _skip_k is not None and kk > _skip_k:
             fits[m] = dict(model=m, params={}, p=None, rmse=np.inf, bic=np.inf,
                            zmodel=None, rwp=np.inf, rwp_w=np.inf, acf=np.nan,
                            frac_best=1.0, max_corr=np.nan, q_bound=False,
                            rs_at_lo=False, skipped=True,
                            skip_reason=('BIC 前瞻剪枝：%s，K%d 不再拟合'
-                                        % (look_note, kk)))
-            prune_notes.append(f'K{kk}（{key if key != "None" else "无扩散"}·前瞻）')
+                                        % (look_note_x.get(_grp, look_note)
+                                           if _grp is not None else look_note,
+                                           kk)))
+            prune_notes.append(f'K{kk}（{_tag}·前瞻）')
             _nskip += 1
             continue
         # --- C4 剪枝拦截：本档更大的 K 已判不可辨识 ---
-        if kk >= 2 and key in skip_after:
-            tK, tcorr, tsrc = skip_after[key]
+        _sa = skip_after_x if _grp is not None else skip_after
+        if kk >= 2 and _pkey in _sa:
+            tK, tcorr, tsrc = _sa[_pkey]
             fits[m] = dict(model=m, params={}, p=None, rmse=np.inf, bic=np.inf,
                            zmodel=None, rwp=np.inf, rwp_w=np.inf, acf=np.nan,
                            frac_best=1.0, max_corr=np.nan, q_bound=False,
@@ -2940,15 +3062,15 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                            skip_reason=('C4 剪枝：%s 的 max_corr=%.4f≥%.3f 已共线，'
                                         'K%d 不再单独拟合' % (tsrc, tcorr,
                                                              PRUNE_CORR, kk)))
-            prune_notes.append(f'K{kk}（{key if key != "None" else "无扩散"}）')
+            prune_notes.append(f'K{kk}（{_tag}）')
             _nskip += 1
             continue
         if peaks:
             dp = _drt_p0(m, f, z, peaks)
             if dp is not None:
                 p0x.append(dp)
-        if key in warm:
-            src, psrc = warm[key]
+        if _pkey in warm:
+            src, psrc = warm[_pkey]
             sp = _warm_split(src, m, psrc)
             if sp is not None:
                 p0x.append(sp)
@@ -2975,7 +3097,8 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                 except Exception:
                     pass
         try:
-            fits[m] = fit_one(w, z, m, n_starts=nsi, seed=100+i,
+            fits[m] = fit_one(w, z, m, n_starts=nsi,
+                              seed=_seed_of.get(m, 100+i),
                               p0_extra=p0x, progress=_cb)
             if m == 'CUSTOM' and custom:
                 # 自定义电路串必须随结果落盘：circuit_draw 靠 params['spec']
@@ -2983,25 +3106,38 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                 # 并联支路里的 R+CPE/W 整个画错。
                 fits[m]['params']['spec'] = str(custom).strip()
             if fits[m].get('p') is not None:
-                warm[key] = (m, fits[m]['p'])
+                warm[_pkey] = (m, fits[m]['p'])
                 # 本档 K 已完全共线 → 更大的 K 直接剪掉（见 skip_after 注释）
                 mc = fits[m].get('max_corr', np.nan)
-                if (kk >= 2 and key not in skip_after
+                _sa2 = skip_after_x if _grp is not None else skip_after
+                if (kk >= 2 and _pkey not in _sa2
                         and np.isfinite(mc) and mc >= PRUNE_CORR):
-                    skip_after[key] = (kk, float(mc), m)
+                    _sa2[_pkey] = (kk, float(mc), m)
         except Exception as e:
             fits[m] = dict(model=m, params={}, p=None, rmse=np.inf, bic=np.inf,
                            zmodel=None, rwp=np.inf, rwp_w=np.inf, acf=np.nan,
                            frac_best=0.0, max_corr=np.nan, q_bound=False,
                            error=f'{type(e).__name__}: {str(e)[:80]}')
         # --- BIC 前瞻：本档最后一个变体跑完时判一次 ---
+        # X 按 (topology, diffusion, K) 分组判，不能用别的拓扑或 V 的 K 档
+        # 来决定 X 某档要不要剪；非 X 保留原来的全局口径，避免 V 回归。
         if kk:
-            _k_left[kk] = _k_left.get(kk, 1) - 1
-            if _k_left[kk] <= 0 and skip_k_after is None:
-                _sk, _nt = _lookahead_stop(fits, n_pts, peaks)
-                if _sk is not None:
-                    skip_k_after = _sk
-                    look_note = _nt
+            if _grp is not None:
+                _k_left_x[_lk] = _k_left_x.get(_lk, 1) - 1
+                if _k_left_x[_lk] <= 0 and _grp not in skip_k_after_x:
+                    _sub = {mm: ff for mm, ff in fits.items()
+                            if _prune_group(mm) == _grp}
+                    _sk, _nt = _lookahead_stop(_sub, n_pts, peaks)
+                    if _sk is not None:
+                        skip_k_after_x[_grp] = _sk
+                        look_note_x[_grp] = _nt
+            else:
+                _k_left[kk] = _k_left.get(kk, 1) - 1
+                if _k_left[kk] <= 0 and skip_k_after is None:
+                    _sk, _nt = _lookahead_stop(fits, n_pts, peaks)
+                    if _sk is not None:
+                        skip_k_after = _sk
+                        look_note = _nt
     for r in fits.values():
         zm = r.get('zmodel')
         if zm is not None:

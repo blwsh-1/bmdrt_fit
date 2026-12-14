@@ -1,0 +1,110 @@
+{
+  "n_checks": 10,
+  "n_pass": 10,
+  "checks": [
+    {
+      "step": "server_health",
+      "pass_": true
+    },
+    {
+      "step": "families_X_VX",
+      "pass_": true,
+      "detail": [
+        "ALL",
+        "MIX",
+        "NA",
+        "P",
+        "V",
+        "VX",
+        "X"
+      ]
+    },
+    {
+      "step": "api_models_x_count",
+      "pass_": true,
+      "detail": 36
+    },
+    {
+      "step": "import_spectrum",
+      "pass_": true,
+      "detail": [
+        {
+          "ok": true,
+          "id": "X_E2E_synthetic",
+          "duplicate": true,
+          "notes": [
+            "表头在第 1 行，分隔符=','",
+            "手动指定虚部符号（取反）",
+            "内容重复，已跳过（沿用首次导入）"
+          ]
+        }
+      ]
+    },
+    {
+      "step": "panel_fit_X",
+      "pass_": true,
+      "detail": {
+        "ok": true,
+        "state": "done",
+        "done": 1,
+        "errors": []
+      }
+    },
+    {
+      "step": "candidate_rows",
+      "pass_": true,
+      "detail": {
+        "n": 3
+      }
+    },
+    {
+      "step": "circuit_plot",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "bytes": 42298
+      }
+    },
+    {
+      "step": "session_save",
+      "pass_": true,
+      "detail": {
+        "ok": true,
+        "name": "session_20261214_155343_16sp_16res_X_E2E_validation.json",
+        "path": "D:\\bmdrt_fit\\results\\session_20261214_155343_16sp_16res_X_E2E_validation.json",
+        "n_spectra": 16,
+        "n_results": 16,
+        "bytes": 15208774
+      }
+    },
+    {
+      "step": "session_reload",
+      "pass_": true,
+      "detail": {
+        "ok": true,
+        "source": "session_20261214_155343_16sp_16res_X_E2E_validation.json",
+        "mode": "merge",
+        "loaded_spectra": 16,
+        "loaded_results": 16,
+        "new_spectra": 0,
+        "new_results": 0,
+        "conflicts": 16,
+        "dropped_results": 0,
+        "n_spectra": 16,
+        "n_results": 16
+      }
+    },
+    {
+      "step": "export",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "bytes": 42639
+      }
+    }
+  ],
+  "log": [
+    "health: {\"ok\": true, \"service\": \"eis-batch-panel\", \"rev\": \"12-14 15:53:38\", \"rev_file\": \"12-14 15:52:37\", \"stale\": false, \"caps\": {\"finite_json\": true, \"custom\": true, \"persist\": true, \"kk\": true, \"kk_plot\": ",
+    "server_stdout_tail: [state] 旧结果 BIC 改算为加权重标口径：3 个候选\n[state] 已恢复 16 条谱、16 条结果、0 条回收站\nEIS 批量拟合面板：http://127.0.0.1:8791"
+  ]
+}

@@ -57,7 +57,6 @@ from urllib.parse import urlparse, parse_qs
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.transforms import Bbox
 
@@ -79,6 +78,7 @@ sys.path.insert(0, str(PANEL))
 
 import spectrum_io
 import figstyle as FS
+plt = FS.plt        # 惰性 pyplot 代理（见 figstyle）：第一次真正画图才导入
 from circuit_builder import build_circuit
 from fit_engine import (fit_spectrum, MODEL_NAMES, MODEL_DESC, MODELS,
                         FAMILY_MODELS, FAMILY_LABELS, FAMILY_VISIBLE,
@@ -96,7 +96,9 @@ FS.set_theme('screen')
 STATE = {'spectra': {}, 'jobs': {}, 'results': {}, 'plots': {}, 'trash': {},
          # 被上限挤掉的历史条数：累计值，用来在界面上说清「不是全都能放回」
          'trash_dropped': 0}
-LOCK = threading.Lock()
+# RLock：_save_state 内部要对 STATE 做快照（with LOCK），而 /api/session/load
+# 是在已持锁的情况下调 _save_warn 的——普通 Lock 会自锁死（2026-12-12 修）。
+LOCK = threading.RLock()
 # matplotlib 的 rc_context 是"改全局再改回来"，不是线程安全的。面板是
 # ThreadingHTTPServer，两个请求同时出图会互相串样式（A 图的刻度方向跑到 B 图上）。
 # 出图本身 ~0.1-0.3 s，串行化的代价可以接受，换来的是不会出现"偶发的怪图"。
@@ -126,9 +128,16 @@ def _save_state():
     不能内存改了就当成功。原子替换保证失败时旧档完整。"""
     tmp = None
     try:
-        data = {'spectra': STATE['spectra'], 'results': STATE['results'],
-                'trash': STATE.get('trash') or {},
-                'trash_dropped': int(STATE.get('trash_dropped') or 0)}
+        # 2026-12-12：先在锁内做浅拷贝再序列化。json.dumps 会遍历字典，而本函数
+        # 在作业线程（_save_warn）与 HTTP 线程里都会调，另一边可能正增删谱/结果
+        # → RuntimeError: dictionary changed size during iteration，被 except 吞成
+        # 「状态持久化失败（重启后会丢）」：用户看到假告警，而这次改动确实没落盘。
+        # 浅拷贝足够：所有写操作都是整体替换 dict 的条目，不在原 dict 上原地改。
+        with LOCK:
+            data = {'spectra': dict(STATE['spectra']),
+                    'results': dict(STATE['results']),
+                    'trash': dict(STATE.get('trash') or {}),
+                    'trash_dropped': int(STATE.get('trash_dropped') or 0)}
         # 临时文件名必须每次唯一：以前固定叫 state.tmp，两个请求同时保存时
         # 一个正在写、另一个已经 replace，直接 PermissionError（WinError 32），
         # 界面就冒出「状态保存失败」的假告警。用 uuid 分开各写各的。
@@ -628,6 +637,30 @@ def _run_fit(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
 def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                    allow_extrapolate=False, custom_spec=None):
     cancelled = False
+    # 谱内子进度回调：拟合线程每跑完一个起点就调一次，直接写进 job。
+    # 以前前端只能拿「完成几条」，单条谱跑十几秒时进度条只能靠固定节拍的
+    # 假爬升顶着（400 ms 涨 0.5%），看着像卡死；现在有真值了。
+    # 只在变化够大时才写，避免几千次起点把 LOCK 抢得太频繁。
+    _prog_state = {'last': -1.0}
+
+    def _progress(frac, model='', k=0, kt=0):
+        try:
+            f = float(frac)
+        except (TypeError, ValueError):
+            return
+        if model and _prog_state['last'] >= 0 and f - _prog_state['last'] < 0.01 \
+                and f < 1.0:
+            return
+        _prog_state['last'] = f
+        with LOCK:
+            j = STATE['jobs'].get(job_id)
+            if j is not None:
+                j['sub'] = round(f, 4)
+                j['cur_model'] = str(model or '')
+                j['cur_start'] = int(k)
+                j['cur_starts'] = int(kt)
+                j['updated'] = time.time()
+
     try:
         with LOCK:
             STATE['jobs'][job_id]['state'] = 'running'
@@ -646,6 +679,15 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                 rec = STATE['spectra'].get(sid)
             if rec is None:
                 continue
+            # 每条谱开始时把子进度清零，前端 (done+sub)/total 才连续
+            _prog_state['last'] = -1.0
+            with LOCK:
+                j = STATE['jobs'].get(job_id)
+                if j is not None:
+                    j['sub'] = 0.0
+                    j['cur_model'] = ''
+                    j['cur_start'] = 0
+                    j['cur_starts'] = 0
             try:
                 _mask = rec.get('mask') or []
                 # T05–T07：记录启动时的输入版本（数据 hash + mask）。完成时
@@ -657,7 +699,8 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                                    n_starts=n_starts, auto=auto,
                                    engine=engine, bayes=bayes,
                                    allow_extrapolate=allow_extrapolate,
-                                   custom=custom_spec, mask=_mask)
+                                   custom=custom_spec, mask=_mask,
+                                   progress=_progress)
                 fit_rows, zfits, zfits_plot = [], {}, {}
                 # 密网格出图：最小二乘的 zmodel 只算在实测频点上，61 个点连成
                 # 折线看着"不平滑"（不是模型问题，是画法问题）。这里在频窗内重采样
@@ -777,6 +820,9 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
                         winner=out['dec']['winner'],
                         style=out['dec'].get('style'),
                         pruned=(out['dec'].get('pruned') or []),
+                        # dbic=top1−top2；dbic_chosen=采纳者比全池最优差多少
+                        dbic_chosen=(None if out['dec'].get('dbic_chosen') is None
+                                     else round(float(out['dec']['dbic_chosen']), 2)),
                         dbic=(None if out['dec'].get('dbic') is None else
                               (round(float(out['dec']['dbic']), 2)
                                if np.isfinite(out['dec']['dbic']) else None)),
@@ -819,9 +865,14 @@ def _run_fit_inner(job_id, ids, models, n_starts, auto, engine='ls', bayes=None,
             with LOCK:
                 STATE['jobs'][job_id]['done'] = i+1
                 STATE['jobs'][job_id]['current'] = sid
+                # 本条已完成：子进度归零，否则前端会看到 (done+1)/total 之后再
+                # 叠一条旧的 sub，直接越过下一条谱的进度
+                STATE['jobs'][job_id]['sub'] = 0.0
+                STATE['jobs'][job_id]['cur_model'] = ''
         with LOCK:
             STATE['jobs'][job_id].update(
                 state=('cancelled' if cancelled else 'done'),
+                sub=0.0, cur_model='',
                 done=(len(done) if cancelled else len(ids)),
                 finished=time.time(), results=done,
                 cancelled=bool(cancelled))
@@ -969,7 +1020,13 @@ def _adopt_of(rec):
                 band_of[nm] = _band_resid_rows(f, zm, z)
     except Exception:
         band_of = {}
-    return adopt_gate(ch, {f.get('model'): f.get('rwp_w') for f in fits},
+    # 与 decide() 的 adopt_pool 同口径：未收敛候选不参与「全池最优」基准。
+    # 否则一个未收敛链的假性小残差会把 chosen 连累成"不可采纳"。
+    conv_fits = [f for f in fits
+                 if not (f.get('params') or {}).get('unconverged')]
+    if not conv_fits:          # 全部未收敛：退回全池（兜底，不让 chosen 裸奔）
+        conv_fits = fits
+    return adopt_gate(ch, {f.get('model'): f.get('rwp_w') for f in conv_fits},
                       band_by_model=band_of)
 
 
@@ -1609,6 +1666,11 @@ def _legend(ax, opts=None, **kw):
     # 参数和描边值一起存下来。
     leg._eis_kw = dict(kw)
     leg._eis_halo = halo if see_through else 0
+    # 用户在面板里显式填了图例字号，就别让 _shrink_legend 又悄悄缩回去
+    try:
+        leg._eis_user_fs = 'legfs' in (FS.parse_style(opts.get('style')) or {})
+    except Exception:
+        leg._eis_user_fs = False
     # 轴内图例不该反过来让 tight_layout 为它腾地方（比画幅还宽的图例会把
     # 坐标框整个推右）；轴外图例则要参与 tight bbox，否则会被裁掉。
     leg.set_in_layout(bool(getattr(leg, '_eis_outside', False)))
@@ -1795,29 +1857,32 @@ def _shrink_legend(fig, axes):
         if leg is None or not kw:
             continue
         try:
-            # 约束是**坐标框宽度**，不是画幅宽度：图例画在坐标框里，坐标框
-            # 左边还有刻度/轴标签占位，按画幅宽度算出来的图例照样会顶出右边界。
-            w_f = min(w_fig, a.get_window_extent(r).width / float(fig.dpi))
-            w = leg.get_window_extent(r).width / float(fig.dpi)
-            fs = float(kw.get('fontsize') or 7)
-            if w > w_f > 0:
-                new = max(4.5, fs * w_f / w)
-                if new < fs - 0.1:
-                    outside = bool(getattr(leg, '_eis_outside', False))
-                    leg.remove()
-                    kw2 = dict(kw, fontsize=new)
-                    leg = a.legend(**kw2)
-                    leg._eis_outside = outside
-                    leg.set_in_layout(outside)
-                    halo = getattr(leg, '_eis_halo', 0) or 0
-                    if halo:
-                        import matplotlib.patheffects as pe
-                        for t in leg.get_texts():
-                            t.set_path_effects(
-                                [pe.withStroke(linewidth=halo,
-                                               foreground='white')])
-                    a._eis_legend = leg
-                    fig.canvas.draw()
+            # 用户自己填了字号就按他填的来：自动缩字本来是给默认长图例兜底，
+            # 不能把显式设的 14pt 又压回 7pt（表现成"字号控件没用"）。
+            if not getattr(leg, '_eis_user_fs', False):
+                # 约束是**坐标框宽度**，不是画幅宽度：图例画在坐标框里，坐标框
+                # 左边还有刻度/轴标签占位，按画幅宽度算出来的图例照样会顶出右边界。
+                w_f = min(w_fig, a.get_window_extent(r).width / float(fig.dpi))
+                w = leg.get_window_extent(r).width / float(fig.dpi)
+                fs = float(kw.get('fontsize') or 7)
+                if w > w_f > 0:
+                    new = max(4.5, fs * w_f / w)
+                    if new < fs - 0.1:
+                        outside = bool(getattr(leg, '_eis_outside', False))
+                        leg.remove()
+                        kw2 = dict(kw, fontsize=new)
+                        leg = a.legend(**kw2)
+                        leg._eis_outside = outside
+                        leg.set_in_layout(outside)
+                        halo = getattr(leg, '_eis_halo', 0) or 0
+                        if halo:
+                            import matplotlib.patheffects as pe
+                            for t in leg.get_texts():
+                                t.set_path_effects(
+                                    [pe.withStroke(linewidth=halo,
+                                                   foreground='white')])
+                        a._eis_legend = leg
+                        fig.canvas.draw()
             # 4.5pt 兜底还放不下（条目实在太多）：贴齐坐标框左上角，
             # 别让 'best' 把它甩到左边盖住 y 刻度。自动档才动，用户摆过的不碰。
             if getattr(a, '_eis_legend_auto', True):
@@ -1886,6 +1951,14 @@ def _finish(fig, axes, opts, title_ax=None, meta=None):
             meta['legrect'] = _legend_rect(fig, axes)
         except Exception:
             meta['legrect'] = None
+        # 当前图上真实画出来的图例条目：前端「逐条改名」直接照这个列表填，
+        # 不用猜模型名，改完整条目就能把括号里的模型名删掉。
+        try:
+            meta['labels'] = [t.get_text() for a in axes
+                              if getattr(a, '_eis_legend', None) is not None
+                              for t in a._eis_legend.get_texts()]
+        except Exception:
+            meta['labels'] = None
     fmt = str(opts.get('fmt') or 'png').lower()
     if fmt not in ('png', 'pdf', 'svg', 'eps'):
         fmt = 'png'
@@ -1958,6 +2031,22 @@ def _style(opts, key, dflt):
         return dflt
 
 
+def _legend_label(legend, key, default):
+    """图例改名：完整键优先，其次用最长的前缀键（省得输入整个模型名）。
+
+    「MoO3-OER-1.0V=新名」改该谱的数据+拟合两条；
+    「MoO3-OER-1.0V 拟合=新名」命中该谱全部拟合条目，不必写出 (模型名)。
+    """
+    if not legend:
+        return default
+    if key in legend:
+        return legend[key]
+    hits = [k for k in legend if k and k in key]
+    if hits:
+        return legend[max(hits, key=len)]
+    return default
+
+
 def _plot_data(ax, rec, label, opts, phase=False, magnitude=False,
                idx=0, ls_key='ls_ny'):
     """按开关叠加实测点与拟合曲线；逐条样式优先，未设时自动区分。"""
@@ -1965,7 +2054,7 @@ def _plot_data(ax, rec, label, opts, phase=False, magnitude=False,
     if st is None:
         return
     legend = opts.get('legend', {})
-    base = legend.get(label, label)
+    base = _legend_label(legend, label, label)
     # 数据点用全量数组（含被屏蔽的点）：屏蔽点画空心圈留在原位
     z = np.array(rec.get('z_all') or rec['z'])+1j*np.array(rec.get('zi_all') or rec['zi'])
     f = np.array(rec.get('f_all') or rec['f'])
@@ -1990,7 +2079,7 @@ def _plot_data(ax, rec, label, opts, phase=False, magnitude=False,
         # 单谱图只有一条谱，标签再带文件名就是废话（"2EMC1-1_0005mA 数据"），
         # 而且两列图例会宽到压出坐标框。这里只留"实测 / 拟合 · 模型"。
         lab = ('实测' if opts.get('_dual')
-               else legend.get(label+' 数据', base+' 数据'))
+               else _legend_label(legend, label+' 数据', base+' 数据'))
         # 坏点下标存在**谱**上（STATE['spectra'][id]['mask']），result 里只有
         # nmask 计数。以前这里读 rec['mask']（result），永远为空——
         # 于是"重拟合剔除坏点"在图上完全看不出来，坏点还是实心点。
@@ -2064,11 +2153,12 @@ def _plot_data(ax, rec, label, opts, phase=False, magnitude=False,
                 y, x = -zf.imag, zf.real
             full = label+f" 拟合({mname})"
             lab = (f"拟合 · {mname}" if opts.get('_dual')
-                   else legend.get(full, base+f" 拟合({mname})"))
+                   else _legend_label(legend, full, base+f" 拟合({mname})"))
             ax.plot(x, y, linestyle=ls, lw=lw_ln, color=lcolor, label=lab)
         else:
             ax.plot([], [], linestyle=ls, lw=1.5, color=lcolor,
-                    label=legend.get(label+' 无采纳拟合', base+' 无采纳拟合'))
+                    label=_legend_label(legend, label+' 无采纳拟合',
+                                        base+' 无采纳拟合'))
 
 
 def _make_plot(kind, ids, opts=None, meta=None):
@@ -2101,10 +2191,20 @@ def _default_opts(opts=None):
                 marker='auto', model='auto', xaxis='auto', models='',
                 resms='', styles={}, legendx=1.0, legendy=1.0, title='',
                 legend={}, theme='screen', palette='okabe_ito', style={},
-                colorder=[], fmt='png', dpi=0)
+                sourceid='', colorder=[], fmt='png', dpi=0)
     if opts:
         base.update(opts)
     return base
+
+
+def _source_rec(recs, opts):
+    """单谱图（电路图/残差图）跟随前端「数据」下拉，别固定画第一条勾选谱。"""
+    cid = str(opts.get('sourceid') or '').strip()
+    if cid:
+        r = _result(cid)
+        if r is not None:
+            return r
+    return recs[0] if recs else None
 
 
 def _draw(kind, ids, opts, meta=None):
@@ -2323,7 +2423,9 @@ def _draw(kind, ids, opts, meta=None):
         # 拟合残差图：采纳模型在**全量**频点上重算（含被屏蔽点，空心标记），
         # Re / Im 相对残差各一条。看模型在哪段频段结构性偏差，Nyquist 图
         # 压得好不代表残差是白的。
-        rec = recs[0]
+        rec = _source_rec(recs, opts)
+        if rec is None:
+            return None
         # 残差图也必须跟「逐条样式 → 模型」和「统一模型」走：之前这里写死
         # `_effective_model(opts, {})`，把逐条样式丢掉了，右侧选了 V-K1-ZARC-W-L
         # 图上却仍画采纳模型的残差。
@@ -2339,7 +2441,7 @@ def _draw(kind, ids, opts, meta=None):
             return None
         err = (z_all - zm_all) / np.abs(zm_all)
         ok = np.isfinite(err.real) & np.isfinite(err.imag)
-        mask = set((STATE['spectra'].get(ids[0]) or {}).get('mask') or [])
+        mask = set((STATE['spectra'].get(rec.get('id')) or {}).get('mask') or [])
         keep = [i for i in range(f_all.size) if i not in mask and ok[i]]
         hidden = [i for i in sorted(mask) if i < ok.size and ok[i]]
         if not keep:
@@ -2432,7 +2534,7 @@ def _draw(kind, ids, opts, meta=None):
             f = np.array(rec['f'])
             z = np.array(rec['z'])+1j*np.array(rec['zi'])
             stem = Path(rec['name']).stem
-            stem = opts.get('legend', {}).get(stem, stem)
+            stem = _legend_label(opts.get('legend', {}), stem, stem)
             try:
                 for od in orders:
                     res = _drt_gauss_curve(f, z, order=od, **gk)
@@ -2540,7 +2642,11 @@ def _draw(kind, ids, opts, meta=None):
                          + '（模型无关）')
         _legend(ax, opts, )
     elif kind == 'circuit':
-        rec = recs[0]
+        # 电路图只画一条谱。以前固定取 recs[0]，多谱勾选时上方「数据」
+        # 下拉切到谁都不变，看着像切换坏了；现在按 sourceid 取谱。
+        rec = _source_rec(recs, opts)
+        if rec is None:
+            return None
         st0 = _series_style(rec, opts, 0) or {}
         picked = _picked_model(rec, _effective_model(opts, st0))
         # 电路图不需要曲线，只要该模型拟合过（有 params）就能画
@@ -2642,31 +2748,48 @@ class Handler(BaseHTTPRequestHandler):
                                         'session': True, 'trash': True}})
         if u.path == '/api/models':
             from fit_engine import (MODEL_CIRCUIT, ALIAS, MODELS as _MODELS,
-                                    K_SCAN_MAX, NA_LABELS)
+                                    K_SCAN_MAX, NA_LABELS, name_family)
             return self._json({'ok': True,
                                'models': [dict(name=n,
-                                               label=NA_LABELS.get(n),
+                                               label=(NA_LABELS.get(n)
+                                                      or _MODELS[n].get('label')),
                                                desc=MODEL_DESC.get(n, ''),
                                                circuit=MODEL_CIRCUIT.get(n, ''),
                                                alias=ALIAS.get(n),
                                                K=_MODELS[n].get('K'),
                                                diffusion=_MODELS[n].get('diffusion'),
                                                with_L=_MODELS[n].get('with_L'),
-                                               family=('NA' if n.startswith(('T15','T16','T17','T18'))
-                                                       else 'V'))
+                                               family=(name_family(n) or 'V'))
                                           for n in MODEL_NAMES],
                                'families': [dict(key=k, label=FAMILY_LABELS.get(k, k),
                                                  models=FAMILY_MODELS[k])
                                             for k in FAMILY_VISIBLE],
                                'k_scan_max': K_SCAN_MAX,
                                'naming': 'V-K<K>-<弧类型>[-<扩散>][-L]；'
+                                         'X-{PALL|QSER|RSER}-K<K>-ZARC-{W|Ws|Wo}；'
                                          '扩散 W=半无限, Ws=有限长透射(tanh), '
-                                         'Wo=有限长阻挡(coth)；与 bmdrt bm_diff 同式'})
+                                         'Wo=有限长阻挡(coth)；与 bmdrt bm_diff 同式。'
+                                         'X 特殊弧 τ_form 非物理 ZARC 时间常数'})
         if u.path == '/api/spectra':
             with LOCK:
                 items = [{k: v for k, v in s.items() if k not in ('f','zre','zim')}
                          for s in STATE['spectra'].values()]
             return self._json({'ok': True, 'spectra': items})
+        if u.path == '/api/points':
+            # 原始数据点：给左侧编辑表用。`/api/spectra` 故意不回 f/zre/zim
+            # （谱表只要元信息，几十条谱的原始点会让列表接口涨到几百 KB），
+            # 所以单开一个按 id 取的端点。
+            sid = one('id')
+            with LOCK:
+                rec = STATE['spectra'].get(sid)
+                if rec is None:
+                    return self._json({'ok': False, 'error': '谱不存在'}, 404)
+                return self._json({'ok': True, 'id': sid,
+                                   'name': rec.get('name') or sid,
+                                   'n': int(rec.get('n') or 0),
+                                   'f': list(rec.get('f') or []),
+                                   'zre': list(rec.get('zre') or []),
+                                   'zim': list(rec.get('zim') or [])})
         if u.path == '/api/session/list':
             return self._json({'ok': True, 'dir': str(SNAP_DIR),
                                'files': _snap_rows()})
@@ -2802,8 +2925,10 @@ class Handler(BaseHTTPRequestHandler):
                         pointcolor=one('pointcolor', 'auto'),
                         marker=one('marker', 'auto'), model=one('model', 'auto'),
                         xaxis=one('xaxis', 'auto'), models=one('models', ''),
-                        resms=one('resms', ''),
-                        styles=styles, style=style,
+        resms=one('resms', ''),
+        # 单谱图（电路图/残差图）按前端上方「数据」下拉选谱
+        sourceid=one('sourceid', '') or one('circuitid', ''),
+        styles=styles, style=style,
                         # 全部结果的固定顺序（前端 results），用于自动配色对齐取色器
                         colorder=[x for x in one('colorder', '').split('|') if x],
                         legendx=legendx, legendy=legendy,
@@ -2831,6 +2956,10 @@ class Handler(BaseHTTPRequestHandler):
             png = _make_plot(one('kind', 'compare'), ids, opts, meta)
             if png is None:
                 return self._json({'error': '无可绘图数据'}, 404)
+            # 图例编辑面板要拿「当前图上真实画出来的条目」，复用同一套出图参数，
+            # 否则改名框里的名字和图上对不上。
+            if one('labels', '0').lower() in ('1', 'true', 'yes', 'on'):
+                return self._json({'ok': True, 'labels': meta.get('labels') or []})
             # 坐标框像素位置：前端拿它把鼠标坐标换算成轴内归一坐标（拖图例）
             extra = {}
             if meta.get('rect'):
@@ -3122,6 +3251,31 @@ class Handler(BaseHTTPRequestHandler):
             for it in files:
                 out.append(_parse_upload(it))
             return self._json({'ok': True, 'items': out})
+        if u.path == '/api/custom/check':
+            # 自选电路串的即时校验：给可视化搭建器用。参数名/个数必须走
+            # ls_topo.assign_params（第一条裸 R 叫 Rs、Q 与 Qw 共用一条 CPE
+            # 序号…），前端照抄一份迟早会和引擎对不上，所以只在这里算一次。
+            # 用 POST 而不是 GET：串里有 + | ( )，走 query 要先 encodeURIComponent，
+            # 少一层编码少一处出错。
+            try:
+                body = json.loads(raw.decode('utf-8') or '{}')
+            except Exception as e:
+                return self._json({'ok': False, 'error': str(e)}, 400)
+            spec = str(body.get('spec') or '').strip()
+            if not spec:
+                return self._json({'ok': False, 'error': '电路串为空'}, 200)
+            if len(spec) > 400:
+                return self._json({'ok': False, 'error': '电路串过长'}, 200)
+            try:
+                m = build_circuit(spec, description='校验',
+                                  n_max=float(body.get('n_max', 1.0) or 1.0),
+                                  neg_r=bool(body.get('neg_r', False)))
+                return self._json({'ok': True, 'spec': spec,
+                                   'nparam': int(m['nparam']),
+                                   'names': list(m.get('param_names') or [])})
+            except Exception as e:
+                return self._json({'ok': False,
+                                   'error': f'{type(e).__name__}: {e}'}, 200)
         if u.path == '/api/fit':
             try:
                 body = json.loads(raw.decode('utf-8'))
@@ -3133,8 +3287,14 @@ class Handler(BaseHTTPRequestHandler):
             # 那会把 8–12 个模板一起跑（用户没要求，还慢几十秒）。
             models = expand_models(
                 body.get('models') or ([] if spec else ['V']))
-            # ---- 自定义电路：先编译校验，编译不过直接 400，别启动 job ----
+            # ---- 自定义电路：先编译校验 ----
+            # 自定义电路只是**额外**候选，不是整批的前提。勾了模板、这一栏又留了
+            # 半截串（编辑到一半、或上次粘贴的残留，实测就是 "R + ("）时，不该
+            # 让 18 个模板全部作废——那种 400 在前端只表现为「进度 0% + 一行红
+            # 字」，看着像整批拟合坏了，用户还以为是自己选的候选有问题。
+            # 有其它候选就降级成「跳过自定义 + 带串提醒」，只有它单独跑才报错。
             custom = None
+            custom_warn = None
             if spec and body.get('engine') == 'bmdrt_auto':
                 return self._json({'ok': False,
                                    'error': 'bmdrt 全自动只支持内置结构（V 族 K 扫描 / '
@@ -3146,16 +3306,27 @@ class Handler(BaseHTTPRequestHandler):
                     probe = build_circuit(spec, n_max=1.5 if adv else 1.0,
                                           neg_r=adv)
                 except Exception as e:
-                    return self._json({'ok': False,
-                                       'error': f'电路串解析失败：{e}'}, 400)
-                if probe['nparam'] > 20:
-                    return self._json({'ok': False,
-                                       'error': f'参数太多（{probe["nparam"]} 个），'
-                                                '超过 20 个基本无法定解'}, 400)
-                custom = dict(spec=spec, adv=adv,
-                              n_max=1.5 if adv else 1.0, neg_r=adv)
-                if 'CUSTOM' not in models:
-                    models = list(models) + ['CUSTOM']
+                    if not models:
+                        return self._json({'ok': False,
+                                           'error': f'电路串解析失败：{e}'}, 400)
+                    custom_warn = (f'自定义电路串无效，本轮已跳过：{e}'
+                                   f'；其余 {len(models)} 个候选照常拟合')
+                    spec = ''
+                else:
+                    if probe['nparam'] > 20:
+                        too_many = (f'参数太多（{probe["nparam"]} 个），'
+                                    f'超过 20 个基本无法定解')
+                        if not models:
+                            return self._json({'ok': False,
+                                               'error': f'{too_many}；电路串：{spec!r}'},
+                                              400)
+                        custom_warn = f'自定义电路{too_many}，本轮已跳过'
+                        spec = ''
+                    else:
+                        custom = dict(spec=spec, adv=adv,
+                                      n_max=1.5 if adv else 1.0, neg_r=adv)
+                        if 'CUSTOM' not in models:
+                            models = list(models) + ['CUSTOM']
             bad = [m for m in models if m not in MODELS and m != 'CUSTOM']
             if bad:
                 return self._json({'ok': False,
@@ -3196,14 +3367,21 @@ class Handler(BaseHTTPRequestHandler):
                 STATE['jobs'][job_id] = dict(id=job_id, state='queued', total=len(ids),
                                              done=0, current='', errors=[],
                                              cancel=False, cancelled=False,
-                                             started=time.time())
+                                             started=time.time(),
+                                             # 谱内子进度（0–1）+ 当前候选与起点
+                                             sub=0.0, cur_model='',
+                                             cur_start=0, cur_starts=0,
+                                             updated=time.time())
                 _prune_jobs()
             th = threading.Thread(target=_run_fit,
                                   args=(job_id, ids, models, n_starts, auto,
                                         engine, bayes, allow_extrapolate,
                                         custom), daemon=True)
             th.start()
-            return self._json({'ok': True, 'id': job_id}, 202)
+            _resp = {'ok': True, 'id': job_id}
+            if custom_warn:
+                _resp['warn'] = custom_warn
+            return self._json(_resp, 202)
         if u.path == '/api/derive':
             # 按坏点下标"另存新谱"：把坏点从数据里真正剔除，生成一条新谱，
             # 原谱和原结果完全不动。前端随后用当前电路设置拟合新谱。
@@ -3353,6 +3531,81 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({'ok': True, 'job': snap,
                                'note': '取消已登记：将在当前这条谱结束后生效'
                                        '（单条谱内部不可中断）'})
+        if u.path == '/api/set_points':
+            # 左侧「原始数据点」表的保存。有 id → 覆盖该谱；new=True → 新建。
+            # 改点等于换了数据：该谱原有的拟合结果和出图缓存必须一起清掉，
+            # 否则结果表里会留着一条和数据对不上的旧结论。
+            try:
+                body = json.loads(raw.decode('utf-8'))
+            except Exception as e:
+                return self._json({'ok': False, 'error': str(e)}, 400)
+            try:
+                f = np.asarray(body.get('f') or [], float)
+                zre = np.asarray(body.get('zre') or [], float)
+                zim = np.asarray(body.get('zim') or [], float)
+            except (TypeError, ValueError):
+                return self._json({'ok': False,
+                                   'error': '频率/实部/虚部必须都是数字'}, 400)
+            if not (len(f) == len(zre) == len(zim)):
+                return self._json({'ok': False,
+                                   'error': '三列长度不一致（%d/%d/%d）'
+                                            % (len(f), len(zre), len(zim))}, 400)
+            if len(f) < 3:
+                return self._json({'ok': False, 'error': '至少需要 3 个点'}, 400)
+            if not (np.isfinite(f).all() and np.isfinite(zre).all()
+                    and np.isfinite(zim).all()):
+                return self._json({'ok': False, 'error': '有非数字/NaN/Inf 的单元格'}, 400)
+            if (f <= 0).any():
+                return self._json({'ok': False, 'error': '频率必须 > 0（对数横轴）'}, 400)
+            o = np.argsort(f)
+            f, zre, zim = f[o], zre[o], zim[o]
+            z = zre + 1j*zim
+            sid = str(body.get('id') or '')
+            is_new = bool(body.get('new'))
+            name = str(body.get('name') or '').strip()
+            with LOCK:
+                if is_new:
+                    # id 会进 URL（/api/points?id=）和快照文件名，只留 ASCII
+                    # 安全字符；显示名（rec['name']）保留用户输入的原文。
+                    _raw = name or 'manual'
+                    base = re.sub(r'[^0-9A-Za-z_.-]+', '_', _raw).strip('_.-')
+                    if not base:
+                        base = 'manual'
+                    elif base != _raw:
+                        # 原名含中文/空格：保留可读的 ASCII 部分，但加前缀，
+                        # 免得「手工谱A」被剥成光秃秃的 'A' 看不出是哪条。
+                        base = 'manual_' + base
+                    sid = base
+                    _i = 2
+                    while sid in STATE['spectra']:
+                        sid = '%s_%d' % (base, _i)
+                        _i += 1
+                    rec = {'id': sid, 'notes': ['手工编辑（原始数据点表）'],
+                           'condition': '', 'kind': 'manual', 'sign': 1}
+                else:
+                    rec = STATE['spectra'].get(sid)
+                    if rec is None:
+                        return self._json({'ok': False, 'error': '谱不存在'}, 404)
+                    rec = dict(rec)
+                old_n = int(rec.get('n') or 0)
+                rec.update(
+                    name=(name or rec.get('name') or sid),
+                    f=f.tolist(), zre=zre.tolist(), zim=zim.tolist(),
+                    n=int(len(f)), fmin=float(f.min()), fmax=float(f.max()),
+                    zmin=float(np.abs(z).min()), zmax=float(np.abs(z).max()),
+                    im_pos_frac=round(float((zim > 0).mean()), 4),
+                    data_hash=None)
+                # 点数变了，原来的坏点下标就失效了；点数没变就留着（顺序按频率
+                # 排过，但表本来就是升序，下标一一对应）。
+                if int(len(f)) != old_n:
+                    rec['mask'] = []
+                STATE['spectra'][sid] = rec
+                STATE['results'].pop(sid, None)
+                STATE['plots'].pop(sid, None)
+            sw = _save_warn()
+            return self._json({'ok': True, 'id': sid, 'n': int(len(f)),
+                               'note': '已写入；该谱原有的拟合结果已清除',
+                               **({'persist_error': sw} if sw else {})})
         if u.path == '/api/set_condition':
             try:
                 body = json.loads(raw.decode('utf-8'))

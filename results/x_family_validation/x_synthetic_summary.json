@@ -1,0 +1,24 @@
+{
+  "meta": {
+    "seed": 20261214,
+    "n_starts_planned": 8,
+    "freq": [
+      0.1,
+      100000.0
+    ],
+    "n_freq": 61,
+    "generated": "2026-12-14",
+    "note": "X 族合成谱验证；all_starts_p/cost 完整保存，起点数/早停逐行记录"
+  },
+  "n_rows": 144,
+  "n_comp": 72,
+  "by_scenario": {
+    "clean": 36,
+    "noise1pct": 36,
+    "overlap": 36,
+    "boundary": 36
+  },
+  "x_wins": 47,
+  "x_bic_wins": 47,
+  "elapsed_sec": 1046.9
+}

@@ -1,0 +1,1110 @@
+{
+  "n_checks": 56,
+  "n_pass": 56,
+  "n_fail": 0,
+  "checks": [
+    {
+      "check": "36 个 X 模型",
+      "pass_": true,
+      "detail": "36"
+    },
+    {
+      "check": "模型名唯一",
+      "pass_": true,
+      "detail": "0"
+    },
+    {
+      "check": "无 RC / L 变体",
+      "pass_": true,
+      "detail": ""
+    },
+    {
+      "check": "无 X 进入 V 默认池",
+      "pass_": true,
+      "detail": ""
+    },
+    {
+      "check": "MIX 语义未扩大",
+      "pass_": true,
+      "detail": ""
+    },
+    {
+      "check": "X/VX/ALL 族键存在",
+      "pass_": true,
+      "detail": ""
+    },
+    {
+      "check": "VX = V K扫描 + X",
+      "pass_": true,
+      "detail": "54 models"
+    },
+    {
+      "check": "ALL 含 X 且默认族仍 V",
+      "pass_": true,
+      "detail": ""
+    },
+    {
+      "check": "name_family 识别 X",
+      "pass_": true,
+      "detail": ""
+    },
+    {
+      "check": "expand_models 去重",
+      "pass_": true,
+      "detail": ""
+    },
+    {
+      "check": "结构 X-PALL-K1-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K1-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K1-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K2-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K2-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K2-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K3-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K3-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K3-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K4-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K4-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-PALL-K4-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K1-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K1-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K1-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K2-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K2-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K2-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K3-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K3-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K3-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K4-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K4-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-QSER-K4-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K1-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K1-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K1-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K2-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K2-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K2-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K3-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K3-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K3-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K4-ZARC-W",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K4-ZARC-Ws",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "结构 X-RSER-K4-ZARC-Wo",
+      "pass_": true,
+      "detail": "spec=True param=True bounds=True meta=True"
+    },
+    {
+      "check": "与 arcpos 一致 W_pall",
+      "pass_": true,
+      "detail": "R + ((R|Q)|W) vs R + ((R|Q)|W)"
+    },
+    {
+      "check": "与 arcpos 一致 W_Qser",
+      "pass_": true,
+      "detail": "R + (R|(Q+W)) vs R + (R|(Q+W))"
+    },
+    {
+      "check": "与 arcpos 一致 W_Rser",
+      "pass_": true,
+      "detail": "R + ((R+W)|Q) vs R + ((R+W)|Q)"
+    },
+    {
+      "check": "与 arcpos 一致 Ws_pall",
+      "pass_": true,
+      "detail": "R + ((R|Q)|Ws) vs R + ((R|Q)|Ws)"
+    },
+    {
+      "check": "与 arcpos 一致 Ws_Qser",
+      "pass_": true,
+      "detail": "R + (R|(Q+Ws)) vs R + (R|(Q+Ws))"
+    },
+    {
+      "check": "与 arcpos 一致 Ws_Rser",
+      "pass_": true,
+      "detail": "R + ((R+Ws)|Q) vs R + ((R+Ws)|Q)"
+    },
+    {
+      "check": "与 arcpos 一致 Wo_pall",
+      "pass_": true,
+      "detail": "R + ((R|Q)|Wo) vs R + ((R|Q)|Wo)"
+    },
+    {
+      "check": "与 arcpos 一致 Wo_Qser",
+      "pass_": true,
+      "detail": "R + (R|(Q+Wo)) vs R + (R|(Q+Wo))"
+    },
+    {
+      "check": "与 arcpos 一致 Wo_Rser",
+      "pass_": true,
+      "detail": "R + ((R+Wo)|Q) vs R + ((R+Wo)|Q)"
+    },
+    {
+      "check": "auto_L 不静默遗漏",
+      "pass_": true,
+      "detail": "X 无 L 变体，auto_L 只作用于全 V-K* 无 L 池"
+    }
+  ],
+  "models": [
+    {
+      "name": "X-PALL-K1-ZARC-W",
+      "circuit": "R + ((R|Q)|W)",
+      "nparam": 5,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K1-ZARC-Ws",
+      "circuit": "R + ((R|Q)|Ws)",
+      "nparam": 6,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K1-ZARC-Wo",
+      "circuit": "R + ((R|Q)|Wo)",
+      "nparam": 6,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K2-ZARC-W",
+      "circuit": "R + ((R|Q)|W) + (R|Q)",
+      "nparam": 8,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K2-ZARC-Ws",
+      "circuit": "R + ((R|Q)|Ws) + (R|Q)",
+      "nparam": 9,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K2-ZARC-Wo",
+      "circuit": "R + ((R|Q)|Wo) + (R|Q)",
+      "nparam": 9,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K3-ZARC-W",
+      "circuit": "R + ((R|Q)|W) + (R|Q) + (R|Q)",
+      "nparam": 11,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K3-ZARC-Ws",
+      "circuit": "R + ((R|Q)|Ws) + (R|Q) + (R|Q)",
+      "nparam": 12,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K3-ZARC-Wo",
+      "circuit": "R + ((R|Q)|Wo) + (R|Q) + (R|Q)",
+      "nparam": 12,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K4-ZARC-W",
+      "circuit": "R + ((R|Q)|W) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 14,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K4-ZARC-Ws",
+      "circuit": "R + ((R|Q)|Ws) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 15,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-PALL-K4-ZARC-Wo",
+      "circuit": "R + ((R|Q)|Wo) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 15,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K1-ZARC-W",
+      "circuit": "R + (R|(Q+W))",
+      "nparam": 5,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K1-ZARC-Ws",
+      "circuit": "R + (R|(Q+Ws))",
+      "nparam": 6,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K1-ZARC-Wo",
+      "circuit": "R + (R|(Q+Wo))",
+      "nparam": 6,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K2-ZARC-W",
+      "circuit": "R + (R|(Q+W)) + (R|Q)",
+      "nparam": 8,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K2-ZARC-Ws",
+      "circuit": "R + (R|(Q+Ws)) + (R|Q)",
+      "nparam": 9,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K2-ZARC-Wo",
+      "circuit": "R + (R|(Q+Wo)) + (R|Q)",
+      "nparam": 9,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K3-ZARC-W",
+      "circuit": "R + (R|(Q+W)) + (R|Q) + (R|Q)",
+      "nparam": 11,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K3-ZARC-Ws",
+      "circuit": "R + (R|(Q+Ws)) + (R|Q) + (R|Q)",
+      "nparam": 12,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K3-ZARC-Wo",
+      "circuit": "R + (R|(Q+Wo)) + (R|Q) + (R|Q)",
+      "nparam": 12,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K4-ZARC-W",
+      "circuit": "R + (R|(Q+W)) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 14,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "sigma1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K4-ZARC-Ws",
+      "circuit": "R + (R|(Q+Ws)) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 15,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rws1",
+        "taus1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-QSER-K4-ZARC-Wo",
+      "circuit": "R + (R|(Q+Wo)) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 15,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Q1",
+        "n1",
+        "Rw1",
+        "taud1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K1-ZARC-W",
+      "circuit": "R + ((R+W)|Q)",
+      "nparam": 5,
+      "param_names": [
+        "Rs",
+        "R1",
+        "sigma1",
+        "Q1",
+        "n1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K1-ZARC-Ws",
+      "circuit": "R + ((R+Ws)|Q)",
+      "nparam": 6,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rws1",
+        "taus1",
+        "Q1",
+        "n1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K1-ZARC-Wo",
+      "circuit": "R + ((R+Wo)|Q)",
+      "nparam": 6,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rw1",
+        "taud1",
+        "Q1",
+        "n1"
+      ],
+      "normal_arcs": [],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K2-ZARC-W",
+      "circuit": "R + ((R+W)|Q) + (R|Q)",
+      "nparam": 8,
+      "param_names": [
+        "Rs",
+        "R1",
+        "sigma1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K2-ZARC-Ws",
+      "circuit": "R + ((R+Ws)|Q) + (R|Q)",
+      "nparam": 9,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rws1",
+        "taus1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K2-ZARC-Wo",
+      "circuit": "R + ((R+Wo)|Q) + (R|Q)",
+      "nparam": 9,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rw1",
+        "taud1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2"
+      ],
+      "normal_arcs": [
+        2
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K3-ZARC-W",
+      "circuit": "R + ((R+W)|Q) + (R|Q) + (R|Q)",
+      "nparam": 11,
+      "param_names": [
+        "Rs",
+        "R1",
+        "sigma1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K3-ZARC-Ws",
+      "circuit": "R + ((R+Ws)|Q) + (R|Q) + (R|Q)",
+      "nparam": 12,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rws1",
+        "taus1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K3-ZARC-Wo",
+      "circuit": "R + ((R+Wo)|Q) + (R|Q) + (R|Q)",
+      "nparam": 12,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rw1",
+        "taud1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3"
+      ],
+      "normal_arcs": [
+        2,
+        3
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K4-ZARC-W",
+      "circuit": "R + ((R+W)|Q) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 14,
+      "param_names": [
+        "Rs",
+        "R1",
+        "sigma1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K4-ZARC-Ws",
+      "circuit": "R + ((R+Ws)|Q) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 15,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rws1",
+        "taus1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    },
+    {
+      "name": "X-RSER-K4-ZARC-Wo",
+      "circuit": "R + ((R+Wo)|Q) + (R|Q) + (R|Q) + (R|Q)",
+      "nparam": 15,
+      "param_names": [
+        "Rs",
+        "R1",
+        "Rw1",
+        "taud1",
+        "Q1",
+        "n1",
+        "R2",
+        "Q2",
+        "n2",
+        "R3",
+        "Q3",
+        "n3",
+        "R4",
+        "Q4",
+        "n4"
+      ],
+      "normal_arcs": [
+        2,
+        3,
+        4
+      ],
+      "bounds_ok": true,
+      "struct_ok": true
+    }
+  ],
+  "family_sizes": {
+    "V": 18,
+    "V:kscan": 18,
+    "V:all": 38,
+    "V:legacy": 17,
+    "NA": 8,
+    "NA:all": 8,
+    "MIX": 46,
+    "X": 36,
+    "VX": 54,
+    "P": 4,
+    "ALL": 66
+  },
+  "auto_L_note": "detect_L 仅在候选池全部属于 VK_NO_L 时补 V-K*-L；X/VX/ALL 池不触发，X 不注册 L 变体，未静默遗漏。"
+}

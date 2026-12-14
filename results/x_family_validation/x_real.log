@@ -1,0 +1,17 @@
+start MoO3-OER-0.7V
+  V chosen=V-K2-ZARC-W | VX chosen=X-QSER-K2-ZARC-W | X pass=19/36 | V diff=0 (41s)
+start MoO3-OER-0.8V
+  V chosen=V-K1-ZARC-W | VX chosen=X-PALL-K1-ZARC-Wo | X pass=20/36 | V diff=0 (93s)
+start MoO3-OER-1.0V
+  V chosen=V-K1-ZARC-W | VX chosen=X-QSER-K1-ZARC-W | X pass=22/36 | V diff=2 (147s)
+start MoO3-OER-1.2V
+  V chosen=V-K2-ZARC | VX chosen=X-QSER-K2-ZARC-Ws | X pass=24/36 | V diff=0 (195s)
+start MoO3-环氧化-0.7V
+  V chosen=V-K1-RC | VX chosen=X-QSER-K1-ZARC-W | X pass=20/36 | V diff=0 (263s)
+start MoO3-环氧化-0.8V
+  V chosen=V-K1-ZARC-Ws | VX chosen=V-K1-ZARC-Ws | X pass=20/36 | V diff=0 (302s)
+start MoO3-环氧化-1.2V
+  V chosen=V-K2-ZARC | VX chosen=X-QSER-K2-ZARC-Ws | X pass=22/36 | V diff=0 (333s)
+start MoO3-环氧化-1V
+  V chosen=V-K1-ZARC-Ws | VX chosen=X-RSER-K1-ZARC-Ws | X pass=25/36 | V diff=0 (382s)
+done {'generated': '2026-12-14', 'n_spectra': 8, 'n_zero_regression_diffs': 2, 'x_chosen_count': 7, 'x_rwp_best_count': 0, 'elapsed_sec': 382.3, 'note': '8 条代表谱经生产 fit_spectrum + decide 的 X/VX 池验证；V-only 同参数预算对照用于零回归；arcpos_results.json 未作为验收依据。'}

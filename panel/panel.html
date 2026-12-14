@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 独立窗口标题栏的图标换成我们自己的 EIS 封面，不用浏览器默认的网络球 -->
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
 <title>EIS 批量拟合面板</title>
 <style>
 :root{--bg:#f7f8fa;--card:#fff;--ink:#1f2329;--mut:#646a73;--bd:#e5e6eb;--pri:#185fa5;--ok:#0f6e56;--err:#a32d2d;
@@ -15,9 +17,18 @@
 --plot:#1f77b4;--plot2:#2f86d6;
 --fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;--font-num:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;--plottools:44px;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-md)/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
-:root{--appbar:57px}
-/* 顶栏：品牌 + 关键状态 + 操作 */
-.appbar{position:sticky;top:0;z-index:30;background:var(--card);border-bottom:1px solid var(--bd);padding:9px 18px;display:flex;align-items:center;gap:16px}
+:root{--appbar:38px}
+/* 顶栏整条删除后，功能全部压到最上方这一条窄工具条 */
+.appbar{position:sticky;top:0;z-index:30;background:var(--card);border-bottom:1px solid var(--bd);padding:5px 18px;display:flex;align-items:center;gap:16px}
+.slimbar .brand{min-width:0}
+.slimbar .brand h1{font-size:13px}
+.titlemenu{display:flex;gap:2px;flex:none}
+.titlemenu button{background:transparent;border:0;padding:2px 6px;border-radius:4px;font-size:12px;color:var(--ink-2);line-height:1.4}
+.titlemenu button:hover{background:var(--pri-soft);color:var(--pri)}
+.slimbar .slimstats{gap:6px;flex:0 1 auto}
+.slimbar .slimstats .stat{padding:1px 9px;min-width:0}
+.slimbar .slimstats .stat span,.slimbar .slimstats .stat i{font-size:10px}
+.slimbar .slimstats .stat b{font-size:12px}
 .brand{display:flex;align-items:center;gap:10px;min-width:206px}
 .brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--pri),var(--plot2));color:var(--card);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;letter-spacing:.5px;flex:none}
 .brand h1{font-size:15px;font-weight:600;margin:0;line-height:1.25}
@@ -68,7 +79,7 @@ html.win-max .content{max-width:none}
 .navitem.on{background:var(--pri-soft);color:var(--pri);font-weight:600;box-shadow:inset 3px 0 0 var(--pri)}
 .navitem.on em{color:var(--pri)}
 .navfoot{margin-top:auto;padding:10px;font-size:11px;color:var(--hint);border-top:1px solid var(--bd);line-height:1.5}
-.content{padding:16px 20px 40px;min-width:0}
+.content{padding:10px 20px 12px;min-width:0}
 .page{display:none}
 .page.on{display:block;animation:fade .18s ease}
 @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
@@ -80,8 +91,30 @@ html.win-max .content{max-width:none}
 .grid-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 @media(min-width:1180px){.grid-main.two{grid-template-columns:360px minmax(0,1fr)}}
 /* 01 导入数据：左侧导入卡，右侧已导入谱表 */
+/* 01 左栏「原始数据点」编辑表：三列数值输入，行内直接改 */
+/* .tbl 全局是 min-width:720px（右侧谱表要横着放六列），数据点表只有三列、
+   又挤在 360px 左栏里，必须把下限放开，否则 Zim 列被裁、横向滚动条一直挂着 */
+table.tbl.ptbl{min-width:0;width:100%}
+.ptbl th{padding:4px 5px;font-size:11.5px;white-space:nowrap}
+.ptbl input{width:100%;min-width:0;padding:2px 5px;border:1px solid transparent;background:transparent;border-radius:4px;font:12.5px/1.45 var(--font-num);color:var(--ink);text-align:right}
+.ptbl input:hover{border-color:var(--bd)}
+.ptbl input:focus{outline:0;border-color:var(--pri);background:var(--card);box-shadow:0 0 0 2px var(--pri-soft)}
+.ptbl input.bad{border-color:var(--err);background:var(--err-soft)}
+.ptbl td{padding:1px 4px}
+.ptbl tbody tr:nth-child(even){background:var(--surface-3)}
+.spekname{cursor:pointer;color:var(--pri);text-decoration:none;border-bottom:1px dashed var(--pri)}
+.spekname:hover{color:var(--pri-dark);border-bottom-style:solid}
+/* 三族自由勾选 */
+.fambox{display:flex;gap:16px;flex-wrap:wrap;padding:2px 0 5px}
+.fambox label{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--ink);cursor:pointer}
+/* 01 页两列：左列（导入卡 + 数据点表）自己竖排，右列（已导入谱）独立。
+   早先试过用 grid-row 显式定位，但右侧那张长表要跨两行，grid 会把行高按
+   它的高度撑开，左列两块中间就空出一大片。改成左列一个 flex 容器就没这问题。 */
+.col-left{display:flex;flex-direction:column;gap:12px;min-width:0}
 /* 02 拟合与 KK：左侧批量拟合，右侧候选电路，下方 KK 检验 */
-.fit-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:12px;align-items:start}
+.fit-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:12px;align-items:stretch}
+.fit-left>.card{flex:1;display:flex;flex-direction:column}
+.fit-left .progline,.fit-left .bar{margin-top:auto}
 .fit-left{display:flex;flex-direction:column;gap:12px;min-width:0}
 .fit-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;align-items:start}
 /* 全自动档左列（族/候选）整体收起，右列独占整行，别留半张空白 */
@@ -97,8 +130,10 @@ html.win-max .content{max-width:none}
 .refitbox button{width:100%;white-space:nowrap}
 /* 03 出图工作区：预览固定，右侧参数独立滚动 */
 .plot-workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:stretch}
-.plot-stage{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;min-width:0;min-height:420px}
+.plot-stage{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;min-width:0;min-height:480px}
 .plot-stage .toolbar{position:static;margin:0 0 10px;padding:0 0 8px}
+/* 图形类型切换条吸顶（压在顶栏下面），滚动看图时也不会消失 */
+.plot-stage>.toolbar{position:sticky;top:var(--appbar);z-index:12;background:var(--card)}
 .stage-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 .stage-body .imgbox{width:100%;height:100%;margin:0;display:flex;flex-direction:column;align-items:stretch}
 .stage-body .imgbox img{flex:1;min-height:0;width:100%;max-height:none;object-fit:contain}
@@ -128,14 +163,14 @@ button.mini{padding:2px 9px;font-size:11px;border-radius:5px}
 .pickrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pickrow i{font-style:normal;color:var(--mut);font-size:11px;flex:none}
 @media(min-width:1120px){
-  /* 顶部新增样式工具条后，把同样高度补回工作区，图区尺寸不变 */
-  .plot-workspace{height:calc(100vh - 170px + var(--plottools));min-height:calc(540px + var(--plottools))}
+  /* 顶栏压成 38px 后，把省下的高度全给图区，吃掉下方空白 */
+  .plot-workspace{height:calc(100vh - 72px + var(--plottools));min-height:calc(620px + var(--plottools))}
   .plot-side{height:100%;overflow:auto}
 }
 @media(max-width:1119px){
   .plot-workspace{display:block}
-  .plot-stage{margin-bottom:12px;min-height:440px}
-  .stage-body{min-height:340px}
+  .plot-stage{margin-bottom:12px;min-height:480px}
+  .stage-body{min-height:380px}
   .plot-side{overflow:visible}
 }
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:0;min-width:0}
@@ -201,9 +236,9 @@ html.nonotes .note,html.nonotes .sect-h small{display:none}
 .fwrap .f-inline>select{flex:0 0 auto;width:150px}
 .fwrap .f-inline>input[type=color]{flex:0 0 36px}
 .bar{height:10px;background:var(--bd);border-radius:5px;overflow:hidden;margin:8px 0 4px}
-/* 单条谱拟合期间 done 不会变，进度条原本会卡死。用一条很慢的爬升兜住等待期
-   （不要流动条纹，太晃眼）；真实完成数一到就覆盖成真进度。 */
-.bar>i{display:block;height:100%;background:var(--pri);width:0;transition:width .25s}
+/* 进度条：真值由服务端 done+sub 给，前端 80 ms 缓动插值（见 startFit）。
+   过渡时间必须短于缓动间隔，否则两层动画叠加会「追不上、拖尾」。 */
+.bar>i{display:block;height:100%;background:var(--pri);width:0;transition:width .1s linear}
 .progline{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--mut);line-height:1.4}
 .progline b{font-variant-numeric:tabular-nums;color:var(--pri);font-size:12px}
 table{width:100%;border-collapse:collapse;font-size:12px}
@@ -276,6 +311,8 @@ table.candtbl .tag.r{background:var(--err-soft);color:var(--err-ink-2)}
 table.candtbl .tag:not(.b):not(.r):not(.g){background:var(--ok-soft);color:var(--ok-ink)}
 .msg{font-size:12px;color:var(--mut);min-height:20px;margin-top:8px}
 .msg.err{color:var(--err)}
+.msg.warn{color:var(--warn-ink)}  /* 警告（跳过自定义电路等）：不是失败，别用红色吓人 */
+.msg.good{color:var(--ok)}
 /* 预览紧跟图形按钮：点完就能看，不再往下翻一整个表格 */
 .imgbox{margin:0 0 10px;text-align:center;border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:8px;scroll-margin-top:92px}
 .imgbox img{max-width:100%;max-height:65vh;object-fit:contain;display:block;margin:auto;border:1px solid var(--bd);border-radius:8px;cursor:zoom-in}
@@ -293,6 +330,28 @@ ul.notes{padding-left:18px;color:var(--mut);font-size:11px;margin:6px 0}
 .dlg-b{padding:12px 16px;overflow:auto;display:flex;flex-direction:column;gap:11px}
 .dlg-f{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--bd);background:var(--surface);border-radius:0 0 12px 12px}
 .dlg-f .msg{flex:1;margin:0}
+/* ---- 可视化电路搭建器 ------------------------------------------------
+   编辑器是嵌套的 flex：串联链一行、并联组一列，和电路串的读法一致。
+   预览用内联 SVG 现画，改一下立刻能看到，不用等服务端出图。 */
+#cbmask .dlg{width:min(900px,100%)}
+.cbbody{display:flex;gap:14px;align-items:stretch;flex-wrap:wrap}
+.cbleft{flex:1 1 52%;min-width:280px;display:flex;flex-direction:column;gap:8px}
+.cbright{flex:1 1 44%;min-width:260px;display:flex;flex-direction:column;gap:6px}
+.cbedit{border:1px solid var(--bd);border-radius:8px;background:var(--surface);padding:8px;min-height:110px;max-height:40vh;overflow:auto}
+.cbchain{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cbadd{display:flex;flex-wrap:wrap;gap:3px;padding-left:5px;border-left:2px dashed var(--bd)}
+.cbel{font-family:Consolas,monospace;padding:1px 5px}
+.cbchip{display:inline-flex;align-items:center;gap:1px;border:1px solid var(--bd);border-radius:6px;background:var(--card);padding:2px 4px 2px 7px}
+.cbchip b{font-size:12px;font-weight:600;margin-right:3px}
+.cbchip.cbp{border-color:var(--pri);color:var(--pri);background:var(--pri-soft)}
+.cbx{border:0;background:transparent;padding:0 2px;font-size:12px;line-height:1.1;color:var(--mut)}
+.cbx:hover{color:var(--ink);border:0}
+.cbpbox{margin:4px 0 4px 8px;padding:6px 8px;border-left:2px solid var(--pri);display:flex;flex-direction:column;gap:5px}
+.cbbr{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.cbbrn{font-size:11px;color:var(--mut);min-width:12px;font-variant-numeric:tabular-nums}
+.cbpreview{border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:6px;color:var(--ink);display:flex;align-items:center;justify-content:center;min-height:140px}
+.cbsvg{width:100%;height:auto;max-height:32vh;color:var(--ink)}
+.cbspec{width:100%;font-family:Consolas,monospace;font-size:12.5px;padding:6px 8px;min-width:0}
 .exrow{display:flex;gap:10px;align-items:flex-start}
 .exlab{flex:none;width:44px;color:var(--mut);font-size:12px;padding-top:2px}
 .exrow label{color:var(--ink);font-size:12px;white-space:normal;display:inline-flex;gap:5px;align-items:flex-start;line-height:1.5}
@@ -309,7 +368,21 @@ ul.notes{padding-left:18px;color:var(--mut);font-size:11px;margin:6px 0}
 .exfitcol{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .exfitcol i{font-style:normal;font-size:11px;color:var(--mut);line-height:1.4}
 button.mini.exone{padding:1px 7px;line-height:1.5}
-@media(max-width:560px){.exgrid{grid-template-columns:1fr}}
+/* 图例编辑对话框：逐谱短名改名 + 字号，不必输入完整图例条目 */
+.legwrap{display:flex;flex-direction:column;gap:5px;min-width:0}
+.leghead{display:flex;gap:10px;align-items:baseline;font-size:12px;color:var(--ink)}
+.leghead span{color:var(--mut);font-size:11px}
+.leghead2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:0 2px;color:var(--mut);font-size:11px}
+.legrows{display:flex;flex-direction:column;gap:5px;max-height:34vh;overflow:auto;padding-right:2px}
+.legrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
+.legrow .lgn{font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legrow input{width:100%;box-sizing:border-box;font:inherit;font-size:12px;padding:5px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--ink)}
+.legrow input::placeholder{color:var(--mut)}
+.legadv{border-top:1px solid var(--bd);padding-top:8px;font-size:12px;color:var(--ink)}
+.legadv summary{cursor:pointer;color:var(--mut)}
+.legadv textarea{width:100%;box-sizing:border-box;margin-top:7px;font:inherit;font-size:12px;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
+.legadv i{display:block;font-style:normal;color:var(--mut);font-size:11px;line-height:1.5;margin-top:3px}
+@media(max-width:560px){.exgrid{grid-template-columns:1fr}.leghead2,.legrow{grid-template-columns:minmax(0,1fr)}}
 /* P0-1 字号阶梯：正文 14 / 表格 13 / 辅助 12 / 卡片标题 16 / 页标题 20。
    统一放在末尾覆盖散落的小字号；只保留 400/500 两档字重。 */
 .brand h1{font-size:var(--fs-lg)}
@@ -360,13 +433,17 @@ table.candtbl td:nth-child(14).num{font-size:12px}
 <script>try{if(localStorage.getItem('eis_show_notes')!=='1')document.documentElement.classList.add('nonotes')}catch(e){}</script>
 </head>
 <body>
-<header class="appbar">
+<!-- 原顶栏整条删除：菜单/状态/说明/窗口控制全部挪到最上方这一条窄工具条 -->
+<header class="appbar slimbar">
   <button class="iconbtn navtoggle" id="navtoggle" aria-label="收起侧边栏" aria-pressed="false" title="收起侧边栏">☰</button>
-  <div class="brand">
-    <div class="logo">EIS</div>
-    <div><h1>EIS 批量拟合</h1><div class="sub">导入 → 拟合 → 出图 → 对比</div></div>
-  </div>
-  <div class="stats">
+  <div class="brand"><h1>EIS 批量拟合</h1></div>
+  <nav class="titlemenu" aria-label="标题栏菜单">
+    <button id="tm_edit" title="编辑图例">编辑</button>
+    <button id="tm_window" title="最大化 / 还原窗口">窗口</button>
+    <button id="tm_help" title="显示 / 隐藏说明">帮助</button>
+    <button id="tm_about" title="版本信息">关于</button>
+  </nav>
+  <div class="stats slimstats">
     <div class="stat"><span>数据源</span><b id="stat-spec">0</b><i>条谱</i></div>
     <div class="stat"><span>拟合结果</span><b id="stat-res">0</b><i>条</i></div>
     <div class="stat"><span>已选</span><b id="stat-sel">0</b><i>条</i></div>
@@ -396,6 +473,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
     <section class="page on" id="sec-work">
       <div class="page-h"><div><h2>导入数据</h2></div></div>
       <div class="grid-main two">
+      <div class="col-left">
       <div class="card" id="card-import">
           <h2>导入文件 <span class="n" id="nimp">0</span></h2>
           <div class="drop" id="drop">拖入多个谱文件，或点击选择<br><span style="font-size:12px">csv / xlsx / txt / dat / z / exp / log</span></div>
@@ -417,6 +495,26 @@ table.candtbl td:nth-child(14).num{font-size:12px}
             <input type="file" id="snapfile" accept=".json,application/json" class="hide">
           </div>
           <div class="msg note" id="snapmsg" role="status" aria-live="polite" style="margin-top:6px">快照含谱数据、坏点屏蔽、拟合曲线和判定结论；删除谱后载入即可继续用，不必重导仪器文件或重跑拟合。</div>
+      </div>
+      <div class="card" id="card-points">
+        <h2>原始数据点 <span class="n" id="ptn">—</span></h2>
+        <div class="msg note" id="ptsrc" style="margin:2px 0 6px">点右侧「已导入谱」里的文件名，把它的点读进来。数值可直接改，改完点「应用到该谱」。</div>
+        <div class="tablewrap" style="max-height:340px;overflow:auto">
+          <table class="tbl ptbl"><colgroup><col style="width:30px"><col><col><col></colgroup>
+            <thead><tr><th>#</th><th>f / Hz</th><th>Zre / Ω</th><th title="真实虚部：容性为负。绘图用的 −Z'' 就是它的相反数">Zim / Ω</th></tr></thead>
+            <tbody id="ptbody"><tr><td colspan="4" style="color:var(--mut);font-size:12px">（未选择谱）</td></tr></tbody>
+          </table>
+        </div>
+        <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+          <button id="ptapply" disabled title="把表格里的数值写回这条谱；该谱原有的拟合结果会被清除">应用到该谱</button>
+          <button id="ptrevert" disabled title="丢弃改动，重新从服务端读一次">撤销修改</button>
+          <button id="ptnew" disabled title="按表格里的数值新建一条谱，不动原来那条">另存为新谱</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input id="ptname" placeholder="新谱名称（另存为用）" style="flex:1;min-width:0">
+        </div>
+        <div class="msg" id="ptmsg" role="status" aria-live="polite"></div>
+      </div>
       </div>
       <div class="card" id="card-specs">
         <h2>已导入谱 <span style="margin-left:auto;display:flex;gap:6px">
@@ -453,7 +551,6 @@ table.candtbl td:nth-child(14).num{font-size:12px}
             <div class="bar"><i id="prog"></i></div>
             <div class="progline"><span id="progtxt">就绪</span><b id="progpct">0%</b></div>
             <div class="msg" id="fmsg" role="status" aria-live="polite"></div>
-            <div class="acts" style="margin-top:2px"><button data-goto="sec-plot">查看结果 →</button></div>
           </div>
         </div>
         <div class="card" id="card-fit">
@@ -461,12 +558,16 @@ table.candtbl td:nth-child(14).num{font-size:12px}
           <div class="fit-cols">
             <div id="colpick">
               <div id="pickbox">
-              <div class="fld" style="margin-top:0">
-                <label for="family">电路族</label>
+              <div class="fld hide" style="margin-top:0" id="familyfld">
+                <label for="family">电路族（bmdrt 引擎）</label>
                 <select id="family"></select>
               </div>
+              <div class="fld" id="famfld" style="margin-top:0">
+                <label>电路族（可多选，勾几个就同时跑几个）</label>
+                <div class="fambox" id="fambox"></div>
+              </div>
               <div class="msg note" id="familynote" style="margin:2px 0 8px"></div>
-              <div class="row"><label>该族电路（可多选，列表只显示本族）</label></div>
+              <div class="row"><label>候选电路（可多选；最小二乘 = 勾选各族的并集）</label></div>
               <select id="models" multiple></select>
               <div class="msg note" id="modelnote" style="margin:2px 0 8px"></div>
               </div>
@@ -474,8 +575,10 @@ table.candtbl td:nth-child(14).num{font-size:12px}
               <div class="fld" style="margin-top:6px">
                 <label for="customspec" title="留空 = 不用自定义。填了就会作为额外候选 CUSTOM 参与同一轮拟合，可与上面勾选的模板同池比较 BIC">自定义电路</label>
                 <input id="customspec" placeholder="R + (R|Q) + W" style="min-width:0;font-family:Consolas,monospace">
+                <div class="msg note" id="customhint" style="margin:2px 0 0"></div>
               </div>
               <div class="row" style="margin:4px 0">
+                <button type="button" class="mini" id="cbbuild" title="可视化搭建：点选串联/并联，自动生成电路串，不用记括号">可视化搭建</button>
                 <span id="customenablebox"><label title="开启后：CPE 指数 n 可到 1.5（超电容/阻塞电极），第 2 个及以后的 R 可取负（吸附/钝化的感抗环）。第一个 R（Rs）仍强制为正"><input type="checkbox" id="customadv"> 高级元件</label></span>
               </div>
               <div class="msg note" id="customnote" style="margin:0 0 8px">语法：<b>+</b> 串联、<b>|</b> 并联、括号分组；元件 <b>R C Q Qw W Wo Ws L RL</b>，缩写 ARC=(R|Q)。例：<code>R + (Q|(R + (Q|R))) + R + L</code></div>
@@ -605,7 +708,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
             <div class="f-inline"><label for="style_ls_drt">DRT 线型</label><select id="style_ls_drt" style="width:92px"></select></div>
             <div class="f-inline"><label for="plottitle">标题</label><input id="plottitle" type="text" placeholder="留空=默认标题" style="width:120px"></div>
             <div class="f-inline"><label for="legendx" title="图例左上角在坐标框内的位置；留空=自动。也可直接拖图例">图例 X</label><input id="legendx" type="number" step="0.01" min="0" max="1" placeholder="自动"><label for="legendy">Y</label><input id="legendy" type="number" step="0.01" min="0" max="1" placeholder="自动"><button id="legend_reset" class="mini" title="图例回到自动位置">自动</button></div>
-            <div class="f-inline"><label for="legendmap">图例改名</label><textarea id="legendmap" rows="1" placeholder="原名=新名" style="width:120px"></textarea></div>
+            <div class="f-inline"><label for="legendfs">图例字号</label><input id="legendfs" type="number" min="4" max="24" step="0.5" placeholder="9.5" style="width:62px" title="留空=自动 9.5pt；对 PNG/PDF/SVG 同样生效"><button id="legend_edit" title="按谱名逐条改图例，不必输入完整原名">改名…</button></div>
             <div class="f-inline"><button id="style_apply_all" title="把点形/点大小/线宽/线型套到所有谱；颜色不在这里，用「清色」恢复配色板分色">应用到全部</button><button id="style_reset">恢复自动</button><button id="style_reset_all" title="清空本机保存的所有逐条样式">全部恢复自动</button></div>
             <span class="msg" id="stylemsg" role="status" aria-live="polite" style="margin:0"></span>
           </div>
@@ -801,6 +904,36 @@ table.candtbl td:nth-child(14).num{font-size:12px}
   </main>
 </div>
 <button id="backtoplot" class="hide" title="回到结果预览图">↑ 查看图</button>
+<div class="mask hide" id="cbmask">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cbtitle">
+    <div class="dlg-h"><h3 id="cbtitle">可视化搭建电路</h3><button class="x" id="cbclose" title="关闭（Esc）">×</button></div>
+    <div class="dlg-b" id="cbbody">
+      <div class="cbbody">
+        <div class="cbleft">
+          <div class="row" style="margin:0;gap:8px">
+            <label for="cbpreset" style="margin:0">常用拓扑</label>
+            <select id="cbpreset" style="max-width:300px"></select>
+          </div>
+          <div class="cbedit" id="cbedit"></div>
+          <div class="msg note" style="margin:0">点 <b>+R</b> 等按钮往链尾加元件；<b>+并联</b> 插一个并联组，组里每条支路又是一条串联链。↑↓ 调顺序，× 删除。最多 3 层嵌套、4 条支路。</div>
+        </div>
+        <div class="cbright">
+          <div class="cbpreview" id="cbview"></div>
+          <label for="cbspec" style="margin:0">电路串（可直接改，再点「用这串重建」）</label>
+          <input class="cbspec" id="cbspec" spellcheck="false" autocomplete="off">
+          <div class="msg note" id="cbstat" style="margin:0">…</div>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-f">
+      <span class="msg" id="cbmsg" style="flex:1;margin:0"></span>
+      <button id="cbfrom">用这串重建</button>
+      <button id="cbclearall">清空</button>
+      <button id="cbcancel">取消</button>
+      <button id="cbapply" class="pri">应用到自定义电路</button>
+    </div>
+  </div>
+</div>
 <div class="mask hide" id="exmask">
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="extitle">
     <div class="dlg-h"><h3 id="extitle">导出数据</h3><button class="x" id="exclose" title="关闭（Esc）">×</button></div>
@@ -846,6 +979,33 @@ table.candtbl td:nth-child(14).num{font-size:12px}
     <div class="dlg-f"><span class="msg" id="exmsg"></span><button id="excancel">取消</button><button id="exgo" class="pri">导出</button></div>
   </div>
 </div>
+<div class="mask hide" id="legmask">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="legtitle">
+    <div class="dlg-h"><h3 id="legtitle">图例编辑</h3><button class="x" id="legclose" title="关闭（Esc）">×</button></div>
+    <div class="dlg-b">
+      <div class="exrow"><span class="exlab">字号</span>
+        <label>图例文字 <input id="legfs2" type="number" min="4" max="24" step="0.5" placeholder="9.5" style="width:76px"> pt</label>
+        <span class="msg" style="margin:0">留空＝自动 9.5pt；预览与 PNG/PDF/SVG 同效</span>
+      </div>
+      <div class="legwrap">
+        <div class="leghead"><b>按谱改名</b><span>改谱名部分，数据点和拟合线一起变；留空＝用原文件名</span></div>
+        <div class="leghead2"><span>原名</span><span>图例别名</span></div>
+        <div class="legrows" id="legrows"></div>
+      </div>
+      <div class="legwrap">
+        <div class="leghead"><b>逐条改名（当前图例）</b><button id="legstrip" class="mini" title="把当前图例里「拟合(模型名)」的模型括号去掉">去掉模型括号</button><span>随便改成任意文字；留空＝保持原名</span></div>
+        <div class="leghead2"><span>当前图例</span><span>改成</span></div>
+        <div class="legrows" id="legfullrows"></div>
+      </div>
+      <details class="legadv">
+        <summary>批量规则</summary>
+        <textarea id="legadv" rows="4" placeholder="拟合=拟合曲线&#10;MoO3-OER-1.0V 数据=实测点"></textarea>
+        <i>格式：原名=新名。上面两张表管当前图上的条目；这里适合一次改多条（如「拟合=拟合曲线」命中所有拟合线）。表里填过的键会自动从这里移走，避免两处冲突。</i>
+      </details>
+    </div>
+    <div class="dlg-f"><span class="msg" id="legmsg"></span><button id="legreset">全部清空</button><button id="legdone" class="pri">完成</button></div>
+  </div>
+</div>
 <div class="win-dock" id="windock" role="button" tabindex="0" title="点击恢复面板">
   <span class="logo">EIS</span><span>EIS 批量拟合 · 已最小化</span>
 </div>
@@ -880,6 +1040,10 @@ const AUTO_LS=['-','--','-.',':'];
 let styleMap={};
 try{styleMap=JSON.parse(localStorage.getItem('eis_style_map')||'{}')||{};}catch(e){styleMap={};}
 function saveStyles(){localStorage.setItem('eis_style_map',JSON.stringify(styleMap));}
+// 图例改名：键为谱名（或完整图例条目），值为显示名。独立存，别跟逐条样式混在一起。
+let legendMap={};
+try{legendMap=JSON.parse(localStorage.getItem('eis_legend_map')||'{}')||{};}catch(e){legendMap={};}
+function saveLegendMap(){localStorage.setItem('eis_legend_map',JSON.stringify(legendMap));}
 function autoStyle(i){
   // 配色固定 okabe_ito（色盲安全），与服务端默认一致
   const pal=PALETTES.okabe_ito;
@@ -1095,12 +1259,16 @@ function syncPickUI(){
   updatePickCount();
 }
 const FAMILY_NOTES={
-  V:'V 族 · K=1–4 个 ZARC 弧（R‖CPE，即 bmdrt zeta=1 基底）× 扩散 {无, W 半无限, Ws 有限长透射 tanh, Wo 有限长阻挡 coth}，共 16 个。若 detect_L 判出感抗（高频 Im Z>0，或 KK 自由拟合的 L 在 f_max 处 ωL≥2% |Z|），自动补 4 个 V-K*-ZARC-L。选 K 走 bmdrt 口径：BIC 近优集合内简约优先、峰位出窗只记录不淘汰；残差更好但参数病态（强相关/多起点不稳/CPE 贴界）的候选会被剔除，并在「理由」里点名。Ws/Wo 在频窗不足时不可分，两者都进池是让 BIC 自己判，不预设结论。',
-  'V:kscan':'全扩散：K=1–4 × 扩散 {none, W, Ws(tanh 透射), Wo(coth 阻挡)}，16 个；同样按 detect_L 自动补 -L。Ws/Wo 与 bmdrt bm_diff 同式；频窗不足时 Ws/Wo 不可分，慎用。',
-  'V:all':'V 族全部：K 扫描 32 个（含全部 L 变体）+ 旧模板中结构独有者，共 37 个。与 V-K* 电路重复的旧模板（M1/M3/M4、T03–T06、T08–T11、T13）已剔除，只保留在旧结果对照里。',
-  NA:'n/a 族 = 并联型：adr（Qw∥Rct∥RL）与 nested 梯形并联。常用=T15 adr + T16 nested 两层；单值不可辨识，只报 G / L_ad。',
-  MIX:'跨族混池：V 族（串联 R‖CPE 弧 + 扩散）与 n/a 族（并联 adr / 梯形）同时进入同一 BIC 排序。BIC/残差可同池比较，但两族参数口径不同，胜出不等于机制证据；门禁按各自模型名生效。仅最小二乘可用。',
-  custom:'跨族自选全部模型。两族可同池比较 BIC，但参数口径不同，机制解释需外部证据。'
+  V:'S 串联骨架：R + Σ[弧] + [扩散] + [L]，弧与扩散全部串在一条主干上。K=1–4 个 ZARC（R‖CPE，即 bmdrt zeta=1 基底）× 扩散 {无, W 半无限, Ws 有限长透射 tanh, Wo 有限长阻挡 coth} 共 16 个，另加 2 个纯电容变体 V-K1-RC / V-K2-RC——数据本来就是理想电容时 CPE 的 n 会顶到 1.000 被「指数贴界」判掉，这两条让那种谱有个 n 不参与的等价模型可走。若 detect_L 判出感抗（高频 Im Z>0，或 KK 自由拟合的 L 在 f_max 处 ωL≥2% |Z|），自动补 4 个 V-K*-ZARC-L。注意这里的扩散是「串在弧外」（R + ARC + W）；文献常见的「串在弧内」（R+(Q|(R+W))）在 N 族里。选 K 走 bmdrt 口径：BIC 近优集合内简约优先、峰位出窗只记录不淘汰；残差更好但参数病态（强相关/多起点不稳/CPE 贴界）的候选会被剔除，并在「理由」里点名。',
+  'V:kscan':'S 串联骨架的全部扩散档：K=1–4 × {无, W, Ws(tanh 透射), Wo(coth 阻挡)}，16 个；同样按 detect_L 自动补 -L。Ws/Wo 与 bmdrt bm_diff 同式；频窗不足时 Ws/Wo 不可分，慎用。',
+  'V:all':'S 串联骨架全部：K 扫描 34 个（含全部 L 变体与 2 条 RC）+ 旧模板中结构独有者 4 个，共 38 个。与 V-K* 电路重复的旧模板（M1/M3/M4、T03–T06、T08–T11、T13、T02_RC）已剔除，只保留在旧结果对照里。',
+  NA:'N 嵌套骨架：R + (Q | (R + (Q | (R + … + 分支 + 扩散))))，每个节点只有两条支路，层层往里套。T17 单层 / T16 两层 / T18 三层梯形，加 4 条扩展：nested-1 挂弧内 W / Ws / Wo（这就是文献里的 R+(Q|(R+W))，模板的 R+ARC+W 是串在弧外，做不出这个），以及 nested-2 最内层换裸 CPE（低频 45° 尾巴，三级 ladder 的常见写法）。单层/三层是二层的可辨识性对照，噪声下易过拟合，作候选比较、不作默认物理结论；单值不可辨识，只报 G / L_ad。',
+  MIX:'跨族混池：S 串联（弧与扩散串在主干上）与 N 嵌套（梯形层层内套）同时进入同一 BIC 排序。BIC/残差可同池比较，但两族参数口径不同，胜出不等于机制证据；门禁按各自模型名生效。仅最小二乘可用。',
+  P:'P 并列骨架：R + (支路₁ | … | 支路ₙ)，一个节点挂三条以上支路，支路内部还能再嵌套。adr（T15，Qw∥Rct∥RL 三条平铺）是最简的 P；另有三条文献电路：三支路（弧 + 弧 + 感抗）、吸附模型（内层三支路含 R+L）、四支路（两段感抗）。S 和 N 每个节点只允许两条支路，画不出这些形状——所以这三条在 S/N 池里只能「退化拟合」：串联 R+L 的感抗被同节点 CPE 短路，残差看着差不多，但拓扑是错的。',
+  X:'X 弧内扩散骨架：沿用 V 的 K=1–4 ZARC 弧骨架，但只有第 1 个弧是扩散耦合弧，其余 K-1 弧仍是普通 ZARC。三种连接拓扑 PALL（扩散并联跨弧）/ QSER（Q 与扩散串联支路）/ RSER（扩散与 R 串联支路）× W/Ws/Wo × K1–4 = 36 个模型。注意：特殊弧的 τ_form=(R1·Q1)^(1/n1) 不是标准 ZARC 时间常数，不进弧间 τ 间距门；_register_vk 的 τ 先验只用于普通弧。该族必须经合成谱恢复与真实谱验证才可当物理候选，RWP 最低不等于机理成立。',
+  VX:'V+X 同池对照：V 的 18 个 K 扫描模型（16 个 ZARC + 2 个 RC）与 X 的 36 个弧内扩散模型在同一份数据、同一权重、同一参数预算下竞争。仅用于弧外/弧内拓扑比较；不同拓扑的 R1 与 τ 口径不同，不可直接当同一参数解释。',
+  ALL:'全池：S 串联 18 + N 嵌套 8 + P 并列 4 + X 弧内扩散 36 = 66 条同池比 BIC。X 只作候选；识别率与耗时不再等于旧版 29 条。含感抗的谱仍由 detect_L 自动补 V-K*-L（X 不自动补 L）。',
+  custom:'跨族自选全部模型。三族可同池比较 BIC，但参数口径不同，机制解释需外部证据。'
 };
 // bmdrt 只分 V 族 / n/a 族，V 族是 voigt K 分量，不是那 17 个模板电路
 const BMD_FAMILIES=[
@@ -1126,20 +1294,51 @@ function isBmdEngine(){
   const e=$('engine').value;
   return e==='bayes'||e==='bmdrt_auto';
 }
+// 三族自由勾选：S 串联 / N 嵌套 / P 并列。勾几个就同时进池，候选列表 = 并集。
+// bmdrt 引擎的「族」是 voigt K 分量 / 递归并联，内核只认单族或跨族自动判族，
+// 没有可自由组合的空间，所以那一档仍走原来的下拉。
+const FAM_ORDER=['V','NA','P','X','VX'];
+const FAM_SHORT={
+  V:'S 串联：R + Σ[弧] + [扩散] + [L]，弧与扩散串在主干上',
+  NA:'N 嵌套：R + (Q | (R + (Q | (R + …))))，每节点两条支路层层内套',
+  P:'P 并列：R + (支路₁ | … | 支路ₙ)，同节点三条以上支路、支路内可再嵌套',
+  X:'X 弧内扩散：PALL/QSER/RSER × W/Ws/Wo × K1–4（36）',
+  VX:'VX 同池：V 弧外 16 + X 弧内 36（弧外 vs 弧内）'
+};
+function famChecked(){
+  return [...document.querySelectorAll('#fambox input.famck:checked')].map(i=>i.value);
+}
 function fillFamilies(){
   const bmd=isBmdEngine();
-  // bmdrt 全自动默认跨族自动判族，但允许手动限定 V 或 n/a：
-  // 之前锁死为单一选项，用户想只跑一族时无路可走，只能靠勾选模型绕。
-  const list=($('engine').value==='bmdrt_auto')
-    ? [{key:'BMD_MIX', label:'自动判族 · V + 并联（默认）'},
-       {key:'BMD_V', label:'仅 V 族 · bmdrt voigt'},
-       {key:'BMD_NA', label:'仅 n/a 族 · T15–T17'}]
-    : bmd?BMD_FAMILIES:(families||[]);
+  if($('familyfld'))$('familyfld').classList.toggle('hide',!bmd);
+  if($('famfld'))$('famfld').classList.toggle('hide',bmd);
+  if(bmd){
+    // bmdrt 全自动默认跨族自动判族，但允许手动限定 V 或 n/a：
+    // 之前锁死为单一选项，用户想只跑一族时无路可走，只能靠勾选模型绕。
+    const list=($('engine').value==='bmdrt_auto')
+      ? [{key:'BMD_MIX', label:'自动判族 · V + 并联（默认）'},
+         {key:'BMD_V', label:'仅 V 族 · bmdrt voigt'},
+         {key:'BMD_NA', label:'仅 n/a 族 · T15–T17'}]
+      : BMD_FAMILIES;
+    if(!list.length)return;
+    const cur=$('family').value;
+    $('family').innerHTML=list.map(f=>`<option value="${f.key}">${f.label}</option>`).join('');
+    $('family').value=list.some(f=>f.key===cur)?cur:list[0].key;
+    $('family').disabled=(list.length<2);
+    fillModels();
+    return;
+  }
+  const box=$('fambox'); if(!box)return;
+  const list=(families||[]).filter(f=>FAM_ORDER.includes(f.key));
   if(!list.length)return;
-  const cur=$('family').value;
-  $('family').innerHTML=list.map(f=>`<option value="${f.key}">${f.label}</option>`).join('');
-  $('family').value=list.some(f=>f.key===cur)?cur:list[0].key;
-  $('family').disabled=(list.length<2);
+  const keep=famChecked();
+  box.innerHTML=list.map(f=>`<label title="${esc(FAMILY_NOTES[f.key]||'')}">`
+    +`<input type="checkbox" class="famck" value="${f.key}"${keep.includes(f.key)?' checked':''}> `
+    +esc((f.label||f.key).split('·')[0].trim())+'</label>').join('');
+  // 首次加载（谁都没勾）默认勾 S，避免候选列表空着让人以为坏了
+  if(!famChecked().length){
+    const c=box.querySelector('input.famck[value="V"]'); if(c)c.checked=true;
+  }
   fillModels();
 }
 function syncAutoBudgetInputs(){
@@ -1170,32 +1369,47 @@ function fillModels(){
     updateModelNote();updateRunSummary();
     return;
   }
-  const picked=(families.find(f=>f.key===key)||{}).models;
-  const shown=models.filter(m=>!picked||picked.includes(m.name));
+  const picked=new Set(famChecked());
+  const order=[];
+  for(const f of (families||[])){
+    if(!picked.has(f.key))continue;
+    for(const n of (f.models||[])) if(!order.includes(n)) order.push(n);
+  }
+  const shown=models.filter(m=>order.includes(m.name));
   $('models').innerHTML=shown.map(m=>{
-    const tag=m.family==='NA'?'[n/a]':'[V]';
+    const tag=m.family==='NA'?'[N]':(m.family==='P'?'[P]':(m.family==='X'?'[X]':(m.family==='LIB'?'[库]':'[S]')));
     // 框内只留显示名（V 族=模型名；n/a 族=服务端给的 label），描述与电路串
     // 进下方提示行，否则 250px 的下拉框里整行被截断。
     const nm=m.label||m.name;
     return `<option value="${m.name}" selected title="${esc((m.desc||'')+(m.circuit?'  ⟨'+m.circuit+'⟩':'')+(m.alias&&m.alias!==m.name?'  规范名 '+m.alias:''))}">${tag} ${nm}</option>`;
   }).join('');
-  $('familynote').textContent=FAMILY_NOTES[key]||'';
+  const ks=famChecked();
+  $('familynote').textContent = ks.length
+    ? ks.map(k=>FAM_SHORT[k]||'').filter(Boolean).join('；')
+    : '至少勾一个族，否则候选列表是空的';
   updateModelNote();updateRunSummary();
 }
 // 运行摘要：待拟合条数 / 电路族 / 候选数 / 引擎
+let csValid=null;   // 自定义电路校验结果：null=还没校验/为空，true/false=校验过
 function updateRunSummary(){
   const el=$('runsummary'); if(!el)return;
   const fam=$('family'),eng=$('engine');
-  const n=[...$('models').selectedOptions].length+($('customspec').value.trim()?1:0);
+  // 自定义电路算一个额外候选，但摘要里要点名：只写「候选电路 19 个」时，多出来
+  // 的那个看着像模板，其实是右栏「自定义电路」里的串（常常是编辑到一半的残句）
+  const nCustom=$('customspec').value.trim()?1:0;
+  const nBadCustom=(nCustom&&csValid===false)?1:0;   // 校验失败就不该算进候选
+  const n=[...$('models').selectedOptions].length+(nCustom-nBadCustom);
   const done=new Set(results.map(r=>r.id));
   const todo=specs.filter(s=>!$('onlynew').checked||!done.has(s.id)).length;
-  const famText=((fam.options[fam.selectedIndex]||{}).textContent||'—').split('（')[0];
+  const famText=isBmdEngine()
+    ? (((fam.options[fam.selectedIndex]||{}).textContent)||'—').split('（')[0]
+    : (famChecked().map(k=>(FAM_SHORT[k]||k).split('：')[0]).join(' + ')||'—');
   const engText=((eng.options[eng.selectedIndex]||{}).textContent||'—').split('（')[0];
   // 全自动档不列「候选电路 N 个」：这一档的候选是引擎自己决定的，写个数只会误导
   const full=eng.value==='bmdrt_auto';
   el.innerHTML=`<span>待拟合 <b>${todo}</b> 条谱${todo===0&&results.length?'（全部已有结果）':''}</span>`
     +`<span>电路族 <b>${esc(famText)}</b></span>`
-    +(full?'':`<span>候选电路 <b>${n}</b> 个</span>`)
+    +(full?'':`<span>候选电路 <b>${n}</b> 个${nCustom&&!nBadCustom?'（含自定义 1）':''}${nBadCustom?'（自定义串无效，未计入）':''}</span>`)
     +`<span>引擎 <b>${esc(engText)}</b></span>`;
 }
 // 02 页「单条重拟合」下拉：列出全部谱，标出哪些已有结果（重拟合会覆盖）
@@ -1259,6 +1473,10 @@ fetch('/api/models').then(r=>r.json()).then(d=>{
   fillFamilies();
 });
 $('family').onchange=fillModels;
+// 三族勾选框：勾/取消一个就重算候选并集（勾选框是动态生成的，用事件委托）
+if($('pickbox'))$('pickbox').addEventListener('change',e=>{
+  if(e.target.classList&&e.target.classList.contains('famck'))fillModels();
+});
 function updateEngine(){
   const eng=$('engine').value;
   const bayes=eng==='bayes', full=eng==='bmdrt_auto';
@@ -1302,6 +1520,49 @@ function updateEngine(){
   updateRunSummary();
 }
 if($('customspec'))$('customspec').addEventListener('input',updateEngine);
+
+/* 自定义电路：输入时就校验，别等点了「开始批量拟合」才在进度条下面报一句
+   「电路描述意外结束」。那一轮以前还会整个 400，勾选的候选一条都不跑——串
+   只是这栏里的残留（编辑到一半、或上次粘贴的），错误却显示在左侧拟合卡里，
+   用户根本对不上是哪个输入框的问题。现在错误直接贴在输入框下面，红色描边。 */
+let csCheckT=null,csCheckSeq=0;
+function customHint(){
+  const el=$('customspec'),hint=$('customhint');
+  if(!el||!hint)return;
+  const v=el.value.trim();
+  const adv=!!($('customadv')&&$('customadv').checked);
+  if(!v){
+    clearTimeout(csCheckT);csCheckSeq++;
+    hint.className='msg note';hint.textContent='';el.style.borderColor='';
+    csValid=null;updateRunSummary();
+    return;
+  }
+  clearTimeout(csCheckT);
+  const seq=++csCheckSeq;
+  csCheckT=setTimeout(()=>{
+    fetch('/api/custom/check',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({spec:v,n_max:adv?1.5:1.0,neg_r:adv})})
+      .then(r=>r.json()).then(d=>{
+        if(seq!==csCheckSeq)return;          // 只认最后一次输入的结果
+        if(d&&d.ok){
+          hint.className='msg good';
+          hint.textContent=`✓ 可解析：${d.nparam} 个参数（${(d.names||[]).join(', ')}）`;
+          el.style.borderColor='';
+          csValid=true;
+        }else{
+          hint.className='msg err';
+          hint.textContent='✗ '+((d&&d.error)||'无法解析');
+          el.style.borderColor='var(--err)';
+          csValid=false;
+        }
+        updateRunSummary();
+      }).catch(()=>{});
+  },280);
+}
+if($('customspec')){
+  $('customspec').addEventListener('input',customHint);
+  if($('customadv'))$('customadv').addEventListener('change',customHint);
+}
 if($('onlynew'))$('onlynew').addEventListener('change',updateRunSummary);
 if($('autobudget'))$('autobudget').addEventListener('change',syncAutoBudgetInputs);
 syncAutoBudgetInputs();
@@ -1322,12 +1583,12 @@ function refresh(){
   const pSpec=jget('/api/spectra').then(d=>{
     specs=d.spectra||[];
     $('nimp').textContent=specs.length;
-    $('stat-spec').textContent=specs.length;
+    if($('stat-spec'))$('stat-spec').textContent=specs.length;
     updateRunSummary();
     const sig=JSON.stringify(specs);
     if(sig===lastSpecSig)return;
     lastSpecSig=sig;
-    $('slist').innerHTML=specs.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.n}</td><td>${s.fmin.toFixed(2)}–${s.fmax.toFixed(0)}</td><td><input class="condinp" data-id="${esc(s.id)}" value="${esc(s.condition||'')}" style="width:74px" title="OER / 环氧化；改完按 Enter 或失焦生效"></td><td style="font-size:12px" title="${esc((s.notes||[]).join('\n'))}">${esc((s.notes||[]).filter(x=>x.includes('号')).join('; '))}</td><td><button class="delspek" data-id="${esc(s.id)}" title="删除该谱">×</button></td></tr>`).join('')||'<tr><td colspan=6>尚未导入</td></tr>';
+    $('slist').innerHTML=specs.map(s=>`<tr><td><a class="spekname" data-id="${esc(s.id)}" title="点击在左侧「原始数据点」里查看/编辑这条谱">${esc(s.name)}</a></td><td>${s.n}</td><td>${s.fmin.toFixed(2)}–${s.fmax.toFixed(0)}</td><td><input class="condinp" data-id="${esc(s.id)}" value="${esc(s.condition||'')}" style="width:74px" title="OER / 环氧化；改完按 Enter 或失焦生效"></td><td style="font-size:12px" title="${esc((s.notes||[]).join('\n'))}">${esc((s.notes||[]).filter(x=>x.includes('号')).join('; '))}</td><td><button class="delspek" data-id="${esc(s.id)}" title="删除该谱">×</button></td></tr>`).join('')||'<tr><td colspan=6>尚未导入</td></tr>';
     // 02 页的谱下拉与 01 谱表同步（保持当前选中项）
     const ckcur=$('ckid')?$('ckid').value:'';
     if($('ckid')){
@@ -1350,7 +1611,7 @@ function refresh(){
     [...checkedIds].forEach(id=>{if(!alive.has(id))checkedIds.delete(id);});
     [...resExpanded].forEach(id=>{if(!alive.has(id))resExpanded.delete(id);});
     $('nres').textContent=results.length;
-    $('stat-res').textContent=results.length;
+    if($('stat-res'))$('stat-res').textContent=results.length;
     const sig=JSON.stringify(results);
     if(sig!==lastResSig){
       lastResSig=sig;
@@ -1498,7 +1759,11 @@ function submitFit(idsOverride){
       custom:custom,custom_adv:$('customadv').checked})})
   .then(r=>r.json()).then(d=>{
     if(!d.ok)return msg($('fmsg'),d.error,true);
-    msg($('fmsg'),'拟合中…'); startFitFake(engine); poll(d.id);
+    // 服务端跳过了自定义电路（串不完整 / 参数过多）时要明说：这条串是用户
+    // 自己填的，静默丢掉等于让他以为它跑了。用警告色，别和「整批失败」的红字混了。
+    if(d.warn){$('fmsg').className='msg warn';$('fmsg').textContent='⚠ '+d.warn;}
+    else msg($('fmsg'),'拟合中…');
+    startFit(engine); poll(d.id);
   });
 }
 $('fit').onclick=()=>submitFit();
@@ -1559,37 +1824,52 @@ $('autofit').onclick=()=>{
   $('bayesautoL').checked=true;
   submitFit();
 };
-// 拟合进度：真进度按"完成条数/总条数"，单条谱内部服务端不报子进度。
-// 用一条缓慢爬升的假进度兜住等待期；bmdrt 全自动比最小二乘慢得多，
-// 爬升速度和上限都按引擎分别给，免得几秒就顶到 90% 然后干等。
-let fitFake=null, fitPct=0, fitCap=90;
+// 拟合进度：服务端报真值（/api/job 的 done + sub），前端只做平滑插值。
+// 旧版是「完成条数 + 一条固定节拍的假爬升」：LS 档 400 ms 涨 0.5%（72 s 才到
+// 90%）、bmdrt 档 900 ms 涨 0.18%，单条谱跑十几秒时进度条几乎不动，看着像
+// 卡死。现在 sub 由拟合线程每跑完一个起点就写一次，进度条跟着真实计算走；
+// 贝叶斯/bmdrt 全自动档没有起点循环可挂，退回按时间兜底（见 fitEaseTick）。
+let fitPct=0, fitTarget=0, fitEase=null, fitCap=100, fitLastMove=0;
 function setFitBar(p){
   fitPct=Math.max(0,Math.min(100,p));
-  $('prog').style.width=fitPct.toFixed(0)+'%';
+  $('prog').style.width=fitPct.toFixed(1)+'%';
   $('progpct').textContent=fitPct.toFixed(0)+'%';
 }
-function startFitFake(engine){
-  clearInterval(fitFake);
+// 80 ms 一次缓动：轮询 200 ms 之间的空档由它补平，视觉上连续且永远追真值。
+// 只有服务端 1.2 s 没动过（排队中、或该引擎不报子进度）才允许缓慢爬升，
+// 且封顶在当前这条谱的 92%——绝不越过它去假装下一条已经开始。
+function fitEaseTick(){
+  if(Date.now()-fitLastMove>1200&&fitPct<fitCap)
+    fitTarget=Math.min(fitCap,fitTarget+0.6);
+  const d=fitTarget-fitPct;
+  if(Math.abs(d)<0.05){if(d>0)setFitBar(fitTarget);return;}
+  setFitBar(fitPct+d*0.25);
+}
+function startFit(engine){
+  clearInterval(fitEase);
   const slow=String(engine||'').startsWith('bmdrt');
-  fitCap=slow?70:90;                 // bmdrt 慢，最多先爬到 70% 等真进度
-  setFitBar(slow?2:5);
+  fitTarget=0;fitCap=100;fitPct=0;setFitBar(0);
+  fitLastMove=Date.now();
   $('progtxt').textContent=slow
     ?'bmdrt 全自动拟合中…（K 扫描 + 贝叶斯，较慢）'
-    :'拟合中…（正在扫描电路）';
-  fitFake=setInterval(()=>{
-    if(fitPct<fitCap)setFitBar(fitPct+(slow?0.18:0.5));
-  },slow?900:400);                  // bmdrt 每 0.9s 只涨 0.18%
+    :'拟合中…（准备候选）';
+  fitEase=setInterval(fitEaseTick,80);
 }
-function stopFitFake(){
-  clearInterval(fitFake);fitFake=null;
+function stopFit(){
+  clearInterval(fitEase);fitEase=null;
 }
 function poll(id){
   fetch('/api/job?id='+id).then(r=>r.json()).then(d=>{
     const j=d.job||{};
-    const real=100*(j.done||0)/Math.max(j.total||1,1);
-    if(real>fitPct)setFitBar(real);          // 真进度只前进、不倒退
+    const tot=Math.max(j.total||1,1);
+    const sub=Math.min(Math.max(+j.sub||0,0),1);
+    // 总进度 = (已完成条数 + 当前条内部比例) / 总条数；只前进不倒退
+    fitTarget=Math.max(fitTarget,
+      Math.min(100,100*((j.done||0)+sub)/tot));
+    fitCap=100*((j.done||0)+0.92)/tot;
+    fitLastMove=Date.now();
     if(j.state==='done'){
-      stopFitFake();setFitBar(100);
+      stopFit();fitTarget=100;setFitBar(100);
       $('progtxt').textContent=`完成 ${j.done}/${j.total} 条`;
       msg($('fmsg'),`完成 ${j.done} 条`+((j.errors||[]).length?'；错误：'+j.errors.join(' | '):''),(j.errors||[]).length>0);
       $('st').textContent='就绪';
@@ -1601,18 +1881,22 @@ function poll(id){
       return;
     }
     if(j.state==='cancelled'){
-      stopFitFake();$('progtxt').textContent=`已取消（完成 ${j.done}/${j.total} 条）`;
+      stopFit();$('progtxt').textContent=`已取消（完成 ${j.done}/${j.total} 条）`;
       msg($('fmsg'),`已取消：完成 ${j.done}/${j.total} 条`+((j.errors||[]).length?'；'+j.errors.join(' | '):''),true);
       $('st').textContent='就绪';
       refresh();return;
     }
     if(j.state==='error'){
-      stopFitFake();$('progtxt').textContent='拟合失败';
+      stopFit();$('progtxt').textContent='拟合失败';
       msg($('fmsg'),'失败：'+(j.errors||[]).join(' | '),true);$('st').textContent='就绪';return;
     }
-    $('progtxt').textContent=`拟合中 ${j.done}/${j.total} 条`;
-    $('st').textContent='拟合中 '+j.done+'/'+j.total;
-    setTimeout(()=>poll(id),450);
+    // 文案带当前候选与起点：能看出是「在跑」还是「真卡了」
+    let t=`拟合中 ${j.done||0}/${tot} 条`;
+    if(j.cur_model)t+=` · ${j.cur_model}`;
+    if(j.cur_starts)t+=` · 起点 ${j.cur_start}/${j.cur_starts}`;
+    $('progtxt').textContent=t;
+    $('st').textContent='拟合中 '+(j.done||0)+'/'+tot;
+    setTimeout(()=>poll(id),200);
   });
 }
 $('clear').onclick=()=>fetch('/api/clear',{method:'POST'}).then(r=>r.json()).then(d=>{
@@ -1623,7 +1907,7 @@ $('clear').onclick=()=>fetch('/api/clear',{method:'POST'}).then(r=>r.json()).the
     :`只能放回最近 ${_keep} 条（回收站上限 ${_cap} 条，更早的 ${_n-_keep} 条已丢弃）`;
   msg($('imsg'),`已清空 ${_n} 条；点「撤销删除」${_scope}`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
   checkedIds.clear();seenIds.clear();refresh();
-  stopFitFake();setFitBar(0);$('progtxt').textContent='就绪';
+  stopFit();fitTarget=0;setFitBar(0);$('progtxt').textContent='就绪';
   $('plot').classList.add('hide');$('imgbox').classList.add('hide');
   $('stage-empty').classList.remove('hide');$('stageinfo').textContent='未选择图形';
   setStageEmpty(true);
@@ -1811,6 +2095,9 @@ $('dedup').onclick=()=>fetch('/api/dedup',{method:'POST'}).then(r=>r.json()).the
   msg($('imsg'),`已去除重复谱 ${d.removed} 条`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error); refresh();
 });
 $('slist').addEventListener('click',e=>{
+  // 点文件名 → 左栏「原始数据点」读入这条谱
+  const nm=e.target.closest('.spekname');
+  if(nm){loadPoints(nm.dataset.id);return;}
   // 坏点不再在谱表里改（02 拟合与 KK 页统一处理），这里只剩删除
   if(!e.target.classList.contains('delspek'))return;
   const id=e.target.dataset.id;
@@ -1819,7 +2106,9 @@ $('slist').addEventListener('click',e=>{
       if(!d.ok)return msg($('imsg'),d.error||'删除失败',true);
       lastDeleted=id; $('undodel').classList.remove('hide');
       msg($('imsg'),`已删除 ${id}；点「撤销删除」可放回（谱和结果一起）`+(d.persist_error?`；但状态保存失败，重启后会丢：${d.persist_error}`:''),!!d.persist_error);
-      checkedIds.delete(id); seenIds.delete(id); refresh();
+      checkedIds.delete(id); seenIds.delete(id);
+      if(ptId===id){ptId=null;$('ptbody').innerHTML='<tr><td colspan="4" style="color:var(--mut);font-size:12px">（未选择谱）</td></tr>';$('ptn').textContent='—';$('ptsrc').textContent='点右侧「已导入谱」里的文件名，把它的点读进来。数值可直接改，改完点「应用到该谱」。';$('ptapply').disabled=$('ptrevert').disabled=$('ptnew').disabled=true;}
+      refresh();
     });
 });
 $('undodel').onclick=()=>{
@@ -1872,7 +2161,7 @@ $('styleid').onchange=()=>{
 // （此前这些控件没有绑定事件，改完必须再点一次绘图按钮才生效）
 const DEBOUNCE=(fn,ms)=>{let t;return()=>{clearTimeout(t);t=setTimeout(fn,ms);};};
 const redrawSoon=DEBOUNCE(()=>{if(lastKind&&!$('plot').classList.contains('hide'))show(lastKind);},250);
-['showdata','showfit','cirval','drtorder','plottitle','legendx','legendy','legendmap',
+['showdata','showfit','cirval','drtorder','plottitle','legendx','legendy',
  'drtmodel','drtgrid','drtlmode','drtlambda','drtshape','drtL','drtnoclip','drtsmooth']
   .forEach(id=>{
     const el=$(id);
@@ -1947,12 +2236,11 @@ const PLOT_LABEL={compare:'Nyquist',bode:'Bode',circuit:'电路图',drt:'DRT',ta
 // 否则两边很容易漂移：预览是一种样式，存下来的 PDF 又是另一种。
 function plotQuery(kind){
   const ids=selectedIds();
-  const legend={};
-  $('legendmap').value.split(/\r?\n/).forEach(line=>{
-    const i=line.indexOf('=');
-    if(i>0){const k=line.slice(0,i).trim(),v=line.slice(i+1).trim();if(k&&v)legend[k]=v;}
-  });
-  return new URLSearchParams({kind:kind,ids:ids.join('|'),
+  const legend=Object.assign({},legendMap);
+  // 图例字号走全局 style.legfs（figstyle.override 支持），留空=跟随主题 9.5pt
+  const fs=parseFloat($('legendfs')&&$('legendfs').value);
+  const style=isFinite(fs)&&fs>0?{legfs:fs}:{};
+  const q=new URLSearchParams({kind:kind,ids:ids.join('|'),
     // 自动配色按全部结果的固定序号，不按本次勾选顺序；否则取色器显示紫色、
     // 图上却从 0 开始分色画成蓝色。与 autoStyle(i) 用同一个 results 顺序。
     colorder:results.map(r=>r.id).join('|'),
@@ -1965,6 +2253,7 @@ function plotQuery(kind){
     drtnoclip:$('drtnoclip').checked?'1':'0',
     drtsmooth:$('drtsmooth')&&$('drtsmooth').checked?'1':'0',
     styles:JSON.stringify(styleMap),
+    style:JSON.stringify(style),
     model:$('unimodel').value||'',
     xaxis:$('xaxis').value||'auto',
     resms:$('resms')?$('resms').value:'',
@@ -1972,6 +2261,9 @@ function plotQuery(kind){
     legendx:$('legendx').value||'-1', legendy:$('legendy').value||'-1',
     // 主题/配色固定为 screen + okabe_ito，不随请求下发
     legend:JSON.stringify(legend), title:$('plottitle').value.trim(), t:Date.now()});
+  // 电路图/残差图一次只画一条谱：跟随上方「数据」下拉，别固定画第一条勾选谱
+  if((kind==='circuit'||kind==='resid')&&$('styleid'))q.set('sourceid',$('styleid').value||'');
+  return q;
 }
 function show(kind){
   lastKind=kind;updateNavProgress();
@@ -1979,6 +2271,8 @@ function show(kind){
   if(!ids.length){$('plotstate').textContent='无结果可出图，请先在 02 拟合或 04 勾选';return msg($('fmsg'),'无结果或未勾选谱',true);}
   const q=plotQuery(kind);
   const img=$('plot');
+  const circName=((kind==='circuit'||kind==='resid')&&$('styleid')&&$('styleid').value)
+    ?((results.find(r=>r.id===$('styleid').value)||{}).name||'') : '';
   $('plotcap').textContent=(PLOT_LABEL[kind]||kind)+' · 结果预览';
   // 图里若有「唯一幸存者」式的采纳（残差超门槛），在图名旁挂红标——
   // 否则曲线看着还行、标题又写着采纳模型，很容易当成可信结果拿去用。
@@ -1991,14 +2285,15 @@ function show(kind){
     pw.title=bad.map(r=>`${r.name}：${r.chosen} 加权 Rwp ${r.adopt.rwp_w}%，全池最优 ${r.adopt.best}%（${r.adopt.ratio} 倍）`).join('\n');
     pw.classList.remove('hide');
   }else{pw.classList.add('hide');pw.textContent='';pw.title='';}
-  $('stat-plot').textContent=PLOT_LABEL[kind]||kind;
-  $('plotstate').textContent=`按 ${ids.length} 条谱出图`;
+  if($('stat-plot'))$('stat-plot').textContent=PLOT_LABEL[kind]||kind;
+  $('plotstate').textContent=circName?`数据来源：${circName}`:`按 ${ids.length} 条谱出图`;
   $('plotloading').textContent='生成中…';
   loadPlotImage(img,'/api/plot?'+q.toString());
   img.classList.remove('hide');$('imgbox').classList.remove('hide');
   $('stage-empty').classList.add('hide');
   setStageEmpty(false);
-  $('stageinfo').textContent=`${PLOT_LABEL[kind]||kind} · ${ids.length} 条谱`;
+  $('stageinfo').textContent=circName?`${PLOT_LABEL[kind]||kind} · ${circName}`
+    :`${PLOT_LABEL[kind]||kind} · ${ids.length} 条谱`;
   updateBackToPlot();
   if(kind==='drt')loadPeaks(q);
   else $('peakbox').classList.add('hide');
@@ -2111,6 +2406,125 @@ const legendRedraw=DEBOUNCE(()=>{if(lastKind&&!$('plot').classList.contains('hid
     if(lastKind)show(lastKind);
   };
 })();
+// ---- 图例编辑：按谱名短名改名 + 字号 -----------------------------------
+// 服务端 Path(name).stem 是「去路径 + 去最后一个扩展名」。前端照同一口径
+// 取短名，用户就不必抄图上那串「谱名 拟合(模型名)」完整条目。
+function legendStem(name){
+  const base=String(name||'').split(/[\\/]/).pop();
+  const i=base.lastIndexOf('.');
+  return i>0?base.slice(0,i):base;
+}
+let legendLastFocus=null, legFullLabels=[];
+function legRowsHtml(){
+  return results.map(r=>{
+    const k=legendStem(r.name);
+    return `<div class="legrow" data-key="${esc(k)}">`
+      +`<span class="lgn" title="${esc(r.name)}">${esc(k)}</span>`
+      +`<input type="text" value="${esc(legendMap[k]||'')}" placeholder="${esc(k)}"`
+      +` aria-label="${esc(k)} 的图例别名"></div>`;
+  }).join('')||'<span class="msg">尚无拟合结果，先出图</span>';
+}
+function legAdvancedText(){
+  // 已在上面两处表格里出现的键不再塞进高级框，免得两处改完互相覆盖
+  const shown=new Set([...results.map(r=>legendStem(r.name)),...legFullLabels]);
+  return Object.keys(legendMap).filter(k=>!shown.has(k))
+    .map(k=>k+'='+legendMap[k]).join('\n');
+}
+// 逐条改名：服务端回传当前图上真正画出来的图例条目，原样列出。
+// 这样用户能直接把「拟合(V-K3-ZARC-W)」整段改掉，不用猜完整原名。
+function legLoadFull(){
+  const box=$('legfullrows');
+  if(!lastKind){
+    legFullLabels=[];
+    box.innerHTML='<span class="msg">先出一张图，才能逐条按当前图例改名</span>';
+    return;
+  }
+  const q=plotQuery(lastKind); q.set('labels','1');
+  box.innerHTML='<span class="msg">读取当前图例…</span>';
+  fetch('/api/plot?'+q.toString()).then(r=>r.json()).then(d=>{
+    if(!d.ok||!d.labels){box.innerHTML='<span class="msg">读取失败，可刷新页面重试</span>';return;}
+    legFullLabels=[...new Set(d.labels)];
+    $('legadv').value=legAdvancedText();  // 新出现的条目从高级框移走，别留两份
+    box.innerHTML=legFullLabels.map(k=>`<div class="legrow" data-key="${esc(k)}">`
+      +`<span class="lgn" title="${esc(k)}">${esc(k)}</span>`
+      +`<input type="text" value="${esc(legendMap[k]||'')}" placeholder="${esc(k)}"`
+      +` aria-label="重命名 ${esc(k)}"></div>`).join('')
+      ||'<span class="msg">当前图没有图例</span>';
+  }).catch(()=>{box.innerHTML='<span class="msg">读取失败，可刷新页面重试</span>';});
+}
+function legOpen(){
+  legendLastFocus=document.activeElement;
+  $('legrows').innerHTML=legRowsHtml();
+  legLoadFull();
+  $('legadv').value=legAdvancedText();
+  $('legfs2').value=($('legendfs')&&$('legendfs').value)||'';
+  msg($('legmsg'),'');
+  $('legmask').classList.remove('hide');
+  $('legclose').focus();
+}
+function legClose(){
+  $('legmask').classList.add('hide');
+  if(legendLastFocus&&legendLastFocus.focus)legendLastFocus.focus();
+  legendLastFocus=null;
+}
+function legRead(){
+  // 高级条目先收，表格里的输入后收（表格是用户当前正在改的，优先）。
+  const m={};
+  $('legadv').value.split(/\r?\n/).forEach(line=>{
+    const i=line.indexOf('=');
+    if(i>0){const k=line.slice(0,i).trim(),v=line.slice(i+1).trim();if(k&&v)m[k]=v;}
+  });
+  ['legrows','legfullrows'].forEach(box=>{
+    $(box).querySelectorAll('.legrow').forEach(row=>{
+      const k=row.dataset.key, v=row.querySelector('input').value.trim();
+      if(v&&v!==k)m[k]=v;
+    });
+  });
+  legendMap=m; saveLegendMap(); legendRedraw();
+}
+function setLegendFs(v){
+  $('legendfs').value=v; $('legfs2').value=v; legendRedraw();
+}
+$('legend_edit').onclick=legOpen;
+$('legclose').onclick=legClose;
+$('legdone').onclick=legClose;
+$('legmask').addEventListener('click',e=>{if(e.target===$('legmask'))legClose();});
+$('legreset').onclick=()=>{
+  legendMap={}; saveLegendMap(); setLegendFs('');
+  $('legrows').innerHTML=legRowsHtml(); legLoadFull(); $('legadv').value='';
+  msg($('legmsg'),'已恢复自动图例');
+};
+$('legstrip').onclick=()=>{
+  let n=0;
+  $('legfullrows').querySelectorAll('.legrow').forEach(row=>{
+    const k=row.dataset.key;
+    if(/拟合\([^)]*\)\s*$/.test(k)){
+      row.querySelector('input').value=k.replace(/\s*\([^)]*\)\s*$/,'');
+      n++;
+    }
+  });
+  if(!n){msg($('legmsg'),'当前图例没有「拟合(模型名)」条目',true);return;}
+  legRead(); msg($('legmsg'),`已去掉 ${n} 条模型括号，还可继续手改`);
+};
+$('legrows').addEventListener('input',legRead);
+$('legfullrows').addEventListener('input',legRead);
+$('legadv').addEventListener('input',legRead);
+['legendfs','legfs2'].forEach(id=>{
+  const el=$(id); if(el)el.addEventListener('input',()=>setLegendFs(el.value));
+});
+$('legmask').addEventListener('keydown',e=>{
+  if(e.key!=='Tab')return;
+  const f=[...$('legmask').querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),summary')];
+  if(!f.length)return;
+  const first=f[0],last=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(!$('exmask').classList.contains('hide'))return;  // 导出对话框优先
+  if(!$('legmask').classList.contains('hide'))legClose();
+});
 function loadPeaks(q){
   const box=$('peakbox');
   const pq=new URLSearchParams(q);
@@ -2159,8 +2573,8 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function switchPlot(kind){
   if(kind==='drt'&&$('drtsec'))$('drtsec').open=true;
   show(kind);
-  const box=$('imgbox');
-  if(box&&!box.classList.contains('hide'))box.scrollIntoView({behavior:'smooth',block:'start'});
+  // 以前把 imgbox 滚到顶，切换按钮反被顶栏挡住；回到页面顶部，切换条始终可见
+  window.scrollTo({top:0,behavior:'smooth'});
 }
 $('pcmp').onclick=()=>switchPlot('compare');
 $('pbode').onclick=()=>switchPlot('bode');
@@ -2593,6 +3007,11 @@ function desktopApi(){return window.eisDesktop||(window.pywebview&&window.pywebv
 // 没有桌面封装（含 Edge/Chrome --app 窗口）时，外壳已有标题栏，
 // 页面内那组最小化/最大化/关闭按钮就是重复的，直接隐藏。
 if(!desktopApi())document.documentElement.classList.add('browser-shell');
+// WebView2 壳的 JS API 注入略晚于脚本执行，注入完成后再显示窗口按钮
+window.addEventListener('pywebviewready',()=>{
+  document.documentElement.classList.remove('browser-shell');
+  syncWinMax();
+});
 function wcMinimize(){
   const a=desktopApi();
   if(a&&typeof a.minimize==='function'){a.minimize();return}
@@ -2623,6 +3042,10 @@ function wcClose(){
   if(a&&typeof a.close==='function'){a.close();return}
   document.body.classList.add('win-closed');
 }
+$('tm_edit').onclick=()=>{if($('legend_edit'))$('legend_edit').click();};
+$('tm_window').onclick=()=>wcMaximize();
+$('tm_help').onclick=()=>{if($('notetoggle'))$('notetoggle').click();};
+$('tm_about').onclick=()=>msg($('st'),'LS 拟合绿色版 0.1.0 · WebView2 壳');
 $('wcmin').onclick=wcMinimize;
 $('wcmax').onclick=wcMaximize;
 $('wcclose').onclick=wcClose;
@@ -2649,6 +3072,454 @@ function setStageEmpty(empty){
   if(sb)sb.classList.toggle('empty',!!empty);
 }
 setStageEmpty(true);
+/* ================== 可视化电路搭建器 ==================
+   为什么要有它：手写 "R+(Q|(R+(Q|R)))" 少一个括号就换个拓扑，而且看不出来。
+   这里改成点选——串联链上逐个加元件，需要并联就插一个并联组，组里每条支路
+   又是一条串联链。生成的串与手写完全同源（走同一个 parse），只是不用记语法；
+   反过来也能把已有串读回树里再改。
+
+   文法提醒（ls_topo.parse）：| 比 + 结合得紧，所以
+     串联里嵌并联必须括号：(Q|R)
+     并联里嵌串联必须括号：(R+Q)
+   本文件生成的串两处都补了括号，不必记这条。
+   ------------------------------------------------------------------ */
+const CB_ELS=[['R','电阻'],['Q','CPE'],['C','电容'],['L','电感'],
+              ['W','半无限扩散'],['Ws','有限长透射'],['Wo','有限长阻挡'],
+              ['RL','漏电电感'],['Qw','扩散CPE']];
+const CB_ELEMS=new Set(CB_ELS.map(e=>e[0]));
+const CB_MAXD=3, CB_MAXBR=4;
+const CB_PRESET=[
+  ['一个弧 R‖CPE','R+(Q|R)'],
+  ['两级 ZARC','R+(Q|(R+(Q|R)))'],
+  ['两级 ZARC + 电感支路（ZView 常见）','R+(Q|(R+(Q|R))|(R+L))'],
+  ['弧 + 半无限扩散 W','R+(Q|(R+W))'],
+  ['弧 + 有限长扩散 Ws','R+(Q|(R+Ws))'],
+  ['弧 + 漏电电感 RL','R+(Q|(R+RL))'],
+];
+let cbTree=null, cbCheckTimer=null;
+
+function cbEl(k){return{k:k};}
+function cbS(ch){return{t:'s',ch:ch||[]};}
+function cbP(ch){return{t:'p',ch:ch||[]};}
+
+/* 同类型嵌套压平：并联里套并联、串联里套串联都合并成一层，
+   否则界面上会出现「并联1」套「并联1」这种没意义的结构 */
+function cbNorm(n){
+  if(!n||n.k)return n;
+  const ch=[];
+  (n.ch||[]).forEach(c=>{
+    const x=cbNorm(c);
+    if(!x)return;
+    if(x.t===n.t)ch.push(...x.ch); else ch.push(x);
+  });
+  // 并联的每条支路必须是一条**链**（有 .ch）。解析器把 `Q|R` 直接建成
+  // 叶子做支路，而左侧编辑器是拿 .ch 逐条渲染支路的——叶子没有 .ch，
+  // 那条支路就整个消失（`R+(Q|(R+(Q|R))|(R+L))` 打开后第 1 支路是空的，
+  // 右侧图却画着 CPE，因为 cbR 有 if(n.k) 分支）。这里统一包成单元素链。
+  if(n.t==='p')ch.forEach((c,i)=>{ if(c&&c.k)ch[i]=cbS([c]); });
+  return {t:n.t,ch:ch};
+}
+
+/* spec 串 → 树。与 ls_topo.parse 同一套递归下降；解析失败返回 null
+   （不抛异常——用户正在手打的半截串不该炸界面） */
+function cbParseSpec(src){
+  let s=String(src||'').replace(/\s+/g,'');
+  if(!s)return null;
+  s=s.replace(/ARC/g,'(R|Q)').replace(/RC/g,'(R|C)').replace(/CPE/g,'Q');
+  const tk=s.match(/Wo|Ws|Qw|RL|\|\||[|()+]|[RQCLW]/g)||[];
+  if(tk.join('')!==s)return null;
+  let i=0;
+  const peek=()=>tk[i], take=()=>tk[i++];
+  function factor(){
+    const t=take();
+    if(t==='('){const n=expr();if(take()!==')')throw 0;return n;}
+    if(CB_ELEMS.has(t))return cbEl(t);
+    throw 0;
+  }
+  function term(){
+    let n=factor();
+    while(peek()==='|'||peek()==='||'){take();n=cbP([n,factor()]);}
+    return n;
+  }
+  function expr(){
+    let n=term();
+    while(peek()==='+'){take();n=cbS([n,term()]);}
+    return n;
+  }
+  try{
+    const r=expr();
+    return i===tk.length?cbNorm(r):null;
+  }catch(e){return null;}
+}
+
+/* 树 → spec 串 */
+function cbSpecOf(n){
+  if(!n)return '';
+  if(n.k)return n.k;
+  const kids=(n.ch||[]).filter(Boolean);
+  if(!kids.length)return '';
+  // 单元素链（cbNorm 给并联支路补的壳）直接吐孩子的串，别包成 (Q)
+  if(kids.length===1)return cbSpecOf(kids[0]);
+  const parts=[];
+  kids.forEach(c=>{
+    const s=cbSpecOf(c);
+    if(!s)return;
+    // 单元素支路（cbNorm 给并联支路补的壳）不加括号：`Q` 要写成 Q 而不是 (Q)，
+    // 否则打开弹窗就把用户的电路串改写成 R+((Q)|(R)) 这种形式。
+    const one=(c.ch||[]).length===1?c.ch[0]:null;
+    const bare=!!(one&&one.k);
+    if(n.t==='s')parts.push(c.t==='p'?'('+s+')':s);
+    else parts.push((c.t==='s'&&!bare)?'('+s+')':s);
+  });
+  return parts.join(n.t==='s'?'+':'|');
+}
+
+function cbH(s){return String(s).replace(/[&<>"]/g,
+  c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---- 编辑器（DOM） ---- */
+function cbX(p,act,t,txt){
+  return '<button class="cbx" data-act="'+act+'" data-p="'+p+'" title="'+t+'">'+txt+'</button>';
+}
+function cbItemHTML(c,p,depth){
+  if(c.k){
+    return '<span class="cbchip"><b>'+cbH(c.k)+'</b>'
+      +cbX(p,'up','上移','↑')+cbX(p,'dn','下移','↓')+cbX(p,'del','删除','×')
+      +'</span>';
+  }
+  const brs=c.ch.map((b,bi)=>{
+    const bp=p+'.'+bi;
+    return '<div class="cbbr"><span class="cbbrn">'+(bi+1)+'</span>'
+      +cbChainHTML(b,bp,depth+1)
+      +(c.ch.length>2?cbX(bp,'delbr','删除这条支路','×'):'')
+      +'</div>';
+  }).join('');
+  return '<span class="cbchip cbp"><b>并联 '+c.ch.length+'</b>'
+    +cbX(p,'up','上移','↑')+cbX(p,'dn','下移','↓')+cbX(p,'del','删除整组','×')
+    +'</span><div class="cbpbox">'+brs
+    +(c.ch.length<CB_MAXBR?'<button class="mini" data-act="addbr" data-p="'+p+'">+ 支路</button>':'')
+    +'</div>';
+}
+function cbChainHTML(node,path,depth){
+  const items=(node.ch||[]).map((c,i)=>
+    cbItemHTML(c,path?path+'.'+i:''+i,depth)).join('');
+  const adds=CB_ELS.map(([k,t])=>
+    '<button class="mini cbel" data-act="el" data-p="'+path+'" data-k="'+k
+    +'" title="加一个 '+t+'">+'+k+'</button>').join('');
+  return '<div class="cbchain">'+items+'<span class="cbadd">'+adds
+    +(depth<CB_MAXD?'<button class="mini cbel" data-act="par" data-p="'+path
+       +'" title="加一个并联组（默认 2 条支路）">+并联</button>':'')
+    +'</span></div>';
+}
+function cbChainAt(path){
+  if(!path)return cbTree;
+  let n=cbTree;
+  for(const i of path.split('.'))n=(n&&n.ch)?n.ch[+i]:null;
+  return n;
+}
+function cbItemAt(path){
+  const idx=path.split('.').map(Number);
+  let n=cbTree;
+  for(let i=0;i<idx.length-1;i++)n=n.ch[idx[i]];
+  return {par:n,i:idx[idx.length-1]};
+}
+
+/* ---- 预览（内联 SVG，按电路串的读法布局：串联横排、并联上下叠） ---- */
+const CB_EW=46, CB_EH=26, CB_SG=18, CB_BG=14, CB_BUS=12;
+function cbM(n){
+  if(!n||n.k)return{w:CB_EW,h:CB_EH};
+  if(n.t==='s'){
+    let w=0,h=CB_EH;
+    (n.ch||[]).forEach((c,i)=>{const m=cbM(c);w+=m.w+(i?CB_SG:0);h=Math.max(h,m.h);});
+    return {w:Math.max(w,CB_EW),h:h};
+  }
+  let w=CB_EW,h=0;
+  (n.ch||[]).forEach((c,i)=>{const m=cbM(c);w=Math.max(w,m.w);h+=m.h+(i?CB_BG:0);});
+  return {w:w+2*CB_BUS,h:Math.max(h,CB_EH)};
+}
+function cbL(x1,y1,x2,y2){
+  // SVG 里 <line> 的 stroke 初值是 none——不显式给就是**完全不可见**。
+  // 元件符号（cbGlyph）都带内联 stroke="currentColor"，所以只画元件时看着
+  // 还行，但导线全部隐形，整个图变成一堆浮着的符号。这里补上描边。
+  // 另外零长度线段（两条支路重合时 cbL(a,b,a,b) 会出现）配 linecap="round"
+  // 会被浏览器画成一个小圆点，看着像多了个节点，直接不输出。
+  if(Math.abs(x1-x2)<0.05 && Math.abs(y1-y2)<0.05) return '';
+  return '<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'
+    +x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="currentColor" '
+    +'stroke-width="1.5" stroke-linecap="round"/>';
+}
+function cbGlyph(k,cx,cy){
+  const hw=CB_EW/2, x0=cx-hw, x1=cx+hw;
+  const ink='stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"';
+  let g='';
+  // 元件本体的左右边界。引线由末尾统一补——本体没画到槽边界就会留一个
+  // 几像素的断口，看着像导线没接上（R 原来就是这样：锯齿总宽 42，槽宽 46）。
+  let lx=x0, rx=x1;
+  if(k==='R'){
+    // 锯齿总宽必须正好 = CB_EW：6+4+8+8+8+4+8 = 46
+    g='<path d="M'+x0+','+cy+' h6 l4,-7 l8,14 l8,-14 l8,14 l4,-7 h8" '+ink+'/>';
+  }else if(k==='C'){
+    lx=cx-3; rx=cx+3;
+    g='<path d="M'+lx+','+(cy-8)+' V'+(cy+8)+' M'+rx+','+(cy-8)
+     +' V'+(cy+8)+'" '+ink+'/>';
+  }else if(k==='Q'){
+    // CPE = 两块**平行斜板** `//`，与后端 circuit_draw 的 cpe_h() 和
+    // _draw_custom 的 plates() 同一个符号。三处必须一致——早先前端画成
+    // 「竖板+斜板」(`|/`)，同一个电路在弹窗里和导出图里长得不一样。
+    // 不能画成倒八 `\ /`：那是可变电容，CPE 的约定就是 //。
+    // 两块板对称在 cx±4.5，各上下偏 1.8px（约 12°，与后端 d/h 同比例）。
+    lx=cx-5; rx=cx+5;
+    g='<path d="M'+(cx-6.3)+','+(cy+8)+' L'+(cx-2.7)+','+(cy-8)+'" '+ink+'/>'
+     +'<path d="M'+(cx+2.7)+','+(cy+8)+' L'+(cx+6.3)+','+(cy-8)+'" '+ink+'/>';
+  }else if(k==='L'){
+    lx=cx-15; rx=cx+15;
+    g='<path d="M'+lx+','+cy+' a5,6 0 0 1 10,0 a5,6 0 0 1 10,0'
+     +' a5,6 0 0 1 10,0" '+ink+'/>';
+  }else{
+    const bw=k.length>1?40:30;
+    lx=cx-bw/2; rx=cx+bw/2;
+    g='<rect x="'+lx+'" y="'+(cy-9)+'" width="'+bw
+     +'" height="18" rx="3" '+ink+'/>'
+     +'<text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-size="10" '
+     +'fill="currentColor">'+k+'</text>';
+  }
+  if(lx>x0)g=cbL(x0,cy,lx,cy)+g;
+  if(rx<x1)g=g+cbL(rx,cy,x1,cy);
+  // 方框类元件（W/Wo/Ws/RL/Qw）名字已经写在框里，上面不再重复标一次
+  if(k==='R'||k==='C'||k==='Q'||k==='L'){
+    g+='<text x="'+cx+'" y="'+(cy-14)+'" text-anchor="middle" font-size="9" '
+      +'fill="currentColor" opacity=".72">'+(k==='Q'?'CPE':k)+'</text>';
+  }
+  return g;
+}
+function cbR(n,x,cy){
+  if(!n)return '';
+  if(n.k)return cbGlyph(n.k,x+CB_EW/2,cy);
+  const m=cbM(n);
+  let out='';
+  if(n.t==='s'){
+    let cx=x;
+    (n.ch||[]).forEach((c,i)=>{
+      const cm=cbM(c);
+      if(i){out+=cbL(cx,cy,cx+CB_SG,cy);cx+=CB_SG;}
+      out+=cbR(c,cx,cy);
+      cx+=cm.w;
+    });
+    return out;
+  }
+  const inner=m.w-2*CB_BUS;
+  let yy=cy-m.h/2, yTop=null, yBot=null;
+  (n.ch||[]).forEach(c=>{
+    const cm=cbM(c);
+    const bcy=yy+cm.h/2;
+    const bx=x+CB_BUS+(inner-cm.w)/2;
+    out+=cbL(x+CB_BUS,bcy,bx,bcy);
+    out+=cbR(c,bx,bcy);
+    out+=cbL(bx+cm.w,bcy,x+m.w-CB_BUS,bcy);
+    if(yTop===null)yTop=bcy;
+    yBot=bcy;
+    yy+=cm.h+CB_BG;
+  });
+  out+=cbL(x+CB_BUS,yTop,x+CB_BUS,yBot);
+  out+=cbL(x+m.w-CB_BUS,yTop,x+m.w-CB_BUS,yBot);
+  out+=cbL(x,cy,x+CB_BUS,cy);
+  out+=cbL(x+m.w-CB_BUS,cy,x+m.w,cy);
+  return out;
+}
+function cbSVG(){
+  if(!cbTree)return '';
+  const m=cbM(cbTree), lead=18, pad=10, top=22;
+  const W=m.w+2*lead+2*pad, H=m.h+top+pad;
+  const x=pad+lead, cy=top+m.h/2;
+  let body=cbR(cbTree,x,cy);
+  body+=cbL(pad,cy,x,cy)+cbL(x+m.w,cy,x+m.w+lead,cy);
+  body+='<circle cx="'+pad+'" cy="'+cy+'" r="2.2" fill="currentColor"/>'
+      + '<circle cx="'+(x+m.w+lead)+'" cy="'+cy+'" r="2.2" fill="currentColor"/>';
+  return '<svg viewBox="0 0 '+W.toFixed(0)+' '+H.toFixed(0)
+    +'" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" '
+    +'class="cbsvg" role="img" aria-label="电路预览">'+body+'</svg>';
+}
+
+/* ---- 校验：参数名与个数走服务端 assign_params，前端不重复实现命名规则 ---- */
+function cbCheck(spec){
+  clearTimeout(cbCheckTimer);
+  const el=$('cbstat');
+  if(!el)return;
+  if(!spec){el.className='msg note';el.textContent='空电路';return;}
+  cbCheckTimer=setTimeout(()=>{
+    const adv=$('customadv')&&$('customadv').checked;
+    fetch('/api/custom/check',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({spec:spec,n_max:adv?1.5:1.0,neg_r:!!adv})})
+      .then(r=>r.json()).then(d=>{
+        if(d.ok){
+          el.className='msg note';
+          el.innerHTML='✓ '+d.nparam+' 个参数：<code>'+cbH((d.names||[]).join(' '))+'</code>';
+        }else{
+          el.className='msg err';
+          el.textContent='✗ '+(d.error||'无法解析');
+        }
+      }).catch(err=>{el.className='msg err';el.textContent='校验失败：'+err;});
+  },200);
+}
+
+function cbDraw(){
+  cbTree=cbNorm(cbTree)||cbS([]);
+  $('cbedit').innerHTML=cbChainHTML(cbTree,'',0);
+  const spec=cbSpecOf(cbTree);
+  $('cbspec').value=spec;
+  $('cbview').innerHTML=cbSVG();
+  cbCheck(spec);
+  $('cbapply').disabled=!spec;
+  $('cbmsg').textContent='';
+}
+
+function cbOpen(){
+  const cur=($('customspec')&&$('customspec').value.trim())||'';
+  const t=cur?cbParseSpec(cur):null;
+  // 现有串能读回来就接着改；读不回来就从最常见的单弧起步——但**必须说出来**。
+  // 之前是静默落回默认拓扑：输入框写着 `R+(Q|(R)+W`（缺一个右括号），弹窗里
+  // 却显示 `R+(Q|R)`，看着像「两者不一致」，用户会以为是自己搭的电路被吞了。
+  cbTree=t||cbS([cbEl('R'),cbP([cbS([cbEl('Q')]),cbS([cbEl('R')])])]);
+  $('cbmask').classList.remove('hide');
+  cbDraw();
+  if(cur&&!t){
+    $('cbmsg').className='msg err';
+    $('cbmsg').textContent='输入框里的串读不了：'+cur
+      +'（括号没配对或元件名不在 R C Q Qw W Wo Ws L RL 之内）。'
+      +'这里给的是「一个弧 R‖CPE」的起点，不是你那串——改好后点「应用到自定义电路」再覆盖。';
+  }
+  setTimeout(()=>{try{$('cbclose').focus();}catch(e){}},30);
+}
+function cbClose(){$('cbmask').classList.add('hide');}
+
+(function(){
+  if(!$('cbmask'))return;
+  const sel=$('cbpreset');
+  sel.innerHTML='<option value="">— 选一个作为起点 —</option>'
+    +CB_PRESET.map((p,i)=>'<option value="'+i+'">'+cbH(p[0])+'</option>').join('');
+  sel.onchange=()=>{
+    if(sel.value==='')return;
+    const t=cbParseSpec(CB_PRESET[+sel.value][1]);
+    if(t){cbTree=t;cbDraw();}
+  };
+  $('cbbuild').onclick=cbOpen;
+  $('cbclose').onclick=cbClose;
+  $('cbcancel').onclick=cbClose;
+  $('cbmask').addEventListener('click',e=>{if(e.target===$('cbmask'))cbClose();});
+  $('cbapply').onclick=()=>{
+    const v=$('cbspec').value.trim();
+    if(!v)return;
+    $('customspec').value=v;
+    $('customspec').dispatchEvent(new Event('input',{bubbles:true}));
+    cbClose();
+  };
+  $('cbfrom').onclick=()=>{
+    const t=cbParseSpec($('cbspec').value);
+    if(!t){$('cbmsg').textContent='这串解析不了：检查括号是否配对、元件名是否在 R C Q Qw W Wo Ws L RL 之内';return;}
+    cbTree=t;cbDraw();
+  };
+  $('cbclearall').onclick=()=>{
+    cbTree=cbS([]);$('cbpreset').value='';cbDraw();
+    $('cbmsg').textContent='已清空：至少加一个元件才能应用';
+  };
+  $('cbbody').addEventListener('click',e=>{
+    const b=e.target.closest('button[data-act]');
+    if(!b)return;
+    const act=b.dataset.act, p=b.dataset.p||'';
+    if(act==='el'){
+      const ch=cbChainAt(p);if(!ch)return;ch.ch.push(cbEl(b.dataset.k));
+    }else if(act==='par'){
+      const ch=cbChainAt(p);if(!ch)return;
+      // 默认给 R‖CPE：最常用的一个弧，插进去就能用，不用再点两下
+      ch.ch.push(cbP([cbS([cbEl('R')]),cbS([cbEl('Q')])]));
+    }else if(act==='addbr'){
+      const n=cbChainAt(p);if(!n||!n.ch||n.ch.length>=CB_MAXBR)return;
+      n.ch.push(cbS([cbEl('R')]));
+    }else if(act==='delbr'){
+      const it=cbItemAt(p);
+      if(!it.par||it.par.ch.length<=2)return;
+      it.par.ch.splice(it.i,1);
+    }else if(act==='del'){
+      const it=cbItemAt(p);if(!it.par)return;it.par.ch.splice(it.i,1);
+    }else if(act==='up'||act==='dn'){
+      const it=cbItemAt(p);if(!it.par)return;
+      const j=act==='up'?it.i-1:it.i+1;
+      if(j<0||j>=it.par.ch.length)return;
+      const t=it.par.ch[it.i];it.par.ch[it.i]=it.par.ch[j];it.par.ch[j]=t;
+    }else return;
+    cbDraw();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    if($('cbmask').classList.contains('hide'))return;
+    e.stopPropagation();cbClose();
+  },true);
+})();
+
+let ptId=null;
+const PT_NUM=v=>{const x=Number(v);return Number.isFinite(x)?String(Number(x.toPrecision(12))):String(v)};
+function ptFill(f,zre,zim){
+  $('ptbody').innerHTML=f.map((v,i)=>`<tr><td style="color:var(--mut-2);font-size:12px;text-align:right">${i+1}</td>`
+    +`<td><input class="ptinp" data-i="${i}" data-c="f" value="${PT_NUM(v)}" inputmode="decimal"></td>`
+    +`<td><input class="ptinp" data-i="${i}" data-c="zre" value="${PT_NUM(zre[i])}" inputmode="decimal"></td>`
+    +`<td><input class="ptinp" data-i="${i}" data-c="zim" value="${PT_NUM(zim[i])}" inputmode="decimal"></td></tr>`).join('');
+  $('ptn').textContent=f.length;
+}
+function loadPoints(id){
+  fetch('/api/points?id='+encodeURIComponent(id)).then(r=>r.json()).then(d=>{
+    if(!d.ok)return msg($('ptmsg'),d.error||'读取失败',true);
+    ptId=id;
+    $('ptsrc').textContent='当前：'+d.name+'（'+d.n+' 点）· 数值可直接改';
+    ptFill(d.f,d.zre,d.zim);
+    $('ptapply').disabled=false;$('ptrevert').disabled=false;$('ptnew').disabled=false;
+    msg($('ptmsg'),'');
+  }).catch(e=>msg($('ptmsg'),'读取失败：'+e.message,true));
+}
+function ptCollect(){
+  const f=[],zre=[],zim=[];let bad=0;
+  $('ptbody').querySelectorAll('tr').forEach(tr=>{
+    for(const c of ['f','zre','zim']){
+      const el=tr.querySelector('.ptinp[data-c="'+c+'"]'); if(!el)continue;
+      const t=el.value.trim(), x=Number(t);
+      if(t===''||!Number.isFinite(x)){el.classList.add('bad');bad++;}
+      else el.classList.remove('bad');
+      (c==='f'?f:c==='zre'?zre:zim).push(x);
+    }
+  });
+  return {f,zre,zim,bad};
+}
+$('ptbody').addEventListener('input',e=>{
+  if(!e.target.classList.contains('ptinp'))return;
+  const t=e.target.value.trim();
+  e.target.classList.toggle('bad', t===''||!Number.isFinite(Number(t)));
+});
+$('ptrevert').onclick=()=>{ if(ptId)loadPoints(ptId); };
+$('ptapply').onclick=()=>{
+  if(!ptId)return;
+  const p=ptCollect();
+  if(p.bad)return msg($('ptmsg'),'有 '+p.bad+' 个单元格不是数字，先改掉',true);
+  fetch('/api/set_points',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id:ptId,f:p.f,zre:p.zre,zim:p.zim})})
+   .then(r=>r.json()).then(d=>{
+     if(!d.ok)return msg($('ptmsg'),d.error||'保存失败',true);
+     msg($('ptmsg'),'已写入 '+d.n+' 点；该谱原有的拟合结果已清除，需要重跑');
+     lastSpecSig='';lastResSig='';refresh();loadPoints(d.id);
+   }).catch(e=>msg($('ptmsg'),'保存失败：'+e.message,true));
+};
+$('ptnew').onclick=()=>{
+  const p=ptCollect();
+  if(p.bad)return msg($('ptmsg'),'有 '+p.bad+' 个单元格不是数字，先改掉',true);
+  const name=($('ptname').value||'').trim()||'手工谱';
+  fetch('/api/set_points',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({new:true,name:name,f:p.f,zre:p.zre,zim:p.zim})})
+   .then(r=>r.json()).then(d=>{
+     if(!d.ok)return msg($('ptmsg'),d.error||'新建失败',true);
+     msg($('ptmsg'),'已新建「'+d.id+'」；点右侧表里的它可继续编辑');
+     $('ptname').value='';
+     lastSpecSig='';refresh();loadPoints(d.id);
+   }).catch(e=>msg($('ptmsg'),'新建失败：'+e.message,true));
+};
 refresh();snapList();setInterval(refresh,5000);
 </script>
 </body>
