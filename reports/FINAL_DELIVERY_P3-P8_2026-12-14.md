@@ -12,7 +12,7 @@
 | 任务 | 状态 | 关键成果 |
 |---|---|---|
 | **P3: VX 统一候选池** | ✅ 完成 | 113/113 PASS，新增 Ws/Wo 无扩散极限验证（24 项） |
-| **P4: 生产决策链** | ✅ 完成（复审整改） | e2e **121/121 硬断言 PASS** + 39 项参数恢复如实记录（2 通过/37 未通过，soft 记录、不计硬断言）+ service 41/41；决策链 7 项检查 + 5 项负对照；两处恒真断言已改真实判定 |
+| **P4: 生产决策链** | ✅ 完成（复审整改 + P4 最终独立审查整改） | e2e **127/127 硬断言 PASS**（n_starts=4）+ 39 项参数恢复如实记录（3 通过/36 未通过，soft 记录、不计硬断言）+ service 41/41；真值参与竞争分项记录、拓扑识别 `topo_accuracy=1/5`（INDETERMINATE 1）与链一致性 38/38 分开、参数按 R/Q_C/n/diffusion 分类（规范化弧对应）；决策链 6 项检查 + 7 项负对照 |
 | **P5: RC/ZARC 判据** | ✅ 完成（审核 + 复审整改） | **22/22 PASS**（原 19 条含 4 条恒真占位已全部改真实断言，新增 3 条）；两条降维路径适用域不重叠；多弧结论按实测纠正为 `reduction=true, chosen=V-K2-RC-ZARC` |
 | **P6: 101 基线覆盖度** | ✅ 完成（审核 + 复审整改） | 统计完成，26 条 RC/ZARC 案例分析；新增"基线数据完整性声明"；**C56 在脚本判定中也已改判拓扑失败**（脚本此前仍判 success=True，现补 `is_true_rc` 条件），汇总 5 成功/6 失败 |
 | **P7: RC 默认池裁决** | ✅ 完成（审核修订） | 5 项裁决（RC 留池、灰区建议、多弧允许）；3 项建议明确标注"未实施" |
@@ -91,17 +91,17 @@
 
 ## 3. 测试覆盖率（复审整改后按 section 分列的真实计数）
 
-> 2026-12-14 复审整改后，全部脚本主库重跑一遍（`production_source_commit=6a90a0a`），失败时进程以非零状态退出（`sys.exit(1)`）；下表为**实测**通过数，不再使用"352 项全部通过"的笼统计法。
+> 2026-12-14 复审整改后，全部脚本主库重跑一遍（`production_source_commit=6a90a0a`），失败时进程以非零状态退出（`sys.exit(1)`）；下表为**实测**通过数，不再使用"352 项全部通过"的笼统计法。**2026-12-15 第五轮（P4 最终独立审查整改）**：`verify_p4_e2e.py` 已修订指标并重跑（P4 e2e 127/127，`n_starts=4`，`production_source_commit=a98281e`，423.6 s），其余脚本数字不变。
 
 | 验证脚本 | section 分列 | 硬断言通过/总数 | 说明 |
 |---|---|---|---|
 | `verify_vx_pool.py` | equiv / pool / default / x_in_pool / decide 等 | **113/113** | 含 Ws/Wo 极限 24 项；重跑 85 s |
-| `verify_p4_e2e.py` | struct 39、compete 31、chain 38、decision 2、recovery 6、negative 5（硬断言） | **121/121** | 另 `struct_recovery` 39 项为 **soft 记录**（参数恢复 2 通过 / 37 未通过，不中断、不计硬断言） |
+| `verify_p4_e2e.py` | struct 39、compete 36、chain 38、decision 1、recovery 6、negative 7（硬断言；n_starts=4） | **127/127** | 另 `struct_recovery` 39 项为 **soft 记录**（参数恢复 3 通过 / 36 未通过，不中断、不计硬断言）；见 `P4_E2E_VERIFICATION` §0 第五轮 |
 | `verify_p4_service.py` | service 41 | **41/41** | 服务层端到端 |
 | `verify_p5_rc_zarc.py` | eligibility 9、scan 5、decision 4、multi_arc 2、negative 2 | **22/22** | 原 19 条中 4 条恒真占位已改真实断言，新增 3 条；无恒真占位 |
 | `verify_p6_coverage.py` | 纯统计（非 PASS/FAIL） | — | 只读统计；C56 判定由脚本新增 `is_true_rc` 条件后改判 `success=False`，汇总 5 成功/6 失败 |
 | `verify_p8_production.py` | pool 4、explicit 1、auto_reduce 3、multi_arc 3、param_map 3、meta 4、panel 1、unidentifiable 3、two_layer 3、multi_prod 2 | **27/27** | 原 19 条中 1 条恒真占位已改 3 条真实断言；新增 two_layer 3、multi_prod 2、param_map 数值 1 |
-| **硬断言合计** | — | **324/324** | P3 113 + P4 121 + P4svc 41 + P5 22 + P8 27 = 324；P4 另有 39 条 soft 记录（2/39 通过） |
+| **硬断言合计** | — | **330/330** | P3 113 + P4 127 + P4svc 41 + P5 22 + P8 27 = 330；P4 另有 39 条 soft 记录（3/39 通过） |
 
 > 说明：`check(..., True)` 恒真占位在 P5 与 P8 脚本中已全部移除（P4 的 `check(..., True)` 两处——参数恢复、竞争组 `(ch != truth)`——也已改为真实判定/soft 记录）；`verify_p6_coverage.py` 为只读统计脚本，不设 PASS/FAIL 与退出码。
 
@@ -125,7 +125,7 @@
 | 文件 | 内容 | 状态 |
 |---|---|---|
 | `reports/P3_VX_POOL_DESIGN_2026-12-14.md` | VX 候选池设计 + Ws/Wo 极限 | ✅ 已提交 |
-| `reports/P4_E2E_VERIFICATION_2026-12-14.md` | 决策链 7 项检查 + 负对照 | ✅ 已提交 |
+| `reports/P4_E2E_VERIFICATION_2026-12-14.md` | 决策链 6 项检查 + 7 项负对照 + 第五轮四指标（真值参与竞争/拓扑三分类/分类参数恢复/有限重跑） | ✅ 已提交 |
 | `reports/P5_RC_ZARC_CRITERIA_2026-12-14.md` | 两条降维路径分析（审核修订） | ✅ 已提交（审核修订随本批提交） |
 | `reports/P6_COVERAGE_REVIEW_2026-12-14.md` | 101 基线覆盖度审查（审核修订） | ✅ 已提交（审核修订随本批提交） |
 | `reports/P7_RC_POOL_ADJUDICATION_2026-12-14.md` | 5 项裁决（审核修订） | ✅ 已提交（审核修订随本批提交） |
@@ -186,7 +186,7 @@
 ```bash
 cd D:/bmdrt_fit
 .buildenv/Scripts/python.exe tools/verify_vx_pool.py      # 113/113 PASS（~85 s）
-.buildenv/Scripts/python.exe tools/verify_p4_e2e.py       # 121/121 PASS（hard）+ 39 项 soft 记录（~315 s）
+.buildenv/Scripts/python.exe tools/verify_p4_e2e.py       # 127/127 PASS（hard，n_starts=4）+ 39 项 soft 记录（3 通过，~424 s）
 .buildenv/Scripts/python.exe tools/verify_p4_service.py   # 41/41 PASS（~161 s）
 .buildenv/Scripts/python.exe tools/verify_p5_rc_zarc.py   # 22/22 PASS（~214 s）
 .buildenv/Scripts/python.exe tools/verify_p6_coverage.py  # 只读统计输出（C56 success=False；5 成功 / 6 失败）
@@ -223,7 +223,7 @@ cd D:/bmdrt_fit/LS拟合绿色版
 
 P3–P8 最终阶段已完成所有预定任务，并经独立审核（`reports/P3-P8_AUDIT_AND_CLOSURE_2026-12-14.md`）与第二轮外部静态复审整改：
 
-1. **科学验证**：硬断言 324/324 通过（P3 113、P4 e2e 121、P4 service 41、P5 22、P8 27，均主库重跑、`production_source_commit=6a90a0a`），另有 P4 参数恢复 39 项 soft 记录（2 通过 / 37 未通过，如实记录）；P6 只读统计 C56 已改判拓扑失败（5 成功 / 6 失败）。原"352 项全部通过"的笼统计法已废弃
+1. **科学验证**：硬断言 330/330 通过（P3 113、P4 e2e 127、P4 service 41、P5 22、P8 27；P4 e2e 为 `production_source_commit=a98281e` 主库重跑，其余 `6a90a0a`），另有 P4 参数恢复 39 项 soft 记录（3 通过 / 36 未通过，如实记录）；P4 竞争组按新口径：真值 6/6 真正参与竞争（`eligible`）、拓扑识别 `topo_accuracy=1/5`（CORRECT 1 / INDETERMINATE 1 / WRONG 4）、链一致性 38/38——**拓扑识别准确率与链一致性、BIC 优势分开报告**；P6 只读统计 C56 已改判拓扑失败（5 成功 / 6 失败）。原"352 项全部通过"的笼统计法已废弃
 2. **关键发现**：
    - Ws/Wo 无扩散极限与 W 根本不同（有限电阻 vs 发散）
    - Path A（内联 n>0.97）是 n≤0.99 的实际降维路径；Path B（n>0.99 逐弧）与 A 适用域不重叠；n=1.0 的 RC 是 BIC 自然最优

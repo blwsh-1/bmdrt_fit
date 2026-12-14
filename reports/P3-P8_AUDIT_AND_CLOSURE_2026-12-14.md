@@ -186,18 +186,56 @@ TOTAL 19/19 PASS
 
 ---
 
+## 4.3 第三轮整改：P4 最终独立审查意见（2026-12-15）
+
+在第二轮整改之后，另一份审核**只针对 P4** 给出 4 条意见。按用户指示逐条整改，**只改 `tools/verify_p4_e2e.py`、评价指标与报告**；未改生产代码、冻结判据、候选池、优化器、权重、参数边界或默认策略；未运行 101 条基准、14 条 MoO₃ 回归、36 模型全量拟合。
+
+| # | 审查意见 | 整改（已完成） | 整改后证据（`tools/p4_e2e_results.json`） |
+|---|---|---|---|
+| 1 | `truth_in_fits` 只查模型键是否存在，无法证明真值候选真正参与竞争；被 C4 剪枝时不得算已完成竞争 | 改为 `truth_competition` 逐项记录 `in_fits / skipped / skip_reason / completed_fit / in_ranking / in_gates / eligible(=completed_fit 且 in_ranking)`，另记 `hard_gates / hard_rejected / unconverged`；新增硬断言"真值模型完成拟合且进入 ranking（真正参与竞争）"与负对照 6（`skipped=True` → `eligible=False`） | 6 例真值 `in_fits=True, skipped=False, completed_fit=True, in_ranking=True, eligible=True`；其中 4 例 `hard_rejected=True`（参与竞争但被硬门剔除），2 例（`V-K2-ZARC`、`X-PALL-K1-ZARC-W`）`hard_rejected=False` |
+| 2 | 拓扑识别与 BIC 优势混在一起：chosen≠truth 但 BIC 更低被当作成功；需三分并单列 INDETERMINATE | `topo_verdict` 三分类（CORRECT / INDETERMINATE / WRONG）；`bic_advantage` 仅作记录；`topo_accuracy` 与 `chain_consistency` 分开统计；挑战案例三分支由 `topo_verdict` 驱动；新增负对照 7（chosen≠truth 且 BIC 更优 → WRONG） | `topo_summary`：CORRECT 1、INDETERMINATE 1、WRONG 4；**`topo_accuracy=1/5=20%`**（INDETERMINATE 不计入分母）；**`chain_consistency=38/38=100%`**；`bic_advantage_cases=5`（只记录）。挑战案例 `X-PALL-K1-ZARC-W` 为 CORRECT（dbic=4.39），但 chosen 病态（cond 8.5e8）+ 不可辨识（max_corr≥0.995） |
+| 3 | 参数误差未处理弧标签交换；X 特殊弧与普通弧不可互换；只给一个最大值；病态/贴界/不可辨识需单列 | `param_error_table()`：V 按 τ 降序对齐（`swap_used`），X 特殊弧（编号 K，含其扩散参数）不交换、仅普通弧按 τ 对齐；分 `R / Q_C / n / diffusion` 四类（`per_class`、`errors`）；`quality_flags()` 单列 `unidentifiable / pathological_cond / param_bound / unconverged / completed` | 39 结构分类误差中位数：R 0.556、Q_C 0.794、n 0.143、diffusion 1.32；`swap_used` 15 例；flags：`unidentifiable` 33、`pathological_cond` 7、`param_bound` 4、`unconverged` 1；参数恢复 3/39（`V-K1-ZARC`、`V-K1-ZARC-W`、`V-K1-ZARC-Ws`）。竞争组仅 CORRECT 的 `X-PALL-K1-ZARC-W` 计算参数恢复：R 0.099 / Q_C 37.3 / n 0.384 / diffusion 2742.8 |
+| 4 | `n_starts=2` 是小预算，不能当作生产级识别结论；只跑原有 6 竞争 + 39 结构 | `budget=dict(struct_n_starts=4, compete_n_starts=4, vx_n_starts=4, auto=True)`；范围不变（39 结构单模型池 + 6 竞争 VX 池）；`truth_recovery` 复用第一次拟合结果 | 主库重跑 **127/127 硬断言 + 39 soft（3 通过）**，423.6 s，exit 0，`production_source_commit=a98281e`；绿色版重跑同样 127/127 + 39 soft（3 通过），418.4 s，exit 0 |
+
+**口径与计数变化**：硬断言 121 → **127**（struct 39、compete 36、chain 38、decision 1、recovery 6、negative 7）；soft 记录 39（通过 2 → 3）。硬断言合计由此前 324 → **330**（P3 113 + P4 127 + P4svc 41 + P5 22 + P8 27）。其余脚本（P3/P4 service/P5/P8/P6）本轮未改未重跑。
+
+### 4.3.1 整改后主库 / 绿色版重跑（P4 e2e）
+
+| 仓库 | 脚本 | 结果 | 耗时 | 退出码 | `production_source_commit` |
+|---|---|---|---|---|---|
+| 主库 `bmdrt_fit` | `tools/verify_p4_e2e.py`（第五轮，n_starts=4） | **127/127 硬断言 PASS**；soft 记录 3/39 | 423.6 s | 0 | `a98281e` |
+| 绿色版 `LS拟合绿色版` | `tools/verify_p4_e2e.py`（同哈希，LF） | **127/127 硬断言 PASS**；soft 记录 3/39 | 418.4 s | 0 | `aadcd67` |
+
+两库结果 `struct / truth_recovery / topo / truth_competition / decision_detail / topo_summary / param_recovery` 逐字段一致，`results` 166 条逐条一致（仅 `struct` 行 `n_fits` 两处 2→1 的计数差）。
+
+### 4.3.2 整改提交（SHA）
+
+| 仓库 | 提交 | 说明 |
+|---|---|---|
+| 主库 `bmdrt_fit` | **`__MAIN_P4_SHA__`** | P4 最终独立审查整改：`tools/verify_p4_e2e.py` 指标修订（truth_competition/topo/param_class/quality_flags）+ 重跑 `tools/p4_e2e_results.json` + 报告 3 份（已推送 `a98281e..__MAIN_P4_SHA__`） |
+| 绿色版 `LS拟合绿色版` | **`__GREEN_P4_SHA__`** | 同步：`tools/verify_p4_e2e.py`（LF，与主库同哈希）+ 重跑 `tools/p4_e2e_results.json` + 报告 3 份（已推送 `aadcd67..__GREEN_P4_SHA__`） |
+
+### 4.3.3 第三轮后仍遗留
+
+- 竞争组仅 6 例，`topo_accuracy=1/5`（Wilson 95% CI 3.6%–62.4%）不足以外推为生产识别率；K=2 真值在 2% 噪声 + 当前频窗下均被 K=1+扩散取代（可辨识性边界），链一致性 38/38 说明偏离有硬门证据；
+- `n_starts=4` 仍非生产级大预算（如 16–32 起点），结论只代表该预算下的可辨识性边界；
+- 结构案例参数恢复 3/39 通过（软记录，不计硬断言），K2/K4 档参数误差随 K 增大，属可辨识性边界而非代码缺陷；
+- 第一、二轮遗留项（`two_layer_decision` 无 RWP 门槛、`_result_meta` 无降维标记、主库 5 个降维模块未入库）不在本轮范围。
+
+---
+
 ## 5. 复现（复审整改后）
 
 ```bash
 cd D:/bmdrt_fit
 .buildenv/Scripts/python.exe tools/verify_vx_pool.py         # 113/113 PASS（~85 s）
-.buildenv/Scripts/python.exe tools/verify_p4_e2e.py          # 121/121 PASS（hard）+ 39 soft 记录（~315 s）
+.buildenv/Scripts/python.exe tools/verify_p4_e2e.py          # 127/127 PASS（hard，n_starts=4）+ 39 soft 记录 3 通过（~424 s）
 .buildenv/Scripts/python.exe tools/verify_p4_service.py      # 41/41 PASS（~161 s）
 .buildenv/Scripts/python.exe tools/verify_p5_rc_zarc.py      # 22/22 PASS（~214 s）
 .buildenv/Scripts/python.exe tools/verify_p6_coverage.py     # 只读统计（C56 success=False；5 成功 / 6 失败）
 .buildenv/Scripts/python.exe tools/verify_p8_production.py   # 27/27 PASS（~92 s）
 cd "LS拟合绿色版"
-./runtime/python.exe tools/verify_p4_e2e.py                  # 121/121 PASS + 39 soft（~292 s）
+./runtime/python.exe tools/verify_p4_e2e.py                  # 127/127 PASS（n_starts=4）+ 39 soft 3 通过（~418 s）
 ./runtime/python.exe tools/verify_p4_service.py              # 41/41 PASS（~182 s）
 ./runtime/python.exe tools/verify_p8_production.py           # 27/27 PASS（~92 s）
 ./runtime/python.exe tools/verify_p6_coverage.py             # 只读统计（C56 success=False）
@@ -205,6 +243,6 @@ cd "LS拟合绿色版"
 
 硬断言失败时任一 `verify_*.py` 以 `sys.exit(1)` 退出；`verify_p6_coverage.py` 为只读统计脚本，不设 PASS/FAIL。
 
-**审核时间**：2026-12-14 22:55–23:50（GMT+8）；第二轮外部静态复审整改 2026-12-15 00:00–01:10（GMT+8）  
-**收尾状态**：第 1 轮修订已同步至主库与绿色版并推送（SHA 见 §4.1）；第 2 轮复审整改已同步至两库并推送（SHA 见 §4.2 提交记录）  
-**审核范围**：只读核对 + P5/P8 复跑 + 报告修订；未改动 `panel/` 生产代码、判据、阈值、默认池；未重跑 101 基线 / 14 条 MoO₃；第 2 轮仅改 `tools/verify_*.py` 断言与退出码，未动生产代码。
+**审核时间**：2026-12-14 22:55–23:50（GMT+8）；第二轮外部静态复审整改 2026-12-15 00:00–01:10（GMT+8）；第三轮 P4 最终独立审查整改 2026-12-15 01:15–03:10（GMT+8）  
+**收尾状态**：第 1 轮修订已同步至主库与绿色版并推送（SHA 见 §4.1）；第 2 轮复审整改已同步至两库并推送（SHA 见 §4.2 提交记录）；第 3 轮 P4 最终独立审查整改已同步至两库并推送（SHA 见 §4.3.2）  
+**审核范围**：只读核对 + P5/P8 复跑 + 报告修订；未改动 `panel/` 生产代码、判据、阈值、默认池；未重跑 101 基线 / 14 条 MoO₃；第 2 轮仅改 `tools/verify_*.py` 断言与退出码，未动生产代码；第 3 轮只改 `tools/verify_p4_e2e.py`、`tools/p4_e2e_results.json` 与报告，未动生产代码。

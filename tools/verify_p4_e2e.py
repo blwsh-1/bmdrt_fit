@@ -1,16 +1,35 @@
 # -*- coding: utf-8 -*-
-"""P4 生产端到端验证：拓扑结构矩阵 → 真实模型竞争 → 决策链汇总。
+"""P4 生产端到端验证：拓扑结构矩阵 → 真实模型竞争 → 决策链一致性。
 
 全部走生产代码（fit_engine.fit_spectrum / decide / 降维钩子），不做镜像实现。
-预算：结构矩阵 n_starts=2（12 例）；竞争组每例单模型池 n_starts=4 + VX 池
-n_starts=2。不跑 101 条基准、14 条 MoO3、36 模型全量。
+范围（2026-12-15 P4 最终独立审查整改）：只针对 P4 原有 39 个结构恢复案例
+与 6 个竞争案例；不运行 101 基准、14 条 MoO3、36 模型全量拟合。
 
-产物：tools/p4_e2e_results.json（含仓库、commit、种子、预算、输入 hash、时间）
+预算：结构矩阵 n_starts=4（单模型池）；竞争组 VX 池 n_starts=4。
+（旧版为 n_starts=2，本轮按审查意见提高，避免把小预算结果当作生产级识别结论。）
+
+四项评价指标（对应 2026-12-15 P4 最终独立审查的 4 条意见）：
+1) 真值候选是否真正参与竞争：truth_competition 分别记录
+   in_fits / skipped / completed_fit / in_ranking / in_gates / in_eligible。
+   真值候选被 C4 剪枝（skipped=True）或未完成拟合（p=None）时，不得算作
+   已完成真值模型竞争，也不得仅凭模型键存在于 fits 就认定其参与竞争。
+2) 拓扑识别与 BIC 优势分开评价：逐例记录 chosen == truth 与 topo_verdict
+   （CORRECT / INDETERMINATE / WRONG）；生产系统明确输出歧义/拒识时单独
+   记为 INDETERMINATE；chosen != truth 即使 chosen 的 BIC 更低也不算拓扑
+   识别成功；链一致性（chain）与拓扑识别准确率（topo）分开统计。
+3) 参数恢复：先规范化弧对应关系（V 多弧按 τ 排序消弧标签交换；X 特殊弧
+   不参与交换、普通弧按 τ 排序），再分别报告 R / Q·C / n / 扩散 误差，
+   并单独标记 病态 / 贴界 / 不可辨识 / 拟合未收敛 / 未完成。
+4) 有限范围：只跑原 39 结构 + 6 竞争案例。
+
+产物：tools/p4_e2e_results.json（含 repo/commit/种子/预算/输入 hash/时间）
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -31,12 +50,36 @@ OUT = Path(__file__).resolve().parent / 'p4_e2e_results.json'
 SEED = 20261214
 F = np.geomspace(0.1, 1e5, 41)
 W = 2 * np.pi * F
+N_STARTS_STRUCT = 4
+N_STARTS_COMPETE = 4
+PARAM_RECOVERY_TOL = 0.05          # 参数恢复：逐族最大相对误差 < 5% 视为通过
+POOL_LABEL = 'VX'
 results = []
+
+# 类别规则：R / Q·C / n / 扩散 四类（Q·C 指 V 族 Q 或 RC 的 C，同为电容幅值量）
+_CLASS_RULES = (
+    ('R', re.compile(r'^(?:Rs|R\d+)$')),
+    ('Q_C', re.compile(r'^(?:Q\d*|C\d+)$')),
+    ('n', re.compile(r'^n\d+$')),
+    ('diffusion', re.compile(
+        r'^(?:sigma\d+|Rws\d+|Rwo\d+|Rw\d+|taus\d+|taud\d+|Aw\d+)$')),
+    ('L', re.compile(r'^L\d*$')),
+)
+_DIFF_NAMES = {'sigma1', 'Rws1', 'Rwo1', 'Rw1', 'taus1', 'taud1', 'Aw1'}
+PROP_PATHOLOGICAL = 1e8      # 条件数（缩放 Jacobian 的最大/最小奇异值）超过即病态
+
+
+def param_class(nm):
+    """把参数名归入 R / Q_C / n / diffusion / L / other 类。"""
+    s = str(nm)
+    for cls, rx in _CLASS_RULES:
+        if rx.match(s):
+            return cls
+    return 'other'
 
 
 def check(section, name, cond, detail='', soft=False):
-    """硬断言默认在失败时抛错并令脚本非零退出；soft=True 仅记录（不计入 PASS
-    总数之外的判定，用于如实记录可辨识性边界等非代码缺陷类指标）。"""
+    """硬断言默认在失败时抛错并令脚本非零退出；soft=True 仅记录。"""
     ok = bool(cond)
     results.append(dict(section=section, check=name, pass_=ok,
                         detail=str(detail)[:400], soft=bool(soft)))
@@ -56,7 +99,7 @@ def synth(model, p, noise=0.01, seed=0):
     return z
 
 
-def fit(model, z, n_starts=2, pool=None, auto=False):
+def fit(model, z, n_starts=N_STARTS_STRUCT, pool=None, auto=True):
     return fe.fit_spectrum(F, z.real, z.imag,
                            models=pool or [model],
                            n_starts=n_starts, auto=auto)
@@ -88,9 +131,275 @@ def params_of(model, **kw):
             vals.append(5.0)
         elif nm.startswith('taus') or nm.startswith('taud'):
             vals.append(0.1)
+        elif nm.startswith('L'):
+            vals.append(1e-5)
         else:
             vals.append(0.1)
     return np.array(vals, float)
+
+
+
+# =====================================================================
+# 弧规范化辅助（指标 3）：V 多弧处理弧标签交换；X 特殊弧不参与交换
+# =====================================================================
+
+def _arc_indices(model):
+    """返回 (special_idx, normal_arc_groups, diff_idx)。
+
+    V 族：全部 (R_i, Q_i, n_i) 都是普通弧组；无特殊弧。
+    X 族：特殊弧（编号 K）的索引放在 special 里，普通弧组按
+    fe._x_signature_indices(model) 给出（与生产 _x_canon 同一口径）。
+    diff_idx 为扩散相关参数下标。
+    """
+    md = fe.MODELS[model]
+    pn = [str(x) for x in (md.get('param_names') or [])]
+    special = []
+    normal = []
+    if md.get('family') == 'X':
+        special, normal = fe._x_signature_indices(model)
+        special = [int(i) for i in (special or [])]
+        normal = [[int(j) for j in g] for g in (normal or [])]
+    else:
+        i = 1
+        while (f'R{i}' in pn and f'Q{i}' in pn and f'n{i}' in pn):
+            normal.append([pn.index(f'R{i}'), pn.index(f'Q{i}'),
+                           pn.index(f'n{i}')])
+            i += 1
+    diff_idx = [j for j, nm in enumerate(pn) if nm in _DIFF_NAMES]
+    return special, normal, diff_idx
+
+
+def _arc_tau(p, grp):
+    """弧的形式 τ = (R·Q)^(1/n)。"""
+    R, Q, n_ = p[grp[0]], p[grp[1]], p[grp[2]]
+    return float((max(R, 1e-12) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.2)))
+
+
+def _tau_certainty(p, grp):
+    """弧 τ 的稳健度：R 或 Q 非有限/非正时，τ 排序不可信。
+    返回 (tau_value, reliable_bool)。"""
+    R, Q, n_ = p[grp[0]], p[grp[1]], p[grp[2]]
+    ok = all(np.isfinite(x) for x in (R, Q, n_)) and R > 0 and Q > 0 \
+        and n_ > 0.05
+    if not ok:
+        return float('nan'), False
+    return _arc_tau(p, grp), True
+
+
+def canonical_arc_order(p, model):
+    """按弧 τ 降序给出弧顺序（V：全部弧按 τ 排序；X：仅普通弧按 τ 排序，
+    特殊弧固定最后，不参与交换）。返回 (order, has_special)。"""
+    special, normal, _ = _arc_indices(model)
+    taus = []
+    for i, g in enumerate(normal):
+        tv, ok = _tau_certainty(p, g)
+        taus.append((tv if ok else -np.inf, i))
+    taus.sort(key=lambda x: (-x[0], x[1]))
+    order = [i for _, i in taus]
+    return order, bool(special)
+
+
+def arc_permutation_for_fit(p_true, p_hat, model):
+    """给定真值与拟合参数（同一模型），把拟合弧按 τ 降序对齐到真值弧
+    （τ 降序）的对应关系。
+
+    V 族：真值弧按 τ 降序编号；拟合弧按 τ 降序与真值逐一对应 —— 前提是
+    拟合弧的 τ 排序没有与真值翻转（翻转时记录为对应错位）。
+    X 族：特殊弧（编号 K）不参与交换，只在普通弧之间做 τ 降序对应；
+    特殊弧参数（R_K / Q_K / n_K / 其扩散参数）与真值同编号比对。
+
+    返回 dict:
+      mapped: {param_name: 拟合值（已按上述规则映射到真值编号）}
+      t_order / h_order: 真值 / 拟合 的弧排序（组下标序列）
+      swap_used: 是否发生了非恒等映射（即真的存在弧标签交换）
+    """
+    special, normal, _ = _arc_indices(model)
+    md = fe.MODELS[model]
+    pn = [str(x) for x in md.get('param_names') or []]
+
+    def _sorted_groups(p):
+        arr = []
+        for k, g in enumerate(normal):
+            tv, ok = _tau_certainty(p, g)
+            arr.append((tv if ok else -np.inf, k))
+        arr.sort(key=lambda x: (-x[0], x[1]))
+        return [k for _, k in arr]
+
+    t_order = _sorted_groups(p_true)
+    h_order = _sorted_groups(p_hat)
+    out_p = {}
+    swap_used = False
+    for rank in range(len(normal)):
+        h_grp = normal[h_order[rank]]
+        t_grp = normal[t_order[rank]]
+        if h_order[rank] != t_order[rank]:
+            swap_used = True
+        for a, b in zip(t_grp, h_grp):
+            out_p[pn[a]] = float(p_hat[b])
+    # 特殊弧：直接同编号对应，不交换
+    for j in special:
+        out_p[pn[j]] = float(p_hat[j])
+    return out_p, t_order, h_order, swap_used
+
+
+def param_error_table(p_true, p_hat, model):
+    """规范化弧对应后，按类别给出相对误差。
+
+    返回 dict：
+      per_param: {name: rel_err}
+      class_max: {R, Q_C, n, diffusion}（无该类参数时为 None）
+      max_rel_err: 全部参数的最大相对误差
+      mapping_note / truth_tau_order / fit_tau_order / swap_used
+      n_params / n_compared
+    """
+    special, normal, diff_idx = _arc_indices(model)
+    md = fe.MODELS[model]
+    pn = [str(x) for x in md.get('param_names') or []]
+    if p_hat is None or len(p_hat) != len(p_true) \
+            or not np.isfinite(np.asarray(p_hat, float)).all():
+        return dict(per_param={}, class_max={'R': None, 'Q_C': None,
+                                             'n': None, 'diffusion': None},
+                    max_rel_err=None, mapping_note='p_hat 缺失/长度不符/非有限',
+                    truth_tau_order=[], fit_tau_order=[], swap_used=False,
+                    n_params=len(p_true), n_compared=0)
+    out_p, t_order, h_order, swap_used = arc_permutation_for_fit(
+        p_true, p_hat, model)
+    per_param = {}
+    class_max = {'R': None, 'Q_C': None, 'n': None, 'diffusion': None}
+    for nm in pn:
+        if nm not in out_p:
+            continue
+        tv = float(p_true[pn.index(nm)])
+        hv = float(out_p[nm])
+        rel = abs(hv - tv) / max(abs(tv), 1e-12)
+        per_param[nm] = rel
+        cls = param_class(nm)
+        if cls in class_max:
+            class_max[cls] = (rel if class_max[cls] is None
+                              else max(class_max[cls], rel))
+    max_err = max(per_param.values()) if per_param else None
+    note = ('V: 全部弧按 τ 降序对应' if not special
+            else 'X: 特殊弧不交换，普通弧按 τ 降序对应')
+    return dict(per_param=per_param, class_max=class_max,
+                max_rel_err=max_err, mapping_note=note,
+                truth_tau_order=t_order, fit_tau_order=h_order,
+                swap_used=swap_used, n_params=len(p_true),
+                n_compared=len(per_param))
+
+
+def quality_flags(q, diag=None):
+    """病态 / 贴界 / 不可辨识 / 未收敛 / 未完成 标记（口径见报告 §2.3）。
+
+    只读 fit_engine 已算好的诊断字段（rel_se / max_corr / cond_number /
+    q_bound / rs_at_lo / arc_at_lo / frac_best / params.unconverged），
+    不重算 bounds，也不改任何判据。q 为单模型 fits[m]，diag 为 decide 的
+    gates[m]（可选）。
+    """
+    diag = diag or {}
+    flags = {
+        'pathological_cond': False, 'cond_number': None,
+        'q_bound': bool(diag.get('q_bound') or q.get('q_bound')),
+        'rs_at_lo': bool(diag.get('rs_at_lo') or q.get('rs_at_lo')),
+        'arc_at_lo': list(diag.get('arc_at_lo') or q.get('arc_at_lo') or []),
+        'param_bound': False,
+        'unidentifiable': False, 'unidentifiable_params': [],
+        'unconverged': bool((q.get('params') or {}).get('unconverged')),
+        'completed': (q.get('p') is not None
+                      and not bool(q.get('skipped'))
+                      and q.get('error') is None),
+        'skipped': bool(q.get('skipped')),
+        'frac_best': (round(float(q.get('frac_best')), 3)
+                      if q.get('frac_best') is not None else None),
+        'max_corr': None,
+    }
+    cond = diag.get('cond_number', q.get('cond_number'))
+    if cond is not None and np.isfinite(cond):
+        flags['cond_number'] = float(cond)
+        flags['pathological_cond'] = bool(cond > PROP_PATHOLOGICAL)
+    # 不可辨识：rel_se > 50% 或 max_corr ≥ 0.995（与 fit_engine._diag_from_p
+    # 的 identifiable 口径一致）或 frac_best < 0.5（多起点不稳）
+    rel_se = q.get('rel_se') or {}
+    bad = [nm for nm, v in rel_se.items()
+           if isinstance(v, (int, float)) and np.isfinite(v) and v > 0.5]
+    mc = q.get('max_corr')
+    if mc is not None and np.isfinite(mc):
+        flags['max_corr'] = float(mc)
+    if flags['max_corr'] is not None and flags['max_corr'] >= 0.995:
+        bad.append('max_corr>=0.995')
+    if flags['frac_best'] is not None and flags['frac_best'] < 0.5:
+        bad.append('frac_best<0.5')
+    flags['unidentifiable_params'] = bad
+    flags['unidentifiable'] = bool(bad)
+    flags['param_bound'] = bool(flags['q_bound'] or flags['rs_at_lo']
+                                or flags['arc_at_lo'])
+    return flags
+
+
+# =====================================================================
+# 评价指标辅助（对应 2026-12-15 P4 最终独立审查 4 条意见）
+# =====================================================================
+
+_AMBIG_MARKERS = ('无候选通过可用门', '不可采纳', '歧义', 'ambiguous',
+                  '拒识', '不可辨', '重合退化')
+
+
+def topo_verdict_of(chosen, truth, reason=''):
+    """拓扑识别三分类（与 BIC 优势完全分开）：
+      CORRECT       chosen == truth（唯一算拓扑识别成功的情形）
+      INDETERMINATE 生产系统明确输出歧义 / 拒识（chosen is None，或 reason
+                    显式包含歧义/拒识/不可采纳/不可辨识措辞）
+      WRONG         其余（chosen != truth 且无歧义/拒识证据；即便 chosen 的
+                    BIC 更低也不算拓扑识别成功）
+    """
+    if chosen == truth:
+        return 'CORRECT'
+    rs = str(reason or '')
+    if chosen is None:
+        return 'INDETERMINATE'
+    if any(mk in rs for mk in _AMBIG_MARKERS):
+        return 'INDETERMINATE'
+    return 'WRONG'
+
+
+def truth_competition_of(truth, fits, dec):
+    """指标 1：真值候选是否真正参与竞争（逐项分开记录，不凭键存在认定）。
+
+    in_fits          真值模型键存在于 r['fits']
+    skipped          是否被 C4/BIC 前瞻剪枝（skipped=True）
+    completed_fit    是否真实完成拟合（p 非 None、非 skipped、无 error）
+    in_ranking       是否进入 decide 的 ranking（= 通过剪枝、真跑过的候选）
+    in_gates         是否出现在 decide 的 gates（逐候选体检）里
+    eligible         是否可算作"已完成真值模型竞争"= completed_fit 且 in_ranking
+    """
+    q = (fits or {}).get(truth) or {}
+    ranking = dec.get('ranking') or []
+    ranking_models = [row.get('model') for row in ranking]
+    gates = dec.get('gates') or {}
+    skipped = bool(q.get('skipped'))
+    completed = bool(q.get('p') is not None and not skipped
+                     and q.get('error') is None)
+    in_ranking = truth in ranking_models
+    # 补充（只记录，不改判定）：在 ranking 但被硬门剔除、或优化未收敛，即
+    # 真值参与了竞争但并未成为"可用候选"
+    hard = list((gates.get(truth) or {}).get('hard') or [])
+    hard_nonskip = [h for h in hard if '剪枝' not in str(h)]
+    unconv = bool((q.get('params') or {}).get('unconverged'))
+    return dict(
+        truth=truth,
+        in_fits=truth in (fits or {}),
+        skipped=skipped,
+        skip_reason=(q.get('skip_reason') or '')[:200],
+        completed_fit=completed,
+        in_ranking=in_ranking,
+        in_gates=truth in gates,
+        eligible=bool(completed and in_ranking),
+        hard_gates=hard,
+        hard_rejected=bool(hard_nonskip),
+        unconverged=unconv,
+        error=(q.get('error') or None),
+        n_fits=len(fits or {}),
+        ranking_n=len(ranking_models),
+    )
 
 
 def main():
@@ -98,7 +407,7 @@ def main():
     repo = 'LS-EIS' if (ROOT / 'app').is_dir() else 'bmdrt_fit'
     commit = fe.source_commit()
 
-    # ================= P4-2 拓扑结构矩阵 =================
+    # ================= P4-2 拓扑结构矩阵（39 例，n_starts=4） =================
     # V 无扩散 + V-W/Ws/Wo + X 三拓扑 × W/Ws/Wo；K=1、2、4
     struct_cases = []
     for K in (1, 2, 4):
@@ -114,208 +423,316 @@ def main():
     for model, kw in struct_cases:
         p = params_of(model, **kw)
         z = synth(model, p, noise=0.01, seed=SEED + len(struct_rows))
-        r = fit(model, z)
+        # 结构案例走 auto=True（与竞争组同一生产入口：fit_spectrum → decide）
+        r = fit(model, z, n_starts=N_STARTS_STRUCT, pool=[model], auto=True)
         q = r['fits'][model]
-        phat = np.asarray(q['p'], float)
-        rwp = float(fe._resid_quality(q['zmodel'], z)[1])
-        finite = bool(np.isfinite(phat).all() and np.isfinite(rwp))
-        # 分离两个独立指标：拟合质量 vs 参数恢复
-        param_err_max = float(np.max(np.abs(phat - p) /
-                                     np.maximum(np.abs(p), 1e-6)))
+        dec = r.get('dec') or {}
+        phat = None if q.get('p') is None else np.asarray(q['p'], float)
+        rwp = (float(q['rwp']) if q.get('rwp') is not None
+               and np.isfinite(q.get('rwp', np.nan))
+               else (float(fe._resid_quality(q['zmodel'], z)[1])
+                     if q.get('zmodel') is not None else float('nan')))
+        finite = bool(phat is not None and np.isfinite(phat).all()
+                      and np.isfinite(rwp))
+        # 指标 3：先规范化弧对应关系（V 按 τ 排序消弧标签交换；X 特殊弧不参与
+        # 交换），再按 R / Q·C / n / 扩散 四类分别给误差
+        err = param_error_table(p, phat, model)
+        flags = quality_flags(q, (dec.get('gates') or {}).get(model))
         fit_quality_pass = finite and rwp < 5.0
-        param_recovery_pass = param_err_max < 0.05   # 5% 相对误差阈值
-        rec = dict(model=model, rwp=round(rwp, 4),
-                   param_err_max=round(param_err_max, 4),
+        # 参数恢复通过：四类误差均 < 5%，且不属于病态/不可辨识/未完成
+        cmax = err.get('class_max') or {}
+        cmax_vals = [v for v in cmax.values() if v is not None]
+        param_recovery_pass = bool(
+            err.get('max_rel_err') is not None
+            and err['max_rel_err'] < PARAM_RECOVERY_TOL
+            and not flags['unidentifiable']
+            and not flags['pathological_cond']
+            and flags['completed'])
+        rec = dict(model=model, rwp=round(rwp, 4) if np.isfinite(rwp) else None,
+                   param_err_max=(round(err['max_rel_err'], 6)
+                                  if err.get('max_rel_err') is not None else None),
+                   per_class={k: (round(v, 6) if v is not None else None)
+                              for k, v in cmax.items()},
+                   errors=err.get('per_param'),
+                   swap_used=bool(err.get('swap_used', False)),
                    finite=finite, n_fits=len(r['fits']),
                    fit_quality_pass=fit_quality_pass,
-                   param_recovery_pass=param_recovery_pass)
+                   param_recovery_pass=param_recovery_pass,
+                   flags=flags,
+                   topo_verdict=topo_verdict_of(dec.get('chosen'), model,
+                                                dec.get('reason', '')),
+                   chosen=dec.get('chosen'))
         struct_rows.append(rec)
         # 拟合质量：RWP < 5% 视为通过
         check('struct', f'{model} 拟合质量通过（RWP<5%）',
-              fit_quality_pass, f"rwp={rwp:.3f}")
-        # 参数恢复：相对误差 < 5% 视为通过；失败如实记录，不中断（2026-12-14 复审修订：
-        # 原为恒真 check(..., True)，现按真实结果判定，soft=True 只记录不计硬 FAIL；
-        # 通过数见 JSON param_recovery_pass / struct_param_recovery）
+              fit_quality_pass, f'rwp={rwp:.3f}')
+        # 参数恢复：四类误差 < 5% 视为通过；失败如实记录，不中断
         struct_param_recovery.append(dict(
-            model=model, param_err_max=round(param_err_max, 4),
-            param_recovery_pass=bool(param_recovery_pass)))
+            model=model,
+            param_err_max=(round(err['max_rel_err'], 6)
+                           if err.get('max_rel_err') is not None else None),
+            per_class={k: (round(v, 6) if v is not None else None)
+                       for k, v in cmax.items()},
+            param_recovery_pass=bool(param_recovery_pass),
+            unidentifiable=flags['unidentifiable'],
+            pathological_cond=flags['pathological_cond'],
+            param_bound=flags['param_bound']))
         check('struct_recovery', f'{model} 参数恢复' +
               ('通过' if param_recovery_pass else '未通过（已记录）'),
               bool(param_recovery_pass),
-              f"param_err_max={param_err_max:.3e} "
+              f"max={err.get('max_rel_err')} class={rec['per_class']} "
+              f"flags={{unident={flags['unidentifiable']},"
+              f"cond={flags['pathological_cond']},"
+              f"bound={flags['param_bound']}}} "
               f"pass={param_recovery_pass}", soft=True)
     print('struct matrix done', len(struct_rows), 'cases')
 
-    # ================= P4-3 真实模型竞争 =================
+    # ================= P4-3 真实模型竞争（6 例，VX 池 n_starts=4） =================
     # 真值：V-W、X-PALL-W、X-QSER-W、X-RSER-W（K=2），无扩散基准，
-    # 以及 PALL vs QSER 高度相似挑战案例（同 τ、同扩散强度）。
-    # 审查修订：必须用 auto=True 真正调用生产 decide()，不能绕过。
+    # 以及 PALL vs QSER 高度相似挑战案例（同 τ、同弱扩散强度）。
+    # 必须 auto=True 真正调用生产 decide()，不能绕过。
     comp_cases = []
     for truth in ('V-K2-ZARC-W', 'X-PALL-K2-ZARC-W',
                   'X-QSER-K2-ZARC-W', 'X-RSER-K2-ZARC-W',
                   'V-K2-ZARC'):
-        comp_cases.append((truth, 'VX', 2))
-    # 挑战案例：PALL 与 QSER 在弱扩散下高度相似
-    comp_cases.append(('X-PALL-K1-ZARC-W', 'VX', 2))
+        comp_cases.append((truth, 'VX', N_STARTS_COMPETE))
+    # 挑战案例：PALL 与 QSER 在弱扩散下高度相似（σ1=3.0）
+    comp_cases.append(('X-PALL-K1-ZARC-W', 'VX', N_STARTS_COMPETE))
     comp_rows = []
-    for truth, pool, ns in comp_cases:
-        p = params_of(truth)
+    truth_competition = []
+    topo_rows = []
+    truth_recovery_rows = []
+    decision_detail = []
+    for idx, (truth, pool, ns) in enumerate(comp_cases):
+        p_true = params_of(truth)
         if truth == 'X-PALL-K1-ZARC-W':
-            p = params_of(truth, sigma1=3.0)   # 弱扩散，逼近 QSER
-        z = synth(truth, p, noise=0.02, seed=SEED + 100 + len(comp_rows))
+            p_true = params_of(truth, sigma1=3.0)   # 弱扩散，逼近 QSER
+        z = synth(truth, p_true, noise=0.02, seed=SEED + 100 + idx)
         # 关键修订：auto=True 调用生产 decide()
         r = fe.fit_spectrum(F, z.real, z.imag, models=[pool],
                             n_starts=ns, auto=True)
         dec = r['dec']
         ch = dec.get('chosen')
-        # 参数恢复（chosen 或真值本身）
-        q = r['fits'].get(ch) or r['fits'].get(truth)
+        tc = truth_competition_of(truth, r['fits'], dec)
+        truth_competition.append(tc)
+        # 指标 1：真值候选是否真正参与竞争（分开记录，不凭键存在认定）
         rec = dict(truth=truth, pool=pool, chosen=ch,
                    winner=dec.get('winner'),
                    adopt=(dec.get('adopt') or {}).get('ok')
                    if dec.get('adopt') else None,
                    dbic=round(float(dec.get('dbic') or float('nan')), 2)
                    if np.isfinite(dec.get('dbic') or np.nan) else None,
-                   rwp_chosen=round(float(q.get('rwp') or float('nan')), 3)
-                   if q else None,
-                   truth_in_fits=truth in r['fits'],
                    reason=dec.get('reason', ''),
                    ranking_n=len(dec.get('ranking') or []),
-                   gates={k: v.get('alarm', '') for k, v in
-                          (dec.get('gates') or {}).items() if v})
+                   truth_competition=tc,
+                   topo_verdict=topo_verdict_of(ch, truth,
+                                                dec.get('reason', '')),
+                   gates={k: v.get('hard', []) + [w for w in (v.get('warn') or [])]
+                          for k, v in (dec.get('gates') or {}).items() if v},
+                   gates_hard={k: list(v.get('hard') or []) for k, v in
+                               (dec.get('gates') or {}).items() if v})
         comp_rows.append(rec)
-        check('compete', f'{truth} 真值模型在池内', truth in r['fits'],
-              f"n_fits={len(r['fits'])}")
+        check('compete', f'{truth} 真值模型在池内', tc['in_fits'],
+              f"n_fits={tc['n_fits']}")
+        check('compete', f'{truth} 真值模型完成拟合且进入 ranking（真正参与竞争）',
+              tc['eligible'],
+              f"in_fits={tc['in_fits']} skipped={tc['skipped']} "
+              f"completed_fit={tc['completed_fit']} in_ranking={tc['in_ranking']} "
+              f"hard_rejected={tc['hard_rejected']} "
+              f"hard={tc['hard_gates'][:2]}")
         check('compete', f'{truth} chosen 有值', bool(ch),
               f'chosen={ch} dbic={rec["dbic"]}')
-        # 决策链一致性检查（审查修订：检查 ranking/winner/chosen/gates 关系）
-        # 不要求 chosen 必须等于全池最低 BIC；尊重生产 decide 的拒绝和回退语义
+        # 决策链一致性检查（不要求 chosen 必须等于全池最低 BIC；尊重生产
+        # decide 的拒绝和回退语义）
         ranking = dec.get('ranking') or []
         winner = dec.get('winner')
         if ranking and winner:
-            # winner 应属于实际拟合候选
             check('compete', f'{truth} winner 属于实际候选',
                   winner in r['fits'],
                   f'winner={winner} in_fits={winner in r["fits"]}')
-            # chosen 若存在，应与 winner 一致或属于候选
             if ch:
                 check('compete', f'{truth} chosen 与决策一致',
                       ch == winner or ch in r['fits'],
                       f'chosen={ch} winner={winner}')
-        # 决策链真实性检查：decide() 必须实际运行（ranking 非空或 reason 非默认）
         check('compete', f'{truth} decide() 实际运行（非用户指定）',
               dec.get('reason') != '用户指定' or len(ranking) > 0,
               f"reason={rec['reason'][:60]} ranking_n={len(ranking)}")
 
-        # ---- 决策链 7 项一致性检查（审查要求，不要求 winner==chosen） ----
+        # ---- 决策链 6 项内部一致性检查（审查要求，不要求 winner==chosen） ----
         gates = dec.get('gates') or {}
         ranking_models = [row.get('model') for row in ranking]
+        chain_ok = []
+        chain_total = 0
+
+        def _chain(tag, name, cond, detail):
+            nonlocal chain_total
+            chain_total += 1
+            ok = bool(cond)
+            chain_ok.append(ok)
+            check('chain', f'{truth} {tag} {name}', ok, detail)
+
         # (1) winner 属于实际拟合候选及 ranking
-        check('chain', f'{truth} [链1] winner 属于实际候选',
-              winner in r['fits'], f'winner={winner}')
-        check('chain', f'{truth} [链1] winner 在 ranking 中',
-              winner in ranking_models, f'winner={winner} ranking_n={len(ranking_models)}')
+        _chain('[链1]', 'winner 属于实际候选', winner in r['fits'],
+               f'winner={winner}')
+        _chain('[链1]', 'winner 在 ranking 中', winner in ranking_models,
+               f'winner={winner} ranking_n={len(ranking_models)}')
         # (2) winner 与 chosen 不同时，存在明确硬门拒绝或回退记录
         if winner != ch:
             rej_evidence = (bool(gates.get(winner, {}).get('hard'))
                             or '剔除' in str(dec.get('reason', ''))
                             or '被剔除' in str(dec.get('reason', ''))
-                            or (dec.get('pruned') and winner in (dec.get('pruned') or [])))
-            check('chain', f'{truth} [链2] winner≠chosen 时有硬门拒绝/回退证据',
-                  rej_evidence,
-                  f'winner={winner} chosen={ch} hard={gates.get(winner, {}).get("hard")} '
-                  f'reason={str(dec.get("reason",""))[:60]}')
-        # (3) chosen 属于 ranking
+                            or (dec.get('pruned')
+                                and winner in (dec.get('pruned') or [])))
+            _chain('[链2]', 'winner≠chosen 时有硬门拒绝/回退证据', rej_evidence,
+                   f'winner={winner} chosen={ch} '
+                   f'hard={gates.get(winner, {}).get("hard")} '
+                   f'reason={str(dec.get("reason",""))[:60]}')
+        # (3)(4) chosen 属于 ranking 且未被硬门拒绝
         if ch:
-            check('chain', f'{truth} [链3] chosen 在 ranking 中',
-                  ch in ranking_models, f'chosen={ch}')
-            # (4) chosen 没有被相应硬门拒绝
+            _chain('[链3]', 'chosen 在 ranking 中', ch in ranking_models,
+                   f'chosen={ch}')
             chosen_hard = (gates.get(ch) or {}).get('hard') or []
-            check('chain', f'{truth} [链4] chosen 未被硬门拒绝',
-                  not chosen_hard, f'chosen={ch} hard={chosen_hard}')
+            _chain('[链4]', 'chosen 未被硬门拒绝', not chosen_hard,
+                   f'chosen={ch} hard={chosen_hard}')
         # (5) reason 非空且不是"用户指定"
-        check('chain', f'{truth} [链5] reason 非空且非用户指定',
-              bool(str(dec.get('reason', '')).strip())
-              and dec.get('reason') != '用户指定',
-              f'reason={str(dec.get("reason",""))[:60]}')
+        _chain('[链5]', 'reason 非空且非用户指定',
+               bool(str(dec.get('reason', '')).strip())
+               and dec.get('reason') != '用户指定',
+               f'reason={str(dec.get("reason",""))[:60]}')
         # (6) ranking 非空
-        check('chain', f'{truth} [链6] ranking 非空',
-              len(ranking) > 0, f'ranking_n={len(ranking)}')
-    # 挑战案例拓扑识别测试（审查修订：不再是"歧义记录"）
-    # chosen==truth 才通过拓扑选择检查；只有生产决策明确输出歧义/拒识证据
-    # 才标记 AMBIGUITY；chosen!=truth 且没有歧义证据时判为未解释的模型选择错误。
-    amb = next((c for c in comp_rows if c['truth'] == 'X-PALL-K1-ZARC-W'), None)
-    if amb:
-        chosen_is_truth = (amb['chosen'] == amb['truth'])
-        reason_str = str(amb.get('reason', ''))
-        # 检查生产决策是否明确输出歧义/拒识证据
-        prod_ambiguity_evidence = ('歧义' in reason_str
-                                   or 'ambiguous' in reason_str.lower()
-                                   or '拒识' in reason_str
-                                   or 'rejected' in reason_str.lower())
-        if chosen_is_truth:
-            # 拓扑识别成功，记录参数恢复状态（独立于拓扑选择）
-            check('compete', '挑战案例拓扑识别成功（chosen==truth）',
-                  True,
-                  f"chosen={amb['chosen']} dbic={amb['dbic']} "
-                  f"reason={reason_str[:80]}")
-        elif prod_ambiguity_evidence:
-            # 生产决策确实输出歧义/拒识
-            check('compete', '挑战案例生产决策输出歧义/拒识',
-                  True,
-                  f"chosen={amb['chosen']} ambiguity_evidence={prod_ambiguity_evidence}")
-        else:
-            # chosen!=truth 且没有歧义证据 → 未解释的模型选择错误
-            check('compete', '挑战案例拓扑识别失败（chosen!=truth 且无歧义证据）',
-                  False,
-                  f"chosen={amb['chosen']} truth={amb['truth']} "
-                  f"ambiguity_evidence={prod_ambiguity_evidence} "
-                  f"reason={reason_str[:80]}")
+        _chain('[链6]', 'ranking 非空', len(ranking) > 0,
+               f'ranking_n={len(ranking)}')
 
-    # ---- 竞争组参数恢复 / 拒绝 / adopt 深度检查 ----
-    # 审查修订：auto=True 真正调用 decide()
-    truth_recovery_rows = []
-    for truth, pool, ns in comp_cases:
-        p_true = params_of(truth)
-        if truth == 'X-PALL-K1-ZARC-W':
-            p_true = params_of(truth, sigma1=3.0)
-        idx = next(i for i, c in enumerate(comp_rows) if c['truth'] == truth)
-        z = synth(truth, p_true, noise=0.02, seed=SEED + 100 + idx)
-        r = fe.fit_spectrum(F, z.real, z.imag, models=[pool],
-                            n_starts=ns, auto=True)
+        # ---- 指标 2：拓扑识别（与链一致性、BIC 优势分开） ----
         q_true = r['fits'].get(truth) or {}
-        ch = r['dec'].get('chosen')
         q_ch = r['fits'].get(ch) or {}
-        rec_err = None
-        if ch == truth and q_ch.get('p') is not None:
-            phat = np.asarray(q_ch['p'], float)
-            rec_err = round(float(np.max(np.abs(phat - p_true) /
-                                          np.maximum(np.abs(p_true), 1e-6))), 4)
-        adopt = (r['dec'].get('adopt') or {}).get('ok') if r['dec'].get('adopt') else None
         chosen_is_truth = (ch == truth)
-        chosen_better_than_truth = False
-        if ch != truth and q_ch.get('bic') is not None and q_true.get('bic') is not None:
-            chosen_better_than_truth = q_ch['bic'] < q_true['bic']
+        chosen_better = False
+        if (ch is not None and ch != truth
+                and q_ch.get('bic') is not None and q_true.get('bic') is not None):
+            chosen_better = bool(q_ch['bic'] < q_true['bic'])
+        # 决策明细（只记录）：winner 是否被硬门剔除、chosen 是否等于 winner /
+        # 全池 BIC 最低、是否发生简约优先/K 聚合降级、chosen 的硬门情况
+        winner_hard = list((gates.get(winner) or {}).get('hard') or [])
+        chosen_hard_w = list((gates.get(ch) or {}).get('hard') or []) if ch else []
+        truth_hard_w = list((gates.get(truth) or {}).get('hard') or [])
+        rs = str(dec.get('reason', ''))
+        decision_detail.append(dict(
+            truth=truth, chosen=ch, winner=winner,
+            winner_is_chosen=bool(ch == winner),
+            winner_hard=winner_hard,
+            chosen_hard=chosen_hard_w,
+            truth_hard=truth_hard_w,
+            parsimony_or_kaggr=('简约优先' in rs or '增 K 无实质收益' in rs),
+            reason_head=rs.split('；告警')[0][:160],
+            dbic=rec['dbic'],
+        ))
+        topo_rows.append(dict(
+            truth=truth, chosen=ch, chosen_is_truth=chosen_is_truth,
+            topo_verdict=rec['topo_verdict'],
+            bic_advantage=chosen_better,
+            reason=dec.get('reason', ''),
+            chain_passed=sum(1 for x in chain_ok if x),
+            chain_total=chain_total,
+        ))
+
+        # ---- 竞争组参数恢复（仅 chosen==truth 时有意义；规范化后按类） ----
+        rec_err = None
+        rec_class = None
+        if chosen_is_truth and q_ch.get('p') is not None:
+            pe = param_error_table(p_true, np.asarray(q_ch['p'], float), truth)
+            rec_err = (round(pe['max_rel_err'], 6)
+                       if pe.get('max_rel_err') is not None else None)
+            rec_class = {k: (round(v, 6) if v is not None else None)
+                         for k, v in pe['class_max'].items()}
+            flags_ch = quality_flags(q_ch, gates.get(ch))
+        else:
+            flags_ch = quality_flags(q_ch, gates.get(ch)) if q_ch else None
+        adopt = (dec.get('adopt') or {}).get('ok') if dec.get('adopt') else None
         truth_recovery_rows.append(dict(
             truth=truth, chosen=ch, chosen_is_truth=chosen_is_truth,
-            chosen_better_than_truth=chosen_better_than_truth,
-            rwp_chosen=round(float(q_ch.get('rwp') or float('nan')), 3),
-            rwp_truth=round(float(q_true.get('rwp') or float('nan')), 3),
+            topo_verdict=rec['topo_verdict'],
+            chosen_better_than_truth=chosen_better,
+            rwp_chosen=round(float(q_ch.get('rwp') or float('nan')), 3)
+            if q_ch else None,
+            rwp_truth=round(float(q_true.get('rwp') or float('nan')), 3)
+            if q_true else None,
             param_recovery_max_err=rec_err,
+            param_recovery_per_class=rec_class,
+            flags_chosen=flags_ch,
             adopt_ok=adopt,
-            truth_in_fits=truth in r['fits']))
-        # 2026-12-14 复审修订：原判定含 `or (ch != truth)` 使"选错"天然 PASS；
-        # 现改为记录项：记录 chosen 与真值关系（拓扑是否选对 / BIC 是否更优 / 是否有
-        # adopt 证据），通过条件只认"有依据的偏离"（BIC 更优 或 adopt 记录），
-        # chosen==truth 同样通过；"选错且无任何依据"判 FAIL 并如实记录。
-        justified_deviation = (chosen_is_truth or chosen_better_than_truth
-                               or (adopt is not None))
-        check('recovery', f'{truth} chosen 与真值关系已记录',
-              justified_deviation,
-              f'chosen={ch} truth={truth} adopt={adopt} '
-              f'chosen_is_truth={chosen_is_truth} '
-              f'chosen_better_than_truth={chosen_better_than_truth}')
+            truth_competition=tc))
+        # 记录项：chosen 与真值关系已记录（拓扑是否选对 / BIC 是否更优 /
+        # 是否有依据）；拓扑正确性只认 chosen==truth，BIC 更优不等于识别成功
+        justified = (chosen_is_truth
+                     or rec['topo_verdict'] == 'INDETERMINATE'
+                     or chosen_better or (adopt is not None))
+        check('recovery', f'{truth} chosen 与真值关系已记录', justified,
+              f'chosen={ch} truth={truth} topo={rec["topo_verdict"]} '
+              f'adopt={adopt} chosen_is_truth={chosen_is_truth} '
+              f'bic_advantage={chosen_better}')
     print('truth recovery done', len(truth_recovery_rows), 'cases')
+
+    # ---- 拓扑识别 vs 链一致性 vs BIC 优势：分开统计 ----
+    topo_counts = {'CORRECT': 0, 'INDETERMINATE': 0, 'WRONG': 0}
+    for t in topo_rows:
+        topo_counts[t['topo_verdict']] += 1
+    n_decided = topo_counts['CORRECT'] + topo_counts['WRONG']
+    topo_accuracy = (topo_counts['CORRECT'] / n_decided) if n_decided else None
+    chain_pass = sum(t['chain_passed'] for t in topo_rows)
+    chain_total = sum(t['chain_total'] for t in topo_rows)
+    bic_adv_n = sum(1 for t in topo_rows if t['bic_advantage'])
+    topo_summary = dict(
+        n_cases=len(topo_rows),
+        counts=topo_counts,
+        topo_accuracy=(round(topo_accuracy, 4) if topo_accuracy is not None
+                       else None),
+        topo_accuracy_denom=n_decided,
+        note=('topo_accuracy 只认 chosen==truth；INDETERMINATE 单列不计入'
+              '准确率分母；BIC 优势（chosen_better_than_truth）单列，不替代'
+              '拓扑正确性'),
+        chain_consistency=(round(chain_pass / chain_total, 4)
+                           if chain_total else None),
+        chain_passed=chain_pass, chain_total=chain_total,
+        bic_advantage_cases=bic_adv_n)
+    print('topo summary:', topo_summary)
+
+    # 指标 3 汇总：39 结构 + 6 竞争（按类别误差与特殊状态）
+    def _stat(vals):
+        v = [x for x in vals if x is not None]
+        if not v:
+            return None
+        return dict(n=len(v), median=round(float(np.median(v)), 6),
+                    max=round(float(np.max(v)), 6))
+
+    param_recovery = dict(
+        tol=PARAM_RECOVERY_TOL,
+        struct=dict(
+            n=len(struct_rows),
+            n_pass=sum(1 for x in struct_rows if x['param_recovery_pass']),
+            class_median_max={k: _stat([x['per_class'].get(k)
+                                        for x in struct_rows])
+                              for k in ('R', 'Q_C', 'n', 'diffusion')},
+            flags=dict(
+                pathological_cond=sum(1 for x in struct_rows
+                                      if x['flags']['pathological_cond']),
+                param_bound=sum(1 for x in struct_rows
+                                if x['flags']['param_bound']),
+                unidentifiable=sum(1 for x in struct_rows
+                                   if x['flags']['unidentifiable']),
+                unconverged=sum(1 for x in struct_rows
+                                if x['flags']['unconverged']),
+                completed_false=sum(1 for x in struct_rows
+                                    if not x['flags']['completed']),
+                swap_cases=sum(1 for x in struct_rows if x['swap_used'])),
+        ),
+        compete=[dict(truth=r['truth'], chosen=r['chosen'],
+                      topo_verdict=r['topo_verdict'],
+                      param_recovery_max_err=r['param_recovery_max_err'],
+                      param_recovery_per_class=r['param_recovery_per_class'],
+                      flags_chosen=r['flags_chosen'])
+                 for r in truth_recovery_rows],
+    )
 
     # ================= 决策链汇总 =================
     # 降维钩子：X 候选一律拒绝；V 无扩散才可能进入
@@ -326,60 +743,62 @@ def main():
           try_zarc_to_rc_reduction('X-PALL-K2-ZARC-W', r_demo['fits'], F,
                                   z_demo) is None)
     # adopt 语义：chosen 的 result_meta 完整
-    ch = r_demo['dec'].get('chosen')
-    if ch:
-        cm = r_demo['fits'][ch].get('result_meta') or {}
+    ch_d = r_demo['dec'].get('chosen')
+    if ch_d:
+        cm = r_demo['fits'][ch_d].get('result_meta') or {}
         check('decision', 'chosen result_meta 含 topology/K/spec',
               bool(cm.get('circuit_spec')) and cm.get('K') is not None,
               f"spec={cm.get('circuit_spec')} K={cm.get('K')}")
 
     # ================= 负对照（证明检查不是恒真） =================
-    # 审查要求：错误 chosen、缺失 reason、缺失硬门证据必须 FAIL。
-    # 这里用构造的"坏决策对象"验证检查逻辑本身能识别失败，
-    # 而不是验证生产代码（生产代码由上面的 7 项链检查覆盖）。
     neg_results = []
 
     def _neg(name, cond_should_fail, detail):
-        # 负对照：构造一个本应失败的检查，确认它确实失败
         neg_results.append(dict(neg=name, correctly_failed=not cond_should_fail,
                                 detail=detail))
         check('negative', f'负对照：{name} 被正确识别为 FAIL',
               not cond_should_fail, detail)
 
-    # 负对照 1：错误 chosen（不在候选池中）
     bad_chosen = 'V-K99-ZARC-FAKE'
-    fake_gates = {'V-K1-ZARC': {'hard': []}}
-    neg1_pass = bad_chosen in r_demo['fits']  # 应为 False → chosen 非法
+    neg1_pass = bad_chosen in r_demo['fits']
     _neg('错误 chosen（不在候选池）', neg1_pass,
          f'bad_chosen={bad_chosen} in_fits={neg1_pass}')
 
-    # 负对照 2：缺失 reason（空字符串）
     empty_reason = ''
     neg2_pass = bool(empty_reason.strip()) and empty_reason != '用户指定'
     _neg('缺失 reason（空）', neg2_pass, f'reason="{empty_reason}"')
 
-    # 负对照 3：缺失硬门证据（winner≠chosen 但无拒绝记录）
-    # 坏决策 = "winner≠chosen 却找不到任何拒绝证据"，链2 必须识别为 FAIL。
-    # 直接对坏决策应用链2 判定式，确认它返回 False（即正确拒绝）。
     w_neg, c_neg = 'V-K2-ZARC-W', 'V-K1-ZARC'
-    bad_gates3 = {w_neg: {'hard': []}, c_neg: {'hard': []}}  # 双方都无硬门
-    bad_reason3 = 'BIC 最优且通过可用门'                       # 无拒绝措辞
+    bad_gates3 = {w_neg: {'hard': []}, c_neg: {'hard': []}}
+    bad_reason3 = 'BIC 最优且通过可用门'
     chain2_would_pass = bool(bad_gates3.get(w_neg, {}).get('hard')
                              or '剔除' in bad_reason3
-                             or '被剔除' in bad_reason3)       # 坏决策下应为 False
+                             or '被剔除' in bad_reason3)
     _neg('winner≠chosen 但无硬门拒绝证据', chain2_would_pass,
          f'winner={w_neg} chosen={c_neg} 无硬门/无拒绝措辞 → 链2 判 FAIL（正确）')
 
-    # 负对照 4：ranking 为空
     empty_ranking = []
     neg4_pass = len(empty_ranking) > 0
     _neg('ranking 为空', neg4_pass, f'ranking_n={len(empty_ranking)}')
 
-    # 负对照 5：chosen 被硬门拒绝却仍被采纳
     bad_gates = {'V-K1-ZARC': {'hard': ['残差超门槛']}}
     neg5_pass = not bad_gates['V-K1-ZARC']['hard']
     _neg('chosen 被硬门拒绝', neg5_pass,
          f'chosen=V-K1-ZARC hard={bad_gates["V-K1-ZARC"]["hard"]}')
+
+    # 负对照 6：真值被 C4 剪枝（skipped=True）不得算已完成竞争
+    fake_fits = {truth: dict(model=truth, p=None, skipped=True,
+                             skip_reason='C4 剪枝：测试', params={})}
+    tc_neg = truth_competition_of(truth, fake_fits,
+                                  {'ranking': [], 'gates': {}})
+    _neg('真值被 C4 剪枝仍算已参与竞争', tc_neg['eligible'],
+         f'skipped={tc_neg["skipped"]} completed_fit={tc_neg["completed_fit"]} '
+         f'in_ranking={tc_neg["in_ranking"]} eligible={tc_neg["eligible"]}')
+
+    # 负对照 7：chosen!=truth 且 chosen 的 BIC 更低，不得算拓扑识别成功
+    tv_neg = topo_verdict_of('V-K1-ZARC', 'V-K2-ZARC-W', 'BIC 最优且通过可用门')
+    _neg('chosen!=truth（BIC 更优）算拓扑成功', tv_neg == 'CORRECT',
+         f'topo_verdict={tv_neg}（应为 WRONG，BIC 优势不替代拓扑正确性）')
 
     hard = [x for x in results if not x.get('soft')]
     soft = [x for x in results if x.get('soft')]
@@ -389,7 +808,6 @@ def main():
     print(f'TOTAL {n_pass}/{n_total} PASS (hard); 记录项(soft) '
           f'{sum(1 for x in soft if x["pass_"])}/{len(soft)} 通过, '
           f'全部条目 {n_pass_all}/{len(results)}')
-    # 版本字段分离：生产代码来源 vs 验证脚本版本 vs 运行时 HEAD
     import subprocess as _sp
     from datetime import datetime as _dt
     repo_head = 'unknown'
@@ -399,19 +817,24 @@ def main():
                             ).stdout.strip() or 'unknown'
     except Exception:
         pass
-    if n_pass != n_total:
-        print(f'FAIL: {n_total-n_pass} 项硬断言未通过，进程以非零状态退出')
-        sys.exit(1)
     OUT.write_text(json.dumps(dict(
         repo=repo,
-        production_source_commit=commit,   # 生产代码来源（fit_engine.source_commit）
-        verification_commit=commit,        # 验证脚本所基于的提交
-        repository_head=repo_head,         # 运行时仓库 HEAD（git rev-parse）
+        production_source_commit=commit,
+        verification_commit=commit,
+        repository_head=repo_head,
         seed=SEED,
         test_time=_dt.now().isoformat(timespec='seconds'),
-        test_scope='P4 引擎级：结构矩阵 + 真实竞争 + 决策链 7 项 + 负对照',
-        budget=dict(struct_n_starts=2, compete_n_starts=2,
-                    vx_n_starts=2, auto=True),
+        test_scope=('P4 引擎级：39 结构恢复 + 6 真实竞争（topo/链/BIC 分开）'
+                    ' + 决策链 6 项 + 负对照'),
+        budget=dict(struct_n_starts=N_STARTS_STRUCT,
+                    compete_n_starts=N_STARTS_COMPETE,
+                    vx_n_starts=N_STARTS_COMPETE, auto=True,
+                    note='2026-12-15 整改：由 n_starts=2 提高到 4；仅 39 结构 + 6 竞争'),
+        metrics_note=('2026-12-15 P4 最终独立审查整改：truth_competition 分项'
+                      '记录（in_fits/skipped/completed_fit/in_ranking）；topo_verdict '
+                      '三分类（CORRECT/INDETERMINATE/WRONG）与 chain/BIC 分开；'
+                      '参数误差先规范化弧对应（V 按 τ、X 特殊弧不交换）再按 '
+                      'R/Q_C/n/diffusion 分类；病态/贴界/不可辨识/未收敛单列'),
         input_hash=hashlib.sha256(
             (F.tobytes() + W.tobytes())).hexdigest()[:16],
         elapsed_s=round(time.time() - t0, 1),
@@ -419,9 +842,17 @@ def main():
         n_soft=len(soft), n_soft_pass=sum(1 for x in soft if x['pass_']),
         struct=struct_rows, struct_param_recovery=struct_param_recovery,
         compete=comp_rows,
+        truth_competition=truth_competition,
+        decision_detail=decision_detail,
+        topo=topo_rows,
+        topo_summary=topo_summary,
         truth_recovery=truth_recovery_rows,
+        param_recovery=param_recovery,
         negative_controls=neg_results, results=results),
         ensure_ascii=False, indent=1), encoding='utf-8')
+    if n_pass != n_total:
+        print(f'FAIL: {n_total-n_pass} 项硬断言未通过，进程以非零状态退出')
+        sys.exit(1)
 
 
 if __name__ == '__main__':

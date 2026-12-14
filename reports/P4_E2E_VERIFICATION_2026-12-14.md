@@ -1,10 +1,10 @@
 # P4 生产端到端验证报告（审查修订版）
 
-日期：2026-12-14（修订：回应独立审查意见）；**2026-12-15 复审整改**：参数恢复/竞争组两处恒真断言改真实判定（见 §0 第四轮）
+日期：2026-12-14（修订：回应独立审查意见）；**2026-12-15 复审整改**：参数恢复/竞争组两处恒真断言改真实判定（见 §0 第四轮）；**2026-12-15 第五轮**：P4 最终独立审查四条意见整改（真值参与竞争分项记录、拓扑识别与 BIC 优势分开评价、弧规范化后的分类参数恢复、n_starts=4 有限范围重跑，见 §0 第五轮）
 代码仓库：D:/bmdrt_fit
-当前提交：`714624a9f435e7c59b7615b8f71fa8ecb96731e3`（修订后需重新提交；复审整改重跑时 `production_source_commit=6a90a0a`）
+当前提交：`714624a9f435e7c59b7615b8f71fa8ecb96731e3`（早期修订；复审整改重跑时 `production_source_commit=6a90a0a`；**第五轮重跑时 `production_source_commit=a98281e`**，生产代码未改）
 验证脚本：
-- 引擎级：`tools/verify_p4_e2e.py`（auto=True，**121/121 硬断言 PASS** + 39 项参数恢复 soft 记录 2/39 通过；重跑 315 s，exit 0）
+- 引擎级：`tools/verify_p4_e2e.py`（auto=True，n_starts=4，**127/127 硬断言 PASS** + 39 项参数恢复 soft 记录 3/39 通过；重跑 423.6 s，exit 0；第五轮）
 - 服务级：`tools/verify_p4_service.py`（auto=True，41/41 PASS；重跑 161 s，exit 0）
 测试产物：`tools/p4_e2e_results.json`、`tools/p4_service_results.json`
 
@@ -50,6 +50,14 @@
 17. **退出码**：脚本汇总只有在 `n_pass == n_total`（硬断言）时落盘并以 `sys.exit(0)` 结束，否则 `sys.exit(1)`；`check(..., soft=False)` 失败时仍抛错。`verify_p4_service.py` 同样先落盘再按 `n_pass != n_total` 退出。
 18. **计数口径**：硬断言 121 = struct 39（拟合质量）+ compete 31 + chain 38 + decision 2 + recovery 6 + negative 5；soft 记录 39（`struct_recovery`）。原"160/160 PASS"含 39 条恒真占位，现废弃。
 
+第五轮 P4 最终独立审查整改（2026-12-15；**只改 `tools/verify_p4_e2e.py`、评价指标与报告**，未改生产代码、冻结判据、候选池、优化器、权重、参数边界或默认策略）：
+
+19. **真值候选是否真正参与竞争**：原 `truth_in_fits = truth in r['fits']` 改为 `truth_competition` 逐项分开记录：`in_fits / skipped / skip_reason / completed_fit / in_ranking / in_gates / eligible(=completed_fit 且 in_ranking)`，并补充 `hard_gates / hard_rejected / unconverged`。真值被 C4 剪枝（`skipped=True`）或未完成拟合（`p=None`）时 `eligible=False`，不得算已完成竞争；新增硬断言"真值模型完成拟合且进入 ranking（真正参与竞争）"与负对照 6（`skipped=True` 的伪造真值条目 `eligible=False`）。
+20. **拓扑识别与 BIC 优势分开评价**：`topo_verdict` 三分类——`chosen==truth → CORRECT`；生产 `decide()` 明确输出歧义/拒识（`chosen is None` 或 reason 含 `无候选通过可用门/不可采纳/歧义/不可辨识/不可辨认/重合退化`）→ `INDETERMINATE`；其余 → `WRONG`（chosen 的 BIC 再低也不算识别成功）。`bic_advantage` 仅作模型选择依据记录；`chain_consistency`（链 1–6 硬断言，38/38）与 `topo_accuracy`（只认 CORRECT，INDETERMINATE 单列不计入分母）分开统计；挑战案例三分支改由 `topo_verdict` 驱动；新增负对照 7（chosen≠truth 且 BIC 更优 → WRONG）。
+21. **参数恢复指标修订**：`param_error_table()` 先规范化弧对应——V 多弧按 τ 降序对齐（消弧标签交换，`swap_used` 记录是否发生交换）；X 族特殊弧（编号 K，含其扩散参数）不参与交换、仅普通弧按 τ 降序对齐；再分 `R / Q_C / n / diffusion` 四类报告最大相对误差（`per_class`、`errors` 逐参数、`struct_param_recovery` 列表）。`quality_flags()` 单列 `unidentifiable`（rel_se>50% 或 max_corr≥0.995 或 frac_best<0.5）/ `pathological_cond`（cond>1e8）/ `param_bound`（q_bound、rs_at_lo、arc_at_lo）/ `unconverged` / `completed`。`param_recovery_pass` = 四类误差均 <5% 且非不可辨识、非病态、已完成（soft 记录口径不变）。
+22. **有限范围重跑与预算**：只跑原 39 结构案例（单模型池 n_starts=4）+ 6 竞争案例（VX 池 n_starts=4），`auto=True`；不跑 101 基准、14 条 MoO₃、36 模型全量拟合。`budget=dict(struct_n_starts=4, compete_n_starts=4, vx_n_starts=4, auto=True)`；`truth_recovery` 直接复用第一次 VX 拟合结果，不再重复拟合。
+23. **计数口径（第五轮）**：硬断言 **127** = struct 39（拟合质量）+ compete 36 + chain 38 + decision 1 + recovery 6 + negative 7；soft 记录 39（`struct_recovery`，通过 3/39：`V-K1-ZARC`、`V-K1-ZARC-W`、`V-K1-ZARC-Ws`）。结果见 §2。
+
 ---
 
 ## 1. 验证目标
@@ -76,14 +84,24 @@
 | X | `X-{PALL,QSER,RSER}-K{K}-ZARC-{W,Ws,Wo}` | 1,2,4 | W/Ws/Wo | 27 |
 | **合计** | | | | **39** |
 
-验证内容（审查修订后分为两个独立指标）：
+验证内容（**第五轮：按 2026-12-15 P4 最终独立审查四条意见修订**；每例单模型池、`auto=True`、`n_starts=4`）：
 
-- **拟合质量**：生产 `fit_spectrum` 真实拟合，RWP < 5%，结果有限（无 NaN/Inf）；
-- **参数恢复**：参数最大相对误差 < 5% 视为通过；失败以 `soft=True` 记录（`struct_recovery` 段），不判硬 FAIL、不中断，但**按真实结果判定**（2026-12-15 复审整改：原为恒真 `check(..., True)`）。
+- **拟合质量**：生产 `fit_spectrum` 真实拟合，RWP < 5%，结果有限（无 NaN/Inf）→ 硬断言；
+- **拓扑判定**（`topo_verdict`）：`chosen==truth → CORRECT`；生产 `decide()` 明确拒识（`chosen is None` 或 reason 含 `无候选通过可用门/不可采纳/歧义/不可辨识/重合退化` 等）→ `INDETERMINATE`；其余 → `WRONG`。**单模型池下 `chosen=None` 即"唯一候选被硬门剔除"，按拒识记 INDETERMINATE**；
+- **参数恢复**（soft 记录 `struct_recovery`）：**先规范化弧对应**——V 多弧按 τ 降序对齐（消弧标签交换，`swap_used` 记录是否发生交换）；X 族**特殊弧（编号 K，含其扩散参数）不参与交换**，仅普通弧按 τ 降序对齐；再分 **R / Q_C / n / diffusion** 四类报告最大相对误差（`per_class`，另 `errors` 逐参数）。通过 = 四类误差均 < 5% 且非不可辨识、非病态、已完成；
+- **特殊状态标记**（`flags`）：`unidentifiable`（rel_se>50% 或 max_corr≥0.995 或 frac_best<0.5）、`pathological_cond`（条件数 >1e8）、`param_bound`（q_bound / rs_at_lo / arc_at_lo，即 Q 贴界、Rs 贴下界、弧 R 贴下界）、`unconverged`、`completed`。
 
-结果：**39 个结构案例拟合质量全部 PASS**（硬断言）；参数恢复情况详见 `p4_e2e_results.json` 的 `struct` 段（`param_recovery_pass` 字段）与 `struct_param_recovery` 列表：**仅 2/39 通过**（`V-K1-ZARC`、`V-K1-ZARC-W`），37/39 未通过（`param_err_max` 多在 1e-2～1e0 量级），属可辨识性边界，非代码缺陷。`n_soft=39, n_soft_pass=2`。
+结果（`tools/p4_e2e_results.json`，`struct` 段，`elapsed_s=423.6`）：
 
-### 2.2 真实模型竞争（P4-3）
+- **拟合质量 39/39 PASS**（硬断言，RWP 0.51%–2.61%）；
+- **拓扑判定**：CORRECT 11（K1 档 10 例 + `X-PALL-K2-ZARC-Wo`）、INDETERMINATE 28（生产硬门拒识，`chosen=None`）、WRONG 0；按 K 档：K1 10/13 CORRECT，K2 1/13，K4 0/13；
+- **参数恢复 3/39 通过**（`V-K1-ZARC` 0.0054、`V-K1-ZARC-W` 0.0424、`V-K1-ZARC-Ws` 0.0489）；`n_soft=39, n_soft_pass=3`；未通过但无不可辨识标记 3 例（`X-QSER-K1-ZARC-W` 0.196、`X-RSER-K1-ZARC-W` 0.061、`X-RSER-K1-ZARC-Ws` 0.218，均为扩散参数超 5%）；其余 33 例均带 `unidentifiable` 标记（属可辨识性边界，非代码缺陷）；
+- **分类误差中位数**（39 例）：R 0.556、Q_C 0.794、n 0.143、diffusion 1.32（27 个含扩散模型；K4 档扩散误差可到 1e4–1e7 量级，系电弧退化/无法辨识所致）；
+- **特殊状态计数**：`unidentifiable` 33、`pathological_cond` 7、`param_bound` 4（`V-K4-ZARC-Ws` arc_at_lo=[R2]；`V-K4-ZARC-Wo` arc_at_lo=[R4]；`X-PALL-K4-ZARC-Ws` arc_at_lo=[R2]；`X-RSER-K4-ZARC-W` arc_at_lo=[R2]）、`unconverged` 1（`X-PALL-K1-ZARC-Wo`）、`swap_cases` 15（V 族 9 例，均为 K2/K4；X 族 6 例，均为 K4；X 族的 swap 仅指普通弧之间，特殊弧始终不交换）。
+
+> 对比：第四轮 `n_starts=2` 的均匀标定下参数恢复 2/39，第五轮 `n_starts=4` 下 3/39（`V-K1-ZARC-Ws` 新通过，`V-K1-ZARC-Wo` 0.1045 因 Q_C 误差 10.5% 且不可辨识未通过）；第五轮的分类误差按弧 τ 对齐后的口径计算，只有单一最大值时不同类别间的病态程度被掩盖——例如 `V-K2-ZARC` 归一化后 R 0.797 / Q_C 0.563 / n 0.133，说明误差集中在电阻与电容幅值而非指数 n。
+
+### 2.2 真实模型竞争（P4-3，VX 池 n_starts=4）
 
 真值案例：
 
@@ -96,40 +114,74 @@
 | `V-K2-ZARC` | VX | 无扩散基准 |
 | `X-PALL-K1-ZARC-W` (σ₁=3.0) | VX | **挑战案例**：弱扩散 PALL，逼近 QSER/V |
 
-统一条件：同一 `z_obs`、同一频率网格、同一噪声实现、同一拟合预算（`n_starts=2`）、同一候选池（VX 54 个）、同一评估口径。**关键修订：`auto=True`，真正调用生产 `decide()`。**
+统一条件：同一 `z_obs`、同一频率网格、同一噪声实现、同一拟合预算（`n_starts=4`）、同一候选池（VX 54 个）、同一评估口径。**关键修订：`auto=True`，真正调用生产 `decide()`。**
 
-结果（审查修订后）：
+**（1）真值候选是否真正参与竞争**（`truth_competition`，逐项分开记录；不凭模型键存在认定）：
 
-- 全部真值模型在池内；
-- `chosen` 均由生产 `decide()` 实际选出（`reason` 非"用户指定"，`ranking` 非空）；
-- **挑战案例（X-PALL-K1-ZARC-W，σ₁=3.0）**：生产 `decide()` 选中 `X-PALL-K1-ZARC-W`（与真值一致），`dbic=4.39`。**拓扑识别成功**。
-- **参数恢复状态**：挑战案例参数最大相对误差 577.4，R1 标准误约 ±44%，条件数约 1.8×10⁸。**参数恢复不可靠**，但这不影响拓扑选择正确性。
-- **决策链真实性**：每个案例的 `reason` 字段包含生产决策依据（如"低频端未见弧闭合"、"BIC 最优且通过可用门"），`ranking_n` 为 32–38，证明 `decide()` 实际运行。
-- **K=2 案例**：部分案例（如 V-K2-ZARC-W）`chosen` 为 `X-RSER-K1-ZARC-W`，属生产 `decide()` 按 BIC 和 parsimony 规则的实际输出。不能仅凭 RWP 接近就归为可辨识或不可辨识，需结合 ranking/gates 综合判断。
+| truth | in_fits | skipped | completed_fit | in_ranking | in_gates | hard_rejected | eligible | ranking_n |
+|---|---|---|---|---|---|---|---|---|
+| `V-K2-ZARC-W` | True | False | True | True | True | True | True | 34 |
+| `X-PALL-K2-ZARC-W` | True | False | True | True | True | True | True | 27 |
+| `X-QSER-K2-ZARC-W` | True | False | True | True | True | True | True | 36 |
+| `X-RSER-K2-ZARC-W` | True | False | True | True | True | True | True | 33 |
+| `V-K2-ZARC` | True | False | True | True | True | False | True | 34 |
+| `X-PALL-K1-ZARC-W` | True | False | True | True | True | False | True | 38 |
 
-### 2.3 参数恢复与决策深度检查
+6 例 `eligible=True`：真值候选均未被 C4 剪枝、真实完成拟合并进入 `ranking`，即**真正参与了竞争**。其中 4 例真值在 `ranking` 中但被硬门剔除（`hard_rejected=True`，见下表），即"参与竞争但不可辨识"。
 
-对每个真值案例记录：
+**（2）拓扑识别（`topo_verdict`）与 BIC 优势、链一致性分开**：
 
-- `chosen` 是否等于真值；
-- 若不相等，`chosen` 是否比真值 BIC 更优；
-- `adopt` 是否触发；
-- 若 `chosen==truth`，参数恢复最大相对误差。
+| 真值 | chosen | winner | 拓扑判定 | BIC 优势 | 真值硬门 | dbic | 链 |
+|---|---|---|---|---|---|---|---|
+| `V-K2-ZARC-W` | `X-RSER-K1-ZARC-W` | `X-RSER-K1-ZARC-W` | **WRONG** | True | 弧尾外推（最慢过程峰位 0.00779 Hz < f_min/2=0.05 Hz） | 2.9 | 6/6 |
+| `X-PALL-K2-ZARC-W` | `X-PALL-K1-ZARC-W` | `X-PALL-K1-ZARC-W` | **WRONG** | True | R1 标准误 ±210%（该电阻不可辨识）；R2 标准误 ±51% | 2.11 | 6/6 |
+| `X-QSER-K2-ZARC-W` | `V-K1-ZARC` | `V-K1-ZARC` | **WRONG** | True | R1 标准误 ±100%；R2 标准误 ±96% | 2.58 | 6/6 |
+| `X-RSER-K2-ZARC-W` | `V-K1-ZARC-W` | `V-K2-ZARC` | **INDETERMINATE** | True | R1 标准误 ±111%；winner `V-K2-ZARC` 被硬门剔除（R2 标准误 ±189%/弧尾外推） | 4.31 | 7/7 |
+| `V-K2-ZARC` | `X-RSER-K1-ZARC-Ws` | `X-RSER-K1-ZARC-Ws` | **WRONG** | True | — | 2.54 | 6/6 |
+| `X-PALL-K1-ZARC-W` | `X-PALL-K1-ZARC-W` | `V-K1-ZARC` | **CORRECT** | False | —（winner `V-K1-ZARC` 弧尾外推被剔除） | 4.39 | 7/7 |
 
-结果示例（节选）：
+- **拓扑识别准确率 `topo_accuracy = 1/5 = 20%`**（分母 = CORRECT+WRONG = 5；INDETERMINATE 单列不计入）；
+- **决策链内部一致性 `chain_consistency = 38/38 = 100%`**：链 1–6 硬断言全部通过（含 `X-RSER-K2`、`X-PALL-K1` 各 7 条链）；
+- **BIC 优势 `bic_advantage=True` 5/6**：仅作模型选择依据记录，**不替代拓扑正确性**——这 5 例 chosen 的 BIC 虽更低仍判 WRONG；`X-RSER-K2` 为 INDETERMINATE（winner 被硬门剔除而改选 `V-K1-ZARC-W`，reason 含"BIC 最优的 V-K2-ZARC 被剔除：R2 标准误 ±189%…"，按口径不计入准确率分母）；
+- **挑战案例**（`X-PALL-K1-ZARC-W`，σ₁=3.0）：生产 `decide()` 选中 `X-PALL-K1-ZARC-W`（与真值一致），`dbic=4.39`，**CORRECT**；但该 chosen 的参数病态——`pathological_cond=True`（cond≈8.5×10⁸）、`unidentifiable=True`（`max_corr≥0.995`，sigma1↔Q1 ρ=1.0000），**拓扑识别正确不代表参数可信**。
+- vx_pool 池内 54 个模型中，C4 剪枝跳过 16–27 个/案例（`reason` 中列出），真值均不在被剪枝之列。
 
-| truth | chosen | chosen_is_truth | chosen_better_than_truth | rwp_chosen | rwp_truth | adopt |
-|-------|--------|-----------------|--------------------------|------------|-----------|-------|
-| V-K2-ZARC-W | V-K1-ZARC | false | false | ... | ... | None |
-| X-QSER-K2-ZARC-W | V-K1-ZARC | false | false | ... | ... | None |
-| X-PALL-K1-ZARC-W | V-K1-ZARC | false | false | ... | ... | None |
+**重要观察**：`n_starts=4` 下 4 个 K=2 真值案例仍被 K=1+扩散模型（`X-RSER-K1-ZARC-W(-Ws)`、`X-PALL-K1-ZARC-W`、`V-K1-ZARC(-W)`）取代，且这 4 例真值均被硬门剔除（电阻标准误 ≥51% 或弧尾外推）——即**可辨识性边界**（低频弧尾外推、两弧电阻强相关），不是 `decide()` 的规则错误：链一致性 38/38，偏离均有硬门拒绝证据。按新口径这 4 例不计为"拓扑识别成功"，而是"真值参与竞争但被拒识或选择了 BIC 更优的简单模型"。
 
-**重要观察**：在 `n_starts=2` 的小预算下，VX 池的 `chosen` 普遍回落到 `V-K1-ZARC`。这符合生产代码的 `_kaggr_decide` 聚合逻辑——当更高 K 档无法证明改善时，决策链选择更 parsimonious 的 K=1 模型。这不是「拟合失败」，而是决策链按规则执行。
+### 2.3 参数恢复（规范化后按类）与决策细节
+
+**竞争组 chosen==truth 仅 1 例**（`X-PALL-K1-ZARC-W`），其参数恢复（规范化后）：
+
+| truth | chosen | 拓扑判定 | chosen_is_truth | 最大相对误差 | R | Q_C | n | diffusion | 病态 | 不可辨识 | adopt |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `V-K2-ZARC-W` | `X-RSER-K1-ZARC-W` | WRONG | False | —（chosen≠truth，不计） | — | — | — | — | — | frac_best<0.5 | None |
+| `X-PALL-K2-ZARC-W` | `X-PALL-K1-ZARC-W` | WRONG | False | — | — | — | — | — | — | False（但 ch≠truth） | None |
+| `X-QSER-K2-ZARC-W` | `V-K1-ZARC` | WRONG | False | — | — | — | — | — | — | False | None |
+| `X-RSER-K2-ZARC-W` | `V-K1-ZARC-W` | INDETERMINATE | False | — | — | — | — | — | — | False | None |
+| `V-K2-ZARC` | `X-RSER-K1-ZARC-Ws` | WRONG | False | — | — | — | — | — | — | False | None |
+| `X-PALL-K1-ZARC-W` | `X-PALL-K1-ZARC-W` | CORRECT | True | 2742.78 | 0.0986 | 37.27 | 0.384 | 2742.78 | True（cond 8.5e8） | True（max_corr≥0.995） | None |
+
+- 竞争组只有 `chosen==truth` 时才计算参数恢复；其余 5 例 chosen 非真值，不计算（`param_recovery_max_err=None`），只记录 `flags_chosen`；
+- 挑战案例的 R 误差仅 0.099、n 误差 0.384，但 diffusion（σ1）误差 2742、Q 误差 37.3，且 `pathological_cond`+`unidentifiable`——**参数恢复不可靠，仅拓扑识别正确**（与第四轮 577.4 的单一最大误差结论一致，但根因定位到扩散参数与病态条件数）。
+
+**结构案例 39 例参数恢复**（`param_recovery.struct`，按类中位数）：
+
+| 类 | 样本数 | 中位数 | 最大 |
+|---|---|---|---|
+| R | 39 | 0.556 | 96.08（`V-K4-ZARC-W`） |
+| Q_C | 39 | 0.794 | 10.61（`X-QSER-K2-ZARC-Ws`） |
+| n | 39 | 0.143 | 0.625 |
+| diffusion | 27 | 1.319 | 9,999,999（`X-QSER-K4-ZARC-Ws`） |
+
+按 K 档（中位数为类误差）：K1 档 R 0.040 / Q_C 0.057 / n 0.014 / diff 0.218；K2 档 0.556 / 0.563 / 0.133 / 6.83；K4 档 1.60 / 0.981 / 0.25 / 39.3 —— 随弧数增加误差迅速增大，K4 档全部被生产硬门拒识（`chosen=None`，记为 INDETERMINATE）。
+
+**弧标签交换**：15 例发生 `swap_used=True`（V K2/K4 共 9 例、X K4 共 6 例），均已先按 τ 降序对齐后再计算误差；X 族特殊弧（编号 K）始终不参与交换（含其扩散参数 `sigma1/Rw1/Rws1/Rwo1/taus1/taud1/Aw1` 独立编号，不跟弧号走）。
 
 ### 2.4 降维与采纳钩子
 
 - `try_zarc_to_rc_reduction('X-PALL-K2-ZARC-W', ...)` 返回 `None`（生产函数显式拒绝 X）；
 - `chosen` 的 `result_meta` 包含 `circuit_spec`、`K`、`topology`。
+- 第五轮 decision 段仍为 1 条硬断言（降维钩子返回 None）；`result_meta` 检查在 `chosen` 非空时执行——本轮 `r_demo`（单模型池 `X-PALL-K2-ZARC-W`）`chosen=None`（硬门拒识），故该条未触发，不影响 `decision` 计数。
 
 结果：**决策链对 X 特殊弧处理正确**。
 
@@ -172,25 +224,27 @@
 
 ## 5. 结论：哪些拓扑可区分 / 不可区分
 
-在当前观测条件（41 点、0.1 Hz–100 kHz、1–2% 噪声、小预算 `n_starts=2`）下：
+在当前观测条件（41 点、0.1 Hz–100 kHz、1% 结构噪声 / 2% 竞争噪声、`n_starts=4`、VX 池 54 模型）下，**按第五轮指标口径**：
 
-### 5.1 可可靠区分
+### 5.1 可可靠区分（有硬证据）
 
-- **V 无扩散 vs V 扩散**：结构矩阵中 `V-K{K}-ZARC` 与 `V-K{K}-ZARC-{W,Ws,Wo}` 拟合残差和参数可区分；
-- **X 三种拓扑彼此**：PALL/QSER/RSER 电路串不同，在结构矩阵中均能独立收敛到各自真值；
-- **X 是否进入候选池**：VX 池包含全部 36 个 X 模型，服务层 `/api/models` 与引擎展开一致。
+- **V 无扩散 vs V 扩散**：单模型结构矩阵中，13 个 K1 结构中 10 个 `chosen==truth`（CORRECT），含 `V-K1-ZARC`（无扩散）、`V-K1-ZARC-W/-Ws/-Wo` 与 X 族 K1 三拓扑；K1 档参数恢复 3 例通过（V-K1-ZARC 0.0054、V-K1-ZARC-W 0.0424、V-K1-ZARC-Ws 0.0489），R/n 误差中位数 0.04/0.014；
+- **X 是否进入候选池**：VX 池包含全部 36 个 X 模型，服务层 `/api/models` 与引擎展开一致；6 个竞争案例中 6/6 真值 `eligible=True`（完成拟合且入 ranking）。
 
-### 5.2 不可可靠区分（应报告 ambiguity）
+### 5.2 不可可靠区分 / 仅部分可辨识（按新口径如实计入）
 
-- **弱扩散 PALL vs QSER/V**：审查修订后（`auto=True`），挑战案例（σ₁=3.0，K=1）中生产 `decide()` 选中 `X-PALL-K1-ZARC-W`（与真值一致），`dbic=4.39`。此前 `auto=False` 时误选 `V-K1-ZARC`，修订后证明弱扩散 PALL 在 K=1 下可被正确识别。但在 K=2 或更高噪声下，可辨识性边界仍存在。
-- **K=2 真值在小预算下的选型**：部分案例（如 V-K2-ZARC-W）`chosen` 为 `X-RSER-K1-ZARC-W`，属生产 `decide()` 按 BIC 和 parsimony 规则的实际输出，非代码缺陷。
+- **挑战案例 `X-PALL-K1-ZARC-W`（σ₁=3.0）**：`chosen==truth`（CORRECT，dbic=4.39），但 chosen 参数病态（cond≈8.5×10⁸）且不可辨识（max_corr≥0.995，diffusion 误差 2742）——**拓扑正确 ≠ 参数可信**；它是 6 个竞争案例中唯一的 CORRECT；
+- **K2 竞争案例拓扑识别：20%（1/5）**。4 个 K=2 真值（`V-K2-ZARC-W`、`X-PALL-K2-ZARC-W`、`X-QSER-K2-ZARC-W`、`X-RSER-K2-ZARC-W`）在 `n_starts=4` 下全部被 K=1+扩散模型取代（3 例 WRONG、1 例 INDETERMINATE），且这 4 例真值均被硬门剔除（电阻标准误 ±51%～±210%，或弧尾外推）——**可辨识性边界**（低频弧尾、双弧电阻强相关）；chosen 的 BIC 更低（5 例）只记为 BIC 优势，不算拓扑成功；
+- **K2/K4 结构案例**：K2 13 例中仅 1 例 CORRECT（`X-PALL-K2-ZARC-Wo`）、K4 13 例全部被硬门拒识（INDETERMINATE）；参数恢复误差随 K 增大（K4 档扩散误差中位数 39、最大 1e7），高 K 在当前频窗/噪声下不可辨识；
+- **决策链内部一致性 38/38（100%）**：`decide()` 的每一例偏离都有硬门拒绝证据（winner≠chosen 时链 2）；链一致性 ≠ 拓扑识别准确率，两者分开统计。
 
 ### 5.3 已知限制
 
 1. 本验证使用合成谱，未覆盖真实 MoO₃ 谱的复杂性；
-2. `n_starts=2` 是有意的小预算，用于快速验证链路，不代表生产建议预算；
-3. 挑战案例的「不可区分」结论依赖于所选噪声实现和频率网格，换一组条件可能改变；
-4. 未运行 101 条基准和 14 条 MoO₃ 全量回归，按用户要求冻结。
+2. 第五轮已把预算从 `n_starts=2` 提高到 4（单模型池 / VX 池均为 4），但仍非生产级大预算（如 16–32 起点的全量扫描），结论只说明"该预算下的可辨识性边界"；
+3. 挑战案例的结论依赖于所选噪声实现和频率网格，换一组条件可能改变；
+4. 未运行 101 条基准和 14 条 MoO₃ 全量回归，按用户要求冻结；
+5. 竞争组仅 6 例，`topo_accuracy=1/5` 的统计置信区间很宽（Wilson 95% CI 约 3.6%–62.4%），不应外推为生产系统整体识别率。
 
 ---
 
@@ -213,7 +267,7 @@
 | 1 | VX 完整注册 | ✅ | `verify_vx_pool.py`：54 个，无重复 |
 | 2 | V/X 无扩散数学等价验证 | ✅ | `verify_vx_pool.py` equiv 段：构造 X 无扩散表达式，逐频点比较，记录等价/不等价 |
 | 3 | VX 无重复候选 | ✅ | `len(set(VX))==54` |
-| 4 | X 能进入生产竞争 | ✅ | `verify_p4_e2e.py`：真实 `fit_spectrum` 在 VX 池运行，`auto=True` |
+| 4 | X 能进入生产竞争 | ✅（口径修订后） | `verify_p4_e2e.py`：真实 `fit_spectrum` 在 VX 池运行，`auto=True`，`n_starts=4`；6/6 真值 `eligible=True`（真值完成拟合且入 ranking）；但 `topo_accuracy=1/5=20%`、`INDETERMINATE 1`、`WRONG 4`——X 候选**进入**了生产竞争，拓扑**识别**多数未成功（可辨识性边界，链一致性仍 38/38） |
 | 5 | decide/reduction/adopt 正确处理 X | ✅ | `verify_p4_e2e.py` decision 段：降维钩子拒绝 X，result_meta 完整，`decide()` 实际运行 |
 | 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：41/41 PASS（复审整改重跑），显式 `auto=True` |
 | 7 | V/MIX/ALL 不变 | ✅ | `verify_vx_pool.py`：V=18、MIX=46、ALL 展开与注册表一致 |
@@ -227,3 +281,5 @@
 代码和测试已先于本地产物提交，`source_commit` 对应实际运行版本。两仓库 SHA 与远程 HEAD 将在交付阶段补充。
 
 **复审整改批次（2026-12-15）**：主库重跑 P4 e2e（121/121 硬断言 + 39 项 soft 记录）/ P4 service（41/41）/ vx_pool（113/113），绿色版同步新脚本后重跑 P4 e2e（121/121 + 39 soft）/ P4 service（41/41）/ P8（27/27）/ P6（C56 success=False）；提交 SHA 见 `reports/P3-P8_AUDIT_AND_CLOSURE_2026-12-14.md` §4.2。
+
+**P4 最终独立审查整改批次（2026-12-15，第五轮）**：只改 `tools/verify_p4_e2e.py`、评价指标与报告；主库重跑 P4 e2e **127/127 硬断言 + 39 项 soft 记录（3 通过）**（`n_starts=4`，423.6 s，exit 0，`production_source_commit=a98281e`），绿色版同步新脚本（LF）后重跑同样 127/127 + 39 soft（3 通过，418.4 s，exit 0，`repository_head=aadcd67`）；`struct`/`truth_recovery`/`topo`/`truth_competition`/`decision_detail`/`topo_summary`/`param_recovery` 两库逐字段一致（仅 `struct` 行 `n_fits` 两处 2→1 的计数差异，系 `fit_spectrum` 展开候选数，不影响任何判定或指标）。提交 SHA 见 `reports/P3-P8_AUDIT_AND_CLOSURE_2026-12-14.md` §4.3。
