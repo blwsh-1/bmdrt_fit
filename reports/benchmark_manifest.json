@@ -1,0 +1,1204 @@
+{
+  "total": 101,
+  "synthetic_42": 42,
+  "literature_9": 9,
+  "real_24": 24,
+  "spectra": {
+    "synthetic": [
+      {
+        "tag": "C1",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "200"
+        }
+      },
+      {
+        "tag": "C2",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "201"
+        }
+      },
+      {
+        "tag": "C3",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "202"
+        }
+      },
+      {
+        "tag": "C4",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "210"
+        }
+      },
+      {
+        "tag": "C5",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "211"
+        }
+      },
+      {
+        "tag": "C6",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "212"
+        }
+      },
+      {
+        "tag": "C7",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "220"
+        }
+      },
+      {
+        "tag": "C8",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "221"
+        }
+      },
+      {
+        "tag": "C9",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "222"
+        }
+      },
+      {
+        "tag": "C10",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "230"
+        }
+      },
+      {
+        "tag": "C11",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "231"
+        }
+      },
+      {
+        "tag": "C12",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "232"
+        }
+      },
+      {
+        "tag": "C13",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "240"
+        }
+      },
+      {
+        "tag": "C14",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "241"
+        }
+      },
+      {
+        "tag": "C15",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "242"
+        }
+      },
+      {
+        "tag": "C16",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "250"
+        }
+      },
+      {
+        "tag": "C17",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "251"
+        }
+      },
+      {
+        "tag": "C18",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "252"
+        }
+      },
+      {
+        "tag": "C19",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "260"
+        }
+      },
+      {
+        "tag": "C20",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "261"
+        }
+      },
+      {
+        "tag": "C21",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "262"
+        }
+      },
+      {
+        "tag": "C22",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "270"
+        }
+      },
+      {
+        "tag": "C23",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "271"
+        }
+      },
+      {
+        "tag": "C24",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "272"
+        }
+      },
+      {
+        "tag": "C25",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "280"
+        }
+      },
+      {
+        "tag": "C26",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "281"
+        }
+      },
+      {
+        "tag": "C27",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "282"
+        }
+      },
+      {
+        "tag": "C28",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "290"
+        }
+      },
+      {
+        "tag": "C29",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "291"
+        }
+      },
+      {
+        "tag": "C30",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "292"
+        }
+      },
+      {
+        "tag": "C31",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "300"
+        }
+      },
+      {
+        "tag": "C32",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "301"
+        }
+      },
+      {
+        "tag": "C33",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "302"
+        }
+      },
+      {
+        "tag": "C34",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "310"
+        }
+      },
+      {
+        "tag": "C35",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "311"
+        }
+      },
+      {
+        "tag": "C36",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 3,
+          "diff": "none",
+          "layout": "close",
+          "noise": 0.01,
+          "seed": "312"
+        }
+      },
+      {
+        "tag": "C37",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "W",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "320"
+        }
+      },
+      {
+        "tag": "C38",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "W",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "321"
+        }
+      },
+      {
+        "tag": "C39",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "W",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "322"
+        }
+      },
+      {
+        "tag": "C40",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "W",
+          "layout": "close",
+          "noise": 0.003,
+          "seed": "323"
+        }
+      },
+      {
+        "tag": "C41",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 4,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "324"
+        }
+      },
+      {
+        "tag": "C42",
+        "category": "synthetic",
+        "source": "D:/bmdrt_fit/reports/bench_cases_1_42.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 4,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "325"
+        }
+      },
+      {
+        "tag": "C43",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "300",
+          "n_values": [
+            0.94
+          ]
+        }
+      },
+      {
+        "tag": "C44",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "301",
+          "n_values": [
+            0.94
+          ]
+        }
+      },
+      {
+        "tag": "C45",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "310",
+          "n_values": [
+            0.95
+          ]
+        }
+      },
+      {
+        "tag": "C46",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "311",
+          "n_values": [
+            0.95
+          ]
+        }
+      },
+      {
+        "tag": "C47",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "312",
+          "n_values": [
+            0.95
+          ]
+        }
+      },
+      {
+        "tag": "C48",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "320",
+          "n_values": [
+            0.97
+          ]
+        }
+      },
+      {
+        "tag": "C49",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "321",
+          "n_values": [
+            0.97
+          ]
+        }
+      },
+      {
+        "tag": "C50",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "322",
+          "n_values": [
+            0.97
+          ]
+        }
+      },
+      {
+        "tag": "C51",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "330",
+          "n_values": [
+            0.98
+          ]
+        }
+      },
+      {
+        "tag": "C52",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "331",
+          "n_values": [
+            0.98
+          ]
+        }
+      },
+      {
+        "tag": "C53",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "332",
+          "n_values": [
+            0.98
+          ]
+        }
+      },
+      {
+        "tag": "C54",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "340",
+          "n_values": [
+            0.99
+          ]
+        }
+      },
+      {
+        "tag": "C55",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "341",
+          "n_values": [
+            0.99
+          ]
+        }
+      },
+      {
+        "tag": "C56",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "342",
+          "n_values": [
+            0.99
+          ]
+        }
+      },
+      {
+        "tag": "C57",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "350",
+          "n_values": [
+            1.0
+          ]
+        }
+      },
+      {
+        "tag": "C58",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "351",
+          "n_values": [
+            1.0
+          ]
+        }
+      },
+      {
+        "tag": "C59",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "360",
+          "n_values": [
+            1.0,
+            0.95
+          ]
+        }
+      },
+      {
+        "tag": "C60",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "361",
+          "n_values": [
+            1.0,
+            0.98
+          ]
+        }
+      },
+      {
+        "tag": "C61",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "362",
+          "n_values": [
+            0.99,
+            0.8
+          ]
+        }
+      },
+      {
+        "tag": "C62",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "363",
+          "n_values": [
+            0.98,
+            0.85
+          ]
+        }
+      },
+      {
+        "tag": "C63",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "W",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "370",
+          "n_values": [
+            0.98
+          ]
+        }
+      },
+      {
+        "tag": "C64",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 2,
+          "diff": "W",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "371",
+          "n_values": [
+            0.95,
+            0.85
+          ]
+        }
+      },
+      {
+        "tag": "C65",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.05,
+          "seed": "372",
+          "n_values": [
+            1.0
+          ]
+        }
+      },
+      {
+        "tag": "C66",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "380",
+          "n_values": [
+            0.98
+          ]
+        }
+      },
+      {
+        "tag": "C67",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.003,
+          "seed": "390",
+          "n_values": [
+            0.96
+          ]
+        }
+      },
+      {
+        "tag": "C68",
+        "category": "synthetic_rc_zarc",
+        "source": "D:/bmdrt_fit/reports/bench_cases_43_66_rc_zarc.csv",
+        "n_points": 61,
+        "truth": {
+          "K": 1,
+          "diff": "none",
+          "layout": "sep",
+          "noise": 0.01,
+          "seed": "391",
+          "n_values": [
+            0.96
+          ]
+        }
+      }
+    ],
+    "literature": [
+      {
+        "tag": "P-3branch",
+        "category": "literature_P",
+        "source": "lit_lib.P_CONFIGS",
+        "n_points": 45
+      },
+      {
+        "tag": "P-ads",
+        "category": "literature_P",
+        "source": "lit_lib.P_CONFIGS",
+        "n_points": 45
+      },
+      {
+        "tag": "P-4branch",
+        "category": "literature_P",
+        "source": "lit_lib.P_CONFIGS",
+        "n_points": 45
+      },
+      {
+        "tag": "N-nested2-Qb",
+        "category": "literature_NA",
+        "source": "fit_engine.MODELS (NA family)",
+        "n_points": 45
+      },
+      {
+        "tag": "N-nested2-R",
+        "category": "literature_NA",
+        "source": "fit_engine.MODELS (NA family)",
+        "n_points": 45
+      },
+      {
+        "tag": "N-nested1-W",
+        "category": "literature_NA",
+        "source": "fit_engine.MODELS (NA family)",
+        "n_points": 45
+      },
+      {
+        "tag": "N-nested1-Ws",
+        "category": "literature_NA",
+        "source": "fit_engine.MODELS (NA family)",
+        "n_points": 45
+      },
+      {
+        "tag": "N-nested1-Wo",
+        "category": "literature_NA",
+        "source": "fit_engine.MODELS (NA family)",
+        "n_points": 45
+      },
+      {
+        "tag": "T17_bmdrt_nested1",
+        "category": "literature_NA",
+        "source": "fit_engine.MODELS (NA family)",
+        "n_points": 45
+      }
+    ],
+    "real": [
+      {
+        "tag": "1",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "1.txt"
+      },
+      {
+        "tag": "MoO3-OER-0.8V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-OER-0.8V.xlsx"
+      },
+      {
+        "tag": "MoO3-OER-0.9V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-OER-0.9V.xlsx"
+      },
+      {
+        "tag": "MoO3-OER-1.0V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-OER-1.0V.xlsx"
+      },
+      {
+        "tag": "MoO3-OER-1.1V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-OER-1.1V.xlsx"
+      },
+      {
+        "tag": "MoO3-OER-1.2V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-OER-1.2V.xlsx"
+      },
+      {
+        "tag": "MoO3-OER-1.3V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-OER-1.3V.xlsx"
+      },
+      {
+        "tag": "MoO3-环氧化-1V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-环氧化-1V.xlsx"
+      },
+      {
+        "tag": "2EMC1-1_0005mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0005mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0005mA_clean",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 55,
+        "name": "2EMC1-1_0005mA_去1点.csv"
+      },
+      {
+        "tag": "2EMC1-1_0050mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0050mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0100mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0100mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0150mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0150mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0200mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0200mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0350mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0350mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0500mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0500mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0670mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0670mA.csv"
+      },
+      {
+        "tag": "2EMC1-1_0750mA",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 56,
+        "name": "2EMC1-1_0750mA.csv"
+      },
+      {
+        "tag": "MoO3-环氧化-0.7V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-环氧化-0.7V.xlsx"
+      },
+      {
+        "tag": "MoO3-环氧化-0.8V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-环氧化-0.8V.xlsx"
+      },
+      {
+        "tag": "MoO3-环氧化-0.9V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-环氧化-0.9V.xlsx"
+      },
+      {
+        "tag": "MoO3-环氧化-1.1V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-环氧化-1.1V.xlsx"
+      },
+      {
+        "tag": "MoO3-环氧化-1.2V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-环氧化-1.2V.xlsx"
+      },
+      {
+        "tag": "MoO3-环氧化-1.3V",
+        "category": "real",
+        "source": "C:/Users/chiyu/AppData/Local/ls_fit/workspace/state.json",
+        "n_points": 61,
+        "name": "MoO3-环氧化-1.3V.xlsx"
+      }
+    ]
+  },
+  "synthetic_rc_zarc": 26
+}

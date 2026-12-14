@@ -1,0 +1,129 @@
+{
+ "repo": "bmdrt_fit",
+ "production_source_commit": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
+ "verification_commit": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
+ "repository_head": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
+ "seed": 20261214,
+ "test_time": "2026-12-14T23:38:43",
+ "test_scope": "P8：生产策略落地验证（默认池/显式RC/自动降维/逐弧/参数映射/meta/面板/不可辨识）",
+ "adjudication_ref": "reports/P7_RC_POOL_ADJUDICATION_2026-12-14.md",
+ "elapsed_s": 35.5,
+ "n_pass": 19,
+ "n_total": 19,
+ "results": [
+  {
+   "section": "pool",
+   "check": "V 默认池含 V-K1-RC",
+   "pass_": true,
+   "detail": "n=18"
+  },
+  {
+   "section": "pool",
+   "check": "V 默认池含 V-K2-RC",
+   "pass_": true,
+   "detail": ""
+  },
+  {
+   "section": "pool",
+   "check": "V 默认池含 V-K1..K4-ZARC",
+   "pass_": true,
+   "detail": ""
+  },
+  {
+   "section": "pool",
+   "check": "VX 池含 RC（随 V 扫描）",
+   "pass_": true,
+   "detail": "n=54"
+  },
+  {
+   "section": "explicit",
+   "check": "显式 V-K1-RC 可单独拟合",
+   "pass_": true,
+   "detail": "n_fits=1"
+  },
+  {
+   "section": "auto_reduce",
+   "check": "n=1.0 真RC谱 → chosen 为 RC 型",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC"
+  },
+  {
+   "section": "auto_reduce",
+   "check": "n=0.94 → 保留 ZARC（不降维）",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC"
+  },
+  {
+   "section": "auto_reduce",
+   "check": "降维钩子拒绝 X 候选",
+   "pass_": true,
+   "detail": ""
+  },
+  {
+   "section": "multi_arc",
+   "check": "K=2 逐弧资格：合格弧0通过",
+   "pass_": true,
+   "detail": "passed=True"
+  },
+  {
+   "section": "multi_arc",
+   "check": "K=2 逐弧资格：不合格弧1拒绝",
+   "pass_": true,
+   "detail": "passed=False"
+  },
+  {
+   "section": "multi_arc",
+   "check": "K=2 全弧检查：含不合格弧则拒绝",
+   "pass_": true,
+   "detail": "passed=False"
+  },
+  {
+   "section": "param_map",
+   "check": "V-K1-RC 已注册且有参数契约",
+   "pass_": true,
+   "detail": "params=['Rs', 'R1', 'C1']"
+  },
+  {
+   "section": "param_map",
+   "check": "RC 参数数 < ZARC 参数数（降维减参）",
+   "pass_": true,
+   "detail": "rc=3 zarc=4"
+  },
+  {
+   "section": "meta",
+   "check": "chosen result_meta 含 circuit_spec/K",
+   "pass_": true,
+   "detail": "spec=R + (R|C) K=1"
+  },
+  {
+   "section": "meta",
+   "check": "chosen result_meta 含 source_commit",
+   "pass_": true,
+   "detail": "sc=75a707b2d4888e7d7600025f7230ddc001a3b65f"
+  },
+  {
+   "section": "meta",
+   "check": "_canonical_params 剥离 source_commit",
+   "pass_": true,
+   "detail": "keys=['Rs', 'R1', 'Q1', 'n1']"
+  },
+  {
+   "section": "meta",
+   "check": "_canonical_params 剥离 spec",
+   "pass_": true,
+   "detail": "keys=['Rs', 'R1', 'Q1', 'n1']"
+  },
+  {
+   "section": "panel",
+   "check": "X 候选 result_meta 含 topology/special_arc",
+   "pass_": true,
+   "detail": "topo=PALL sp=2"
+  },
+  {
+   "section": "unidentifiable",
+   "check": "n=0.98 灰区行为已记录（现状）",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC reason=BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=0.9804≥0.98），降维待 ΔBIC/RWP 证据判定；C4 剪枝跳过 K3（无扩散）、K4 has_ambiguity_marker=False"
+  }
+ ]
+}

@@ -1,0 +1,218 @@
+{
+ "repo": "bmdrt_fit",
+ "production_source_commit": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
+ "verification_commit": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
+ "repository_head": "75a707b2d4888e7d7600025f7230ddc001a3b65f",
+ "seed": 20261214,
+ "test_time": "2026-12-14T23:13:05",
+ "test_scope": "P5：RC/ZARC 识别判据（资格检查/三段式判决/n扫描/多弧/负对照）",
+ "criteria": {
+  "inline_decide": "n>0.97 & ΔBIC<6",
+  "two_layer": "n>0.99 + BIC/RSS 三层判决",
+  "note": "两套阈值并存；本轮只记录行为，不改生产阈值"
+ },
+ "n_scan": [
+  {
+   "n_true": 0.94,
+   "chosen": "V-K1-ZARC",
+   "fitted_n": 0.9417521793674963,
+   "n_fitted_zarc": 0.9417521793674963,
+   "dbic_rc_minus_zarc": 93.748,
+   "inline_condition_A": false,
+   "reduction_hook_B_accepted": null,
+   "inline_path_triggered": false,
+   "reduced_final": false,
+   "reason": "BIC 最优且通过可用门；C4 剪枝跳过 K3（无扩散）、K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K3（RSER·W）、K4（W）、K4（PALL·W）、K4（QSER·W）、K4（RSER·W）、K3（Wo",
+   "winner": "V-K1-ZARC"
+  },
+  {
+   "n_true": 0.96,
+   "chosen": "V-K1-ZARC",
+   "fitted_n": 0.9584473825701314,
+   "n_fitted_zarc": 0.9584473825701314,
+   "dbic_rc_minus_zarc": 43.292,
+   "inline_condition_A": false,
+   "reduction_hook_B_accepted": null,
+   "inline_path_triggered": false,
+   "reduced_final": false,
+   "reason": "BIC 最优且通过可用门；C4 剪枝跳过 K3（无扩散）、K4（无扩散）、K3（PALL·W）、K3（QSER·W）、K3（RSER·W）、K4（W）、K4（PALL·W）、K4（QSER·W）、K4（RSER·W）、K3（Wo）、K3（P",
+   "winner": "V-K1-ZARC"
+  },
+  {
+   "n_true": 0.97,
+   "chosen": "V-K1-ZARC",
+   "fitted_n": 0.9651002438101227,
+   "n_fitted_zarc": 0.9651002438101227,
+   "dbic_rc_minus_zarc": 28.683,
+   "inline_condition_A": false,
+   "reduction_hook_B_accepted": null,
+   "inline_path_triggered": false,
+   "reduced_final": false,
+   "reason": "BIC 最优且通过可用门；C4 剪枝跳过 K3（无扩散）、K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K3（RSER·W）、K4（W）、K4（PALL·W）、K4（QSER·W）、K4（RSER·W）、K3（Wo",
+   "winner": "V-K1-ZARC"
+  },
+  {
+   "n_true": 0.98,
+   "chosen": "V-K1-RC",
+   "fitted_n": null,
+   "n_fitted_zarc": 0.9851302116078384,
+   "dbic_rc_minus_zarc": 2.062,
+   "inline_condition_A": true,
+   "reduction_hook_B_accepted": null,
+   "inline_path_triggered": true,
+   "reduced_final": true,
+   "reason": "ZARC→RC 降维（n=0.9851>0.97，ΔBIC=2.1<6）；BIC 近优集合内简约优先（V-K1-ZARC 与可用最优 X-QSER-K1-ZARC-W ΔBIC=0.1<6）；告警：CPE 指数接近理想电容（n=0.9851",
+   "winner": "X-QSER-K1-ZARC-W"
+  },
+  {
+   "n_true": 0.99,
+   "chosen": "V-K1-RC",
+   "fitted_n": null,
+   "n_fitted_zarc": 0.9872019634015882,
+   "dbic_rc_minus_zarc": 3.624,
+   "inline_condition_A": true,
+   "reduction_hook_B_accepted": null,
+   "inline_path_triggered": true,
+   "reduced_final": true,
+   "reason": "ZARC→RC 降维（n=0.9872>0.97，ΔBIC=3.6<6）；BIC 近优集合内简约优先（V-K1-ZARC 与可用最优 X-QSER-K1-ZARC-W ΔBIC=1.1<6）；告警：CPE 指数接近理想电容（n=0.9872",
+   "winner": "X-QSER-K1-ZARC-W"
+  },
+  {
+   "n_true": 1.0,
+   "chosen": "V-K1-RC",
+   "fitted_n": null,
+   "n_fitted_zarc": 0.9999999999999999,
+   "dbic_rc_minus_zarc": -4.407,
+   "inline_condition_A": true,
+   "reduction_hook_B_accepted": false,
+   "inline_path_triggered": false,
+   "reduced_final": true,
+   "reason": "BIC 最优且通过可用门；C4 剪枝跳过 K3（无扩散）、K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K3（RSER·W）、K4（W）、K4（PALL·W）、K4（QSER·W）、K4（RSER·W）、K3（Wo",
+   "winner": "V-K1-RC"
+  }
+ ],
+ "multi_arc": {
+  "chosen": "V-K2-RC-ZARC",
+  "reduction": false,
+  "reason": "ZARC→RC 降维（parsimony_accepted）；BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=0.9945≥0.98），降维待 ΔBIC/RWP 证据判定；R2 标准误 "
+ },
+ "elapsed_s": 233.1,
+ "n_pass": 19,
+ "n_total": 19,
+ "results": [
+  {
+   "section": "eligibility",
+   "check": "n=0.94 资格检查（阈值0.99）",
+   "pass_": true,
+   "detail": "passed=False expect=False reason=降维资格检查失败：1 个 n 值 ≤ 0.99 (min=0.940000, max=0.940000)"
+  },
+  {
+   "section": "eligibility",
+   "check": "n=0.96 资格检查（阈值0.99）",
+   "pass_": true,
+   "detail": "passed=False expect=False reason=降维资格检查失败：1 个 n 值 ≤ 0.99 (min=0.960000, max=0.960000)"
+  },
+  {
+   "section": "eligibility",
+   "check": "n=0.97 资格检查（阈值0.99）",
+   "pass_": true,
+   "detail": "passed=False expect=False reason=降维资格检查失败：1 个 n 值 ≤ 0.99 (min=0.970000, max=0.970000)"
+  },
+  {
+   "section": "eligibility",
+   "check": "n=0.98 资格检查（阈值0.99）",
+   "pass_": true,
+   "detail": "passed=False expect=False reason=降维资格检查失败：1 个 n 值 ≤ 0.99 (min=0.980000, max=0.980000)"
+  },
+  {
+   "section": "eligibility",
+   "check": "n=0.99 资格检查（阈值0.99）",
+   "pass_": true,
+   "detail": "passed=False expect=False reason=降维资格检查失败：1 个 n 值 ≤ 0.99 (min=0.990000, max=0.990000)"
+  },
+  {
+   "section": "eligibility",
+   "check": "n=0.995 资格检查（阈值0.99）",
+   "pass_": true,
+   "detail": "passed=True expect=True reason=降维资格检查通过：所有 n 值 > 0.99 (min=0.995000)"
+  },
+  {
+   "section": "eligibility",
+   "check": "n=1.0 资格检查（阈值0.99）",
+   "pass_": true,
+   "detail": "passed=True expect=True reason=降维资格检查通过：所有 n 值 > 0.99 (min=1.000000)"
+  },
+  {
+   "section": "eligibility",
+   "check": "逐弧降维：只检查目标弧（n=[0.85,0.995,0.90] 目标弧1）",
+   "pass_": true,
+   "detail": "passed=True targets=[1]"
+  },
+  {
+   "section": "eligibility",
+   "check": "逐弧降维：目标弧不合格则拒绝",
+   "pass_": true,
+   "detail": "passed=False"
+  },
+  {
+   "section": "decision",
+   "check": "ΔBIC=-10 强支持RC",
+   "pass_": true,
+   "detail": "final=accept expect=accept reason=统计证据支持 RC (ΔBIC=-10.00 < -6.0)；降维资格检查通过"
+  },
+  {
+   "section": "decision",
+   "check": "ΔBIC=+10 支持ZARC",
+   "pass_": true,
+   "detail": "final=reject expect=reject reason=统计证据支持 ZARC (ΔBIC=10.00 > 6.0)"
+  },
+  {
+   "section": "decision",
+   "check": "ΔBIC=0 不明确但资格通过",
+   "pass_": true,
+   "detail": "final=accept expect=accept reason=BIC 证据不明确 (ΔBIC=0.00)；简约性判决通过（降维资格检查已通过）"
+  },
+  {
+   "section": "decision",
+   "check": "ΔBIC=-10 但 n=0.98 资格拒绝",
+   "pass_": true,
+   "detail": "final=reject expect=reject reason=统计证据支持 RC (ΔBIC=-10.00 < -6.0)；但降维资格检查失败：降维资格检查失败：1 个 n 值 ≤ 0.99 (min="
+  },
+  {
+   "section": "scan",
+   "check": "n_true=0.98 近理想CPE降维行为已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC inlineA=True hookB=None inline_trigger=True fitted_n=0.9851302116078384 ΔBIC=2.062"
+  },
+  {
+   "section": "scan",
+   "check": "n_true=0.99 近理想CPE降维行为已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC inlineA=True hookB=None inline_trigger=True fitted_n=0.9872019634015882 ΔBIC=3.624"
+  },
+  {
+   "section": "scan",
+   "check": "真RC（n=1.0）降维行为已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC hookB=False reason=BIC 最优且通过可用门；C4 剪枝跳过 K3（无扩散）、K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSE"
+  },
+  {
+   "section": "multi_arc",
+   "check": "多弧场景降维钩子未接受（记录）",
+   "pass_": true,
+   "detail": "chosen=V-K2-RC-ZARC reduction=None"
+  },
+  {
+   "section": "negative",
+   "check": "负对照：n=0.5 资格检查必须拒绝",
+   "pass_": true,
+   "detail": "passed=False"
+  },
+  {
+   "section": "negative",
+   "check": "负对照：n=0.5 即使 BIC 强支持也拒绝",
+   "pass_": true,
+   "detail": "final=reject"
+  }
+ ]
+}
