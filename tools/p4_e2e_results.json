@@ -1,0 +1,1052 @@
+{
+ "repo": "bmdrt_fit",
+ "commit": "5b654c8ee9537b72def4425731bd7d655322ba5a",
+ "seed": 20261214,
+ "budget": {
+  "struct_n_starts": 2,
+  "compete_n_starts": 2,
+  "vx_n_starts": 2,
+  "auto": false
+ },
+ "input_hash": "8af4892c9c241dd8",
+ "elapsed_s": 296.0,
+ "n_pass": 105,
+ "n_total": 105,
+ "struct": [
+  {
+   "model": "V-K1-ZARC",
+   "rwp": 1.1102,
+   "param_err_max": 0.0054,
+   "finite": true,
+   "n_fits": 2
+  },
+  {
+   "model": "V-K1-ZARC-W",
+   "rwp": 0.94,
+   "param_err_max": 0.0424,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K1-ZARC-Ws",
+   "rwp": 1.1031,
+   "param_err_max": 0.0819,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K1-ZARC-Wo",
+   "rwp": 0.8354,
+   "param_err_max": 0.2739,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K2-ZARC",
+   "rwp": 1.0293,
+   "param_err_max": 1.3957,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K2-ZARC-W",
+   "rwp": 0.9355,
+   "param_err_max": 0.1359,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K2-ZARC-Ws",
+   "rwp": 0.7398,
+   "param_err_max": 8.8593,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K2-ZARC-Wo",
+   "rwp": 1.1617,
+   "param_err_max": 1.766,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K4-ZARC",
+   "rwp": 1.013,
+   "param_err_max": 1.3719,
+   "finite": true,
+   "n_fits": 2
+  },
+  {
+   "model": "V-K4-ZARC-W",
+   "rwp": 1.0143,
+   "param_err_max": 50.0948,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K4-ZARC-Ws",
+   "rwp": 0.9572,
+   "param_err_max": 30.3763,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "V-K4-ZARC-Wo",
+   "rwp": 1.0079,
+   "param_err_max": 8.1684,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K1-ZARC-W",
+   "rwp": 0.9474,
+   "param_err_max": 1.0991,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K1-ZARC-Ws",
+   "rwp": 0.7638,
+   "param_err_max": 0.3091,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K1-ZARC-Wo",
+   "rwp": 2.3723,
+   "param_err_max": 29363.136,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K2-ZARC-W",
+   "rwp": 0.8942,
+   "param_err_max": 0.7929,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K2-ZARC-Ws",
+   "rwp": 0.947,
+   "param_err_max": 7.2934,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K2-ZARC-Wo",
+   "rwp": 0.8714,
+   "param_err_max": 7.9234,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K4-ZARC-W",
+   "rwp": 0.9606,
+   "param_err_max": 5.7901,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K4-ZARC-Ws",
+   "rwp": 0.8756,
+   "param_err_max": 141.4156,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-PALL-K4-ZARC-Wo",
+   "rwp": 0.8327,
+   "param_err_max": 31.3677,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K1-ZARC-W",
+   "rwp": 1.1549,
+   "param_err_max": 0.1961,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K1-ZARC-Ws",
+   "rwp": 0.9847,
+   "param_err_max": 46.447,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K1-ZARC-Wo",
+   "rwp": 1.2137,
+   "param_err_max": 27.6562,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K2-ZARC-W",
+   "rwp": 0.78,
+   "param_err_max": 0.5627,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K2-ZARC-Ws",
+   "rwp": 0.8694,
+   "param_err_max": 306.7979,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K2-ZARC-Wo",
+   "rwp": 1.0126,
+   "param_err_max": 7.8803,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K4-ZARC-W",
+   "rwp": 0.8413,
+   "param_err_max": 1.0,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K4-ZARC-Ws",
+   "rwp": 0.8765,
+   "param_err_max": 9999999.0,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-QSER-K4-ZARC-Wo",
+   "rwp": 1.0775,
+   "param_err_max": 387.0204,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K1-ZARC-W",
+   "rwp": 0.8883,
+   "param_err_max": 0.0613,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K1-ZARC-Ws",
+   "rwp": 0.9635,
+   "param_err_max": 0.2181,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K1-ZARC-Wo",
+   "rwp": 1.0145,
+   "param_err_max": 0.4169,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K2-ZARC-W",
+   "rwp": 1.0134,
+   "param_err_max": 0.1554,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K2-ZARC-Ws",
+   "rwp": 1.0239,
+   "param_err_max": 15.7468,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K2-ZARC-Wo",
+   "rwp": 0.7862,
+   "param_err_max": 6.8255,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K4-ZARC-W",
+   "rwp": 0.8774,
+   "param_err_max": 1.915,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K4-ZARC-Ws",
+   "rwp": 0.8452,
+   "param_err_max": 39.2863,
+   "finite": true,
+   "n_fits": 1
+  },
+  {
+   "model": "X-RSER-K4-ZARC-Wo",
+   "rwp": 0.9165,
+   "param_err_max": 4800.0581,
+   "finite": true,
+   "n_fits": 1
+  }
+ ],
+ "compete": [
+  {
+   "truth": "V-K2-ZARC-W",
+   "pool": "VX",
+   "chosen": "V-K1-ZARC",
+   "winner": "V-K1-ZARC",
+   "adopt": null,
+   "dbic": null,
+   "rwp_chosen": 7.099,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-PALL-K2-ZARC-W",
+   "pool": "VX",
+   "chosen": "V-K1-ZARC",
+   "winner": "V-K1-ZARC",
+   "adopt": null,
+   "dbic": null,
+   "rwp_chosen": 3.592,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-QSER-K2-ZARC-W",
+   "pool": "VX",
+   "chosen": "V-K1-ZARC",
+   "winner": "V-K1-ZARC",
+   "adopt": null,
+   "dbic": null,
+   "rwp_chosen": 1.69,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-RSER-K2-ZARC-W",
+   "pool": "VX",
+   "chosen": "V-K1-ZARC",
+   "winner": "V-K1-ZARC",
+   "adopt": null,
+   "dbic": null,
+   "rwp_chosen": 8.503,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "V-K2-ZARC",
+   "pool": "VX",
+   "chosen": "V-K1-ZARC",
+   "winner": "V-K1-ZARC",
+   "adopt": null,
+   "dbic": null,
+   "rwp_chosen": 2.078,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-PALL-K1-ZARC-W",
+   "pool": "VX",
+   "chosen": "V-K1-ZARC",
+   "winner": "V-K1-ZARC",
+   "adopt": null,
+   "dbic": null,
+   "rwp_chosen": 2.127,
+   "truth_in_fits": true
+  }
+ ],
+ "truth_recovery": [
+  {
+   "truth": "V-K2-ZARC-W",
+   "chosen": "V-K1-ZARC",
+   "chosen_is_truth": false,
+   "chosen_better_than_truth": false,
+   "rwp_chosen": 7.099,
+   "rwp_truth": 1.28,
+   "param_recovery_max_err": null,
+   "adopt_ok": null,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-PALL-K2-ZARC-W",
+   "chosen": "V-K1-ZARC",
+   "chosen_is_truth": false,
+   "chosen_better_than_truth": false,
+   "rwp_chosen": 3.592,
+   "rwp_truth": 2.52,
+   "param_recovery_max_err": null,
+   "adopt_ok": null,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-QSER-K2-ZARC-W",
+   "chosen": "V-K1-ZARC",
+   "chosen_is_truth": false,
+   "chosen_better_than_truth": true,
+   "rwp_chosen": 1.69,
+   "rwp_truth": 1.634,
+   "param_recovery_max_err": null,
+   "adopt_ok": null,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-RSER-K2-ZARC-W",
+   "chosen": "V-K1-ZARC",
+   "chosen_is_truth": false,
+   "chosen_better_than_truth": false,
+   "rwp_chosen": 8.503,
+   "rwp_truth": 2.241,
+   "param_recovery_max_err": null,
+   "adopt_ok": null,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "V-K2-ZARC",
+   "chosen": "V-K1-ZARC",
+   "chosen_is_truth": false,
+   "chosen_better_than_truth": false,
+   "rwp_chosen": 2.078,
+   "rwp_truth": 1.463,
+   "param_recovery_max_err": null,
+   "adopt_ok": null,
+   "truth_in_fits": true
+  },
+  {
+   "truth": "X-PALL-K1-ZARC-W",
+   "chosen": "V-K1-ZARC",
+   "chosen_is_truth": false,
+   "chosen_better_than_truth": true,
+   "rwp_chosen": 2.127,
+   "rwp_truth": 2.127,
+   "param_recovery_max_err": null,
+   "adopt_ok": null,
+   "truth_in_fits": true
+  }
+ ],
+ "results": [
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.110"
+  },
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.110"
+  },
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.940"
+  },
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.940"
+  },
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.103"
+  },
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.103"
+  },
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.835"
+  },
+  {
+   "section": "struct",
+   "check": "V-K1-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.835"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.029"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.029"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.935"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.935"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.740"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.740"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.162"
+  },
+  {
+   "section": "struct",
+   "check": "V-K2-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.162"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.013"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.013"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.014"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.014"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.957"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.957"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.008"
+  },
+  {
+   "section": "struct",
+   "check": "V-K4-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.008"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K1-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.947"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K1-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.947"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K1-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.764"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K1-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.764"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K1-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=2.372"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K1-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=2.372"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K2-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.894"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K2-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.894"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K2-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.947"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K2-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.947"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K2-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.871"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K2-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.871"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K4-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.961"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K4-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.961"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K4-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.876"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K4-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.876"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K4-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.833"
+  },
+  {
+   "section": "struct",
+   "check": "X-PALL-K4-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.833"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K1-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.155"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K1-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.155"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K1-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.985"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K1-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.985"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K1-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.214"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K1-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.214"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K2-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.780"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K2-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.780"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K2-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.869"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K2-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.869"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K2-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.013"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K2-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.013"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K4-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.841"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K4-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.841"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K4-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.876"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K4-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.876"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K4-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.078"
+  },
+  {
+   "section": "struct",
+   "check": "X-QSER-K4-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.078"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K1-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.888"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K1-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.888"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K1-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.964"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K1-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.964"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K1-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.014"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K1-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.014"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K2-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.013"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K2-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.013"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K2-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=1.024"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K2-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=1.024"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K2-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.786"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K2-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.786"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K4-ZARC-W 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.877"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K4-ZARC-W 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.877"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K4-ZARC-Ws 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.845"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K4-ZARC-Ws 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.845"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K4-ZARC-Wo 真实拟合无异常",
+   "pass_": true,
+   "detail": "rwp=0.916"
+  },
+  {
+   "section": "struct",
+   "check": "X-RSER-K4-ZARC-Wo 参数索引无错位（Rwp<5%）",
+   "pass_": true,
+   "detail": "rwp=0.916"
+  },
+  {
+   "section": "compete",
+   "check": "V-K2-ZARC-W 真值模型在池内",
+   "pass_": true,
+   "detail": "n_fits=54"
+  },
+  {
+   "section": "compete",
+   "check": "V-K2-ZARC-W chosen 有值",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC dbic=None"
+  },
+  {
+   "section": "compete",
+   "check": "V-K2-ZARC-W chosen BIC 在合理区间",
+   "pass_": true,
+   "detail": "bic_chosen=-551.8 pool_best=-711.5"
+  },
+  {
+   "section": "compete",
+   "check": "X-PALL-K2-ZARC-W 真值模型在池内",
+   "pass_": true,
+   "detail": "n_fits=54"
+  },
+  {
+   "section": "compete",
+   "check": "X-PALL-K2-ZARC-W chosen 有值",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC dbic=None"
+  },
+  {
+   "section": "compete",
+   "check": "X-PALL-K2-ZARC-W chosen BIC 在合理区间",
+   "pass_": true,
+   "detail": "bic_chosen=-617.0 pool_best=-652.5"
+  },
+  {
+   "section": "compete",
+   "check": "X-QSER-K2-ZARC-W 真值模型在池内",
+   "pass_": true,
+   "detail": "n_fits=54"
+  },
+  {
+   "section": "compete",
+   "check": "X-QSER-K2-ZARC-W chosen 有值",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC dbic=None"
+  },
+  {
+   "section": "compete",
+   "check": "X-QSER-K2-ZARC-W chosen BIC 在合理区间",
+   "pass_": true,
+   "detail": "bic_chosen=-690.9 pool_best=-690.9"
+  },
+  {
+   "section": "compete",
+   "check": "X-RSER-K2-ZARC-W 真值模型在池内",
+   "pass_": true,
+   "detail": "n_fits=54"
+  },
+  {
+   "section": "compete",
+   "check": "X-RSER-K2-ZARC-W chosen 有值",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC dbic=None"
+  },
+  {
+   "section": "compete",
+   "check": "X-RSER-K2-ZARC-W chosen BIC 在合理区间",
+   "pass_": true,
+   "detail": "bic_chosen=-500.0 pool_best=-700.3"
+  },
+  {
+   "section": "compete",
+   "check": "V-K2-ZARC 真值模型在池内",
+   "pass_": true,
+   "detail": "n_fits=54"
+  },
+  {
+   "section": "compete",
+   "check": "V-K2-ZARC chosen 有值",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC dbic=None"
+  },
+  {
+   "section": "compete",
+   "check": "V-K2-ZARC chosen BIC 在合理区间",
+   "pass_": true,
+   "detail": "bic_chosen=-676.6 pool_best=-702.2"
+  },
+  {
+   "section": "compete",
+   "check": "X-PALL-K1-ZARC-W 真值模型在池内",
+   "pass_": true,
+   "detail": "n_fits=54"
+  },
+  {
+   "section": "compete",
+   "check": "X-PALL-K1-ZARC-W chosen 有值",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC dbic=None"
+  },
+  {
+   "section": "compete",
+   "check": "X-PALL-K1-ZARC-W chosen BIC 在合理区间",
+   "pass_": true,
+   "detail": "bic_chosen=-667.4 pool_best=-667.4"
+  },
+  {
+   "section": "compete",
+   "check": "挑战案例歧义记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC（弱扩散 PALL 与 QSER/V 近等价属预期，不判 FAIL）"
+  },
+  {
+   "section": "recovery",
+   "check": "V-K2-ZARC-W chosen 与真值关系已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC truth=V-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=False"
+  },
+  {
+   "section": "recovery",
+   "check": "X-PALL-K2-ZARC-W chosen 与真值关系已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC truth=X-PALL-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=False"
+  },
+  {
+   "section": "recovery",
+   "check": "X-QSER-K2-ZARC-W chosen 与真值关系已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC truth=X-QSER-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True"
+  },
+  {
+   "section": "recovery",
+   "check": "X-RSER-K2-ZARC-W chosen 与真值关系已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC truth=X-RSER-K2-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=False"
+  },
+  {
+   "section": "recovery",
+   "check": "V-K2-ZARC chosen 与真值关系已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC truth=V-K2-ZARC adopt=None chosen_is_truth=False chosen_better_than_truth=False"
+  },
+  {
+   "section": "recovery",
+   "check": "X-PALL-K1-ZARC-W chosen 与真值关系已记录",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC truth=X-PALL-K1-ZARC-W adopt=None chosen_is_truth=False chosen_better_than_truth=True"
+  },
+  {
+   "section": "decision",
+   "check": "降维钩子拒绝 X chosen（生产函数返回 None）",
+   "pass_": true,
+   "detail": ""
+  },
+  {
+   "section": "decision",
+   "check": "chosen result_meta 含 topology/K/spec",
+   "pass_": true,
+   "detail": "spec=R + (R|Q) + ((R|Q)|W) K=2"
+  }
+ ]
+}
