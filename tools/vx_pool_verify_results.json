@@ -1,12 +1,12 @@
 {
  "repo": "bmdrt_fit",
- "commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
+ "commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
  "seed": 20261214,
  "n_starts": 2,
  "input_hash": "abf7f9fa354512a1",
- "elapsed_s": 63.3,
- "n_pass": 86,
- "n_total": 86,
+ "elapsed_s": 62.5,
+ "n_pass": 113,
+ "n_total": 113,
  "results": [
   {
    "section": "pool",
@@ -421,6 +421,168 @@
    "check": "X K1 QSER != RSER（拓扑不可互替）",
    "pass_": true,
    "detail": "rel=9.211e-01"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K1-ZARC vs X-PALL-K1-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=1.602e-08 limits=['1.60e-05', '1.60e-08']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K1-ZARC vs X-PALL-K1-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=1.595e-08 limits=['1.59e-05', '1.59e-08']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K1-ZARC vs X-QSER-K1-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=6.847e-11 limits=['6.85e-09', '6.85e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K1-ZARC vs X-QSER-K1-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=6.847e-11 limits=['6.85e-09', '6.85e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K1-ZARC vs X-RSER-K1-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=5.537e-10 limits=['5.54e-08', '5.54e-10']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K1-ZARC vs X-RSER-K1-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=8.817e-09 limits=['8.82e-07', '8.82e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K2-ZARC vs X-PALL-K2-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=8.767e-09 limits=['8.77e-06', '8.77e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K2-ZARC vs X-PALL-K2-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=8.770e-09 limits=['8.77e-06', '8.77e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K2-ZARC vs X-QSER-K2-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=5.189e-11 limits=['5.19e-09', '5.19e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K2-ZARC vs X-QSER-K2-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=5.189e-11 limits=['5.19e-09', '5.19e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K2-ZARC vs X-RSER-K2-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=3.883e-10 limits=['3.88e-08', '3.88e-10']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K2-ZARC vs X-RSER-K2-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=6.184e-09 limits=['6.18e-07', '6.18e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K3-ZARC vs X-PALL-K3-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=5.777e-09 limits=['5.78e-06', '5.78e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K3-ZARC vs X-PALL-K3-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=5.777e-09 limits=['5.78e-06', '5.78e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K3-ZARC vs X-QSER-K3-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=4.275e-11 limits=['4.27e-09', '4.27e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K3-ZARC vs X-QSER-K3-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=4.275e-11 limits=['4.27e-09', '4.27e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K3-ZARC vs X-RSER-K3-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=3.125e-10 limits=['3.13e-08', '3.13e-10']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K3-ZARC vs X-RSER-K3-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=4.977e-09 limits=['4.98e-07', '4.98e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K4-ZARC vs X-PALL-K4-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=4.199e-09 limits=['4.20e-06', '4.20e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K4-ZARC vs X-PALL-K4-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=4.199e-09 limits=['4.20e-06', '4.20e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K4-ZARC vs X-QSER-K4-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=3.695e-11 limits=['3.69e-09', '3.69e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K4-ZARC vs X-QSER-K4-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=3.695e-11 limits=['3.69e-09', '3.69e-11']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K4-ZARC vs X-RSER-K4-ZARC-Ws 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=2.684e-10 limits=['2.68e-08', '2.68e-10']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "V-K4-ZARC vs X-RSER-K4-ZARC-Wo 无扩散极限等价（公式级）",
+   "pass_": true,
+   "detail": "rel=4.275e-09 limits=['4.27e-07', '4.27e-09']"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "负对照：X-PALL-K1-ZARC-Ws 有限扩散参数下 != V-K1-ZARC",
+   "pass_": true,
+   "detail": "rel=3.872e-01"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "负对照：X-QSER-K1-ZARC-Ws 有限扩散参数下 != V-K1-ZARC",
+   "pass_": true,
+   "detail": "rel=6.406e-02"
+  },
+  {
+   "section": "equiv_wswo",
+   "check": "负对照：X-RSER-K1-ZARC-Wo 有限扩散参数下 != V-K1-ZARC",
+   "pass_": true,
+   "detail": "rel=7.979e+00"
   },
   {
    "section": "identify",

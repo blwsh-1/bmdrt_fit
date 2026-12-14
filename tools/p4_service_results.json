@@ -1,17 +1,20 @@
 {
  "repo": "bmdrt_fit",
- "commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
+ "production_source_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
+ "verification_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
+ "repository_head": "62e386321ab021b6a52d39e3817b82851259dbd9",
  "seed": 20261214,
- "verification_commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
+ "test_time": "2026-12-14T21:46:49",
+ "test_scope": "P4 服务级：真实 server.py HTTP 端到端（导入→拟合→结果→电路图→导出）",
  "budget": {
   "n_starts": 2,
   "pool": "VX",
   "auto": true
  },
  "input_hash": "3bdc83641c4638c2",
- "elapsed_s": 85.0,
- "n_pass": 33,
- "n_total": 33,
+ "elapsed_s": 173.7,
+ "n_pass": 41,
+ "n_total": 41,
  "results": [
   {
    "section": "service",
@@ -35,7 +38,7 @@
    "section": "service",
    "check": "提交 VX 拟合任务（auto=True）",
    "pass_": true,
-   "detail": "{'ok': True, 'id': '3fc1a16e'}"
+   "detail": "{'ok': True, 'id': '819c204c'}"
   },
   {
    "section": "service",
@@ -171,6 +174,54 @@
   },
   {
    "section": "service",
+   "check": "P4-V-K2-W [链7] 服务 chosen 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_chosen=X-RSER-K1-ZARC-W eng_chosen=X-RSER-K1-ZARC-W"
+  },
+  {
+   "section": "service",
+   "check": "P4-V-K2-W [链7] 服务 winner 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_winner=X-RSER-K1-ZARC-W eng_winner=X-RSER-K1-ZARC-W"
+  },
+  {
+   "section": "service",
+   "check": "P4-PALL-K2-W [链7] 服务 chosen 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_chosen=V-K1-RC eng_chosen=V-K1-RC"
+  },
+  {
+   "section": "service",
+   "check": "P4-PALL-K2-W [链7] 服务 winner 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_winner=V-K1-RC eng_winner=V-K1-RC"
+  },
+  {
+   "section": "service",
+   "check": "P4-QSER-K2-W [链7] 服务 chosen 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_chosen=X-QSER-K1-ZARC-W eng_chosen=X-QSER-K1-ZARC-W"
+  },
+  {
+   "section": "service",
+   "check": "P4-QSER-K2-W [链7] 服务 winner 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_winner=X-QSER-K1-ZARC-W eng_winner=X-QSER-K1-ZARC-W"
+  },
+  {
+   "section": "service",
+   "check": "P4-RSER-K2-W [链7] 服务 chosen 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_chosen=V-K1-RC eng_chosen=V-K1-RC"
+  },
+  {
+   "section": "service",
+   "check": "P4-RSER-K2-W [链7] 服务 winner 与引擎决策一致",
+   "pass_": true,
+   "detail": "svc_winner=V-K1-RC eng_winner=V-K1-RC"
+  },
+  {
+   "section": "service",
    "check": "候选页含 X 候选",
    "pass_": true,
    "detail": "keys=['ok', 'id', 'name', 'potential_V', 'reason', 'rows']"
@@ -197,7 +248,7 @@
    "section": "service",
    "check": "summary+params xlsx 生成",
    "pass_": true,
-   "detail": "37738 bytes"
+   "detail": "37739 bytes"
   },
   {
    "section": "service",

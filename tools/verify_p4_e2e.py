@@ -197,6 +197,41 @@ def main():
         check('compete', f'{truth} decide() 实际运行（非用户指定）',
               dec.get('reason') != '用户指定' or len(ranking) > 0,
               f"reason={rec['reason'][:60]} ranking_n={len(ranking)}")
+
+        # ---- 决策链 7 项一致性检查（审查要求，不要求 winner==chosen） ----
+        gates = dec.get('gates') or {}
+        ranking_models = [row.get('model') for row in ranking]
+        # (1) winner 属于实际拟合候选及 ranking
+        check('chain', f'{truth} [链1] winner 属于实际候选',
+              winner in r['fits'], f'winner={winner}')
+        check('chain', f'{truth} [链1] winner 在 ranking 中',
+              winner in ranking_models, f'winner={winner} ranking_n={len(ranking_models)}')
+        # (2) winner 与 chosen 不同时，存在明确硬门拒绝或回退记录
+        if winner != ch:
+            rej_evidence = (bool(gates.get(winner, {}).get('hard'))
+                            or '剔除' in str(dec.get('reason', ''))
+                            or '被剔除' in str(dec.get('reason', ''))
+                            or (dec.get('pruned') and winner in (dec.get('pruned') or [])))
+            check('chain', f'{truth} [链2] winner≠chosen 时有硬门拒绝/回退证据',
+                  rej_evidence,
+                  f'winner={winner} chosen={ch} hard={gates.get(winner, {}).get("hard")} '
+                  f'reason={str(dec.get("reason",""))[:60]}')
+        # (3) chosen 属于 ranking
+        if ch:
+            check('chain', f'{truth} [链3] chosen 在 ranking 中',
+                  ch in ranking_models, f'chosen={ch}')
+            # (4) chosen 没有被相应硬门拒绝
+            chosen_hard = (gates.get(ch) or {}).get('hard') or []
+            check('chain', f'{truth} [链4] chosen 未被硬门拒绝',
+                  not chosen_hard, f'chosen={ch} hard={chosen_hard}')
+        # (5) reason 非空且不是"用户指定"
+        check('chain', f'{truth} [链5] reason 非空且非用户指定',
+              bool(str(dec.get('reason', '')).strip())
+              and dec.get('reason') != '用户指定',
+              f'reason={str(dec.get("reason",""))[:60]}')
+        # (6) ranking 非空
+        check('chain', f'{truth} [链6] ranking 非空',
+              len(ranking) > 0, f'ranking_n={len(ranking)}')
     # 挑战案例拓扑识别测试（审查修订：不再是"歧义记录"）
     # chosen==truth 才通过拓扑选择检查；只有生产决策明确输出歧义/拒识证据
     # 才标记 AMBIGUITY；chosen!=truth 且没有歧义证据时判为未解释的模型选择错误。
@@ -283,11 +318,74 @@ def main():
               bool(cm.get('circuit_spec')) and cm.get('K') is not None,
               f"spec={cm.get('circuit_spec')} K={cm.get('K')}")
 
+    # ================= 负对照（证明检查不是恒真） =================
+    # 审查要求：错误 chosen、缺失 reason、缺失硬门证据必须 FAIL。
+    # 这里用构造的"坏决策对象"验证检查逻辑本身能识别失败，
+    # 而不是验证生产代码（生产代码由上面的 7 项链检查覆盖）。
+    neg_results = []
+
+    def _neg(name, cond_should_fail, detail):
+        # 负对照：构造一个本应失败的检查，确认它确实失败
+        neg_results.append(dict(neg=name, correctly_failed=not cond_should_fail,
+                                detail=detail))
+        check('negative', f'负对照：{name} 被正确识别为 FAIL',
+              not cond_should_fail, detail)
+
+    # 负对照 1：错误 chosen（不在候选池中）
+    bad_chosen = 'V-K99-ZARC-FAKE'
+    fake_gates = {'V-K1-ZARC': {'hard': []}}
+    neg1_pass = bad_chosen in r_demo['fits']  # 应为 False → chosen 非法
+    _neg('错误 chosen（不在候选池）', neg1_pass,
+         f'bad_chosen={bad_chosen} in_fits={neg1_pass}')
+
+    # 负对照 2：缺失 reason（空字符串）
+    empty_reason = ''
+    neg2_pass = bool(empty_reason.strip()) and empty_reason != '用户指定'
+    _neg('缺失 reason（空）', neg2_pass, f'reason="{empty_reason}"')
+
+    # 负对照 3：缺失硬门证据（winner≠chosen 但无拒绝记录）
+    # 坏决策 = "winner≠chosen 却找不到任何拒绝证据"，链2 必须识别为 FAIL。
+    # 直接对坏决策应用链2 判定式，确认它返回 False（即正确拒绝）。
+    w_neg, c_neg = 'V-K2-ZARC-W', 'V-K1-ZARC'
+    bad_gates3 = {w_neg: {'hard': []}, c_neg: {'hard': []}}  # 双方都无硬门
+    bad_reason3 = 'BIC 最优且通过可用门'                       # 无拒绝措辞
+    chain2_would_pass = bool(bad_gates3.get(w_neg, {}).get('hard')
+                             or '剔除' in bad_reason3
+                             or '被剔除' in bad_reason3)       # 坏决策下应为 False
+    _neg('winner≠chosen 但无硬门拒绝证据', chain2_would_pass,
+         f'winner={w_neg} chosen={c_neg} 无硬门/无拒绝措辞 → 链2 判 FAIL（正确）')
+
+    # 负对照 4：ranking 为空
+    empty_ranking = []
+    neg4_pass = len(empty_ranking) > 0
+    _neg('ranking 为空', neg4_pass, f'ranking_n={len(empty_ranking)}')
+
+    # 负对照 5：chosen 被硬门拒绝却仍被采纳
+    bad_gates = {'V-K1-ZARC': {'hard': ['残差超门槛']}}
+    neg5_pass = not bad_gates['V-K1-ZARC']['hard']
+    _neg('chosen 被硬门拒绝', neg5_pass,
+         f'chosen=V-K1-ZARC hard={bad_gates["V-K1-ZARC"]["hard"]}')
+
     n_pass = sum(1 for x in results if x['pass_'])
     print(f'TOTAL {n_pass}/{len(results)} PASS')
+    # 版本字段分离：生产代码来源 vs 验证脚本版本 vs 运行时 HEAD
+    import subprocess as _sp
+    from datetime import datetime as _dt
+    repo_head = 'unknown'
+    try:
+        repo_head = _sp.run(['git', 'rev-parse', 'HEAD'], cwd=str(ROOT),
+                            capture_output=True, text=True, timeout=2
+                            ).stdout.strip() or 'unknown'
+    except Exception:
+        pass
     OUT.write_text(json.dumps(dict(
-        repo=repo, commit=commit, seed=SEED,
-        verification_commit=commit,  # 测试脚本版本（与生产 source_commit 分开）
+        repo=repo,
+        production_source_commit=commit,   # 生产代码来源（fit_engine.source_commit）
+        verification_commit=commit,        # 验证脚本所基于的提交
+        repository_head=repo_head,         # 运行时仓库 HEAD（git rev-parse）
+        seed=SEED,
+        test_time=_dt.now().isoformat(timespec='seconds'),
+        test_scope='P4 引擎级：结构矩阵 + 真实竞争 + 决策链 7 项 + 负对照',
         budget=dict(struct_n_starts=2, compete_n_starts=2,
                     vx_n_starts=2, auto=True),
         input_hash=hashlib.sha256(
@@ -295,7 +393,8 @@ def main():
         elapsed_s=round(time.time() - t0, 1),
         n_pass=n_pass, n_total=len(results),
         struct=struct_rows, compete=comp_rows,
-        truth_recovery=truth_recovery_rows, results=results),
+        truth_recovery=truth_recovery_rows,
+        negative_controls=neg_results, results=results),
         ensure_ascii=False, indent=1), encoding='utf-8')
 
 

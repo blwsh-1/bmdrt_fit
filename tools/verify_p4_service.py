@@ -198,6 +198,38 @@ def main():
                 check('service', f'{sid} chosen 与决策一致',
                       chosen == winner or chosen in fits_models,
                       f"chosen={chosen} winner={winner}")
+        # ---- 链7：服务层 chosen 与引擎最终决策一致 ----
+        # 用服务存储的**同一份谱数据**（workspace/state.json 的 spectra）
+        # 在引擎侧重跑 decide()，确保输入逐位一致，比较 chosen/winner。
+        # 注意：不能各自独立生成合成谱——浮点网格的微小差异会让
+        # 近优候选的 BIC 排序翻转，造成伪不一致。
+        state_path = ROOT / 'p4_service_home' / 'workspace' / 'state.json'
+        st = json.loads(state_path.read_text(encoding='utf-8'))
+        spectra_st = st.get('spectra')
+        if isinstance(spectra_st, dict):
+            spectra_st = list(spectra_st.values())
+        spec_by_name = {s.get('name', ''): s for s in spectra_st or []}
+        for sid, model in cases:
+            svc = rows.get(sid) or {}
+            spec = next((s for nm, s in spec_by_name.items()
+                         if nm.startswith(sid)), None)
+            if spec is None:
+                check('service', f'{sid} [链7] 找到服务存储谱', False,
+                      f'spec not found for {sid}')
+                continue
+            f_s = np.array(spec['f'], float)
+            zre = np.array(spec['zre'], float)
+            zim = np.array(spec['zim'], float)
+            r_eng = fe.fit_spectrum(f_s, zre, zim, models=['VX'],
+                                    n_starts=2, auto=True)
+            eng_dec = r_eng['dec']
+            check('service', f'{sid} [链7] 服务 chosen 与引擎决策一致',
+                  svc.get('chosen') == eng_dec.get('chosen'),
+                  f"svc_chosen={svc.get('chosen')} eng_chosen={eng_dec.get('chosen')}")
+            check('service', f'{sid} [链7] 服务 winner 与引擎决策一致',
+                  svc.get('winner') == eng_dec.get('winner'),
+                  f"svc_winner={svc.get('winner')} eng_winner={eng_dec.get('winner')}")
+
         cand = json.loads(http_get('/api/candidates', id=cases[1][0]).decode('utf-8'))
         check('service', '候选页含 X 候选',
               any(str(c.get('model', '')).startswith('X-')
@@ -248,10 +280,24 @@ def main():
 
     n_pass = sum(1 for x in results if x['pass_'])
     print(f'TOTAL {n_pass}/{len(results)} PASS')
+    # 版本字段分离：生产代码来源 vs 验证脚本版本 vs 运行时 HEAD
+    from datetime import datetime as _dt
+    repo_head = 'unknown'
+    try:
+        repo_head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=str(ROOT),
+                                   capture_output=True, text=True,
+                                   timeout=2).stdout.strip() or 'unknown'
+    except Exception:
+        pass
     OUT = Path(__file__).resolve().parent / 'p4_service_results.json'
     OUT.write_text(json.dumps(dict(
-        repo=repo, commit=commit, seed=SEED,
-        verification_commit=commit,  # 测试脚本版本（与生产 source_commit 分开）
+        repo=repo,
+        production_source_commit=commit,   # 生产代码来源（fit_engine.source_commit）
+        verification_commit=commit,        # 验证脚本所基于的提交
+        repository_head=repo_head,         # 运行时仓库 HEAD
+        seed=SEED,
+        test_time=_dt.now().isoformat(timespec='seconds'),
+        test_scope='P4 服务级：真实 server.py HTTP 端到端（导入→拟合→结果→电路图→导出）',
         budget=dict(n_starts=2, pool='VX', auto=True),  # 显式 auto=True
         input_hash=hashlib.sha256(F.tobytes()).hexdigest()[:16],
         elapsed_s=round(time.time() - t0, 1),

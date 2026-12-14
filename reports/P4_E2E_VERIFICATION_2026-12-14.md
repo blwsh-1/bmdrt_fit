@@ -4,8 +4,8 @@
 代码仓库：D:/bmdrt_fit
 当前提交：`714624a9f435e7c59b7615b8f71fa8ecb96731e3`（修订后需重新提交）
 验证脚本：
-- 引擎级：`tools/verify_p4_e2e.py`（auto=True，117/117 PASS）
-- 服务级：`tools/verify_p4_service.py`（auto=True，33/33 PASS）
+- 引擎级：`tools/verify_p4_e2e.py`（auto=True，160/160 PASS）
+- 服务级：`tools/verify_p4_service.py`（auto=True，41/41 PASS）
 测试产物：`tools/p4_e2e_results.json`、`tools/p4_service_results.json`
 
 ---
@@ -27,6 +27,21 @@
 8. **决策排序检查**：删除无意义的 `bic_ch <= bics[-1]`（最大 BIC 恒成立），改为验证 `winner` 属于实际候选、`chosen` 与决策一致性。
 9. **P4-4 服务层字段读取**：`server.py` 将决策信息展开为**顶层字段**（`reason`/`winner`/`ranking`/`chosen`），不再误读嵌套的 `r['dec']`（恒为空 dict，导致 reason 检查失效）。新增对应检查后 33/33 PASS。
 10. **测试产物一致性**：JSON 记录 `verification_commit`、`budget.auto=true`，结构矩阵行拆分 `fit_quality_pass` 与 `param_recovery_pass` 两个独立字段。
+
+第三轮收尾（本轮，P3–P8 最终阶段）：
+
+11. **决策链 7 项一致性检查**（引擎级 `chain` 段 + 服务级 `[链7]`）：
+    - 链1：winner 属于实际候选且在 ranking 中；
+    - 链2：winner≠chosen 时存在明确硬门拒绝/回退证据（`gates[winner].hard` 或 reason 含"剔除"）；
+    - 链3：chosen 在 ranking 中；
+    - 链4：chosen 未被硬门拒绝；
+    - 链5：reason 非空且非"用户指定"；
+    - 链6：ranking 非空；
+    - 链7：服务层 chosen/winner 与引擎用**同一份存储谱数据**重跑 decide() 的结果一致。
+    不要求 winner==chosen——硬门拒绝 BIC 最优后 chosen 可为其他候选，但必须有拒绝证据（链2 覆盖）。
+12. **负对照**（引擎级 `negative` 段，5 条）：构造错误 chosen、空 reason、无硬门证据、空 ranking、chosen 被硬门拒绝五种坏决策，验证对应检查**确实判 FAIL**，证明检查不是恒真断言。
+13. **版本字段分离**：JSON 区分 `production_source_commit`（生产代码来源）、`verification_commit`（验证脚本所基于提交）、`repository_head`（运行时 git HEAD）、`repo`、`test_time`、`test_scope`。
+14. **链7 输入一致性**：服务-引擎对照必须用服务存储的同一份谱数据（`workspace/state.json`），不能各自独立生成合成谱——浮点网格微小差异会让近优候选 BIC 排序翻转，造成伪不一致。
 
 ---
 

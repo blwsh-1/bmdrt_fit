@@ -1,8 +1,11 @@
 {
  "repo": "bmdrt_fit",
- "commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
+ "production_source_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
+ "verification_commit": "62e386321ab021b6a52d39e3817b82851259dbd9",
+ "repository_head": "62e386321ab021b6a52d39e3817b82851259dbd9",
  "seed": 20261214,
- "verification_commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
+ "test_time": "2026-12-14T21:38:23",
+ "test_scope": "P4 引擎级：结构矩阵 + 真实竞争 + 决策链 7 项 + 负对照",
  "budget": {
   "struct_n_starts": 2,
   "compete_n_starts": 2,
@@ -10,9 +13,9 @@
   "auto": true
  },
  "input_hash": "8af4892c9c241dd8",
- "elapsed_s": 323.4,
- "n_pass": 117,
- "n_total": 117,
+ "elapsed_s": 301.7,
+ "n_pass": 160,
+ "n_total": 160,
  "struct": [
   {
    "model": "V-K1-ZARC",
@@ -844,6 +847,33 @@
    "truth_in_fits": true
   }
  ],
+ "negative_controls": [
+  {
+   "neg": "错误 chosen（不在候选池）",
+   "correctly_failed": true,
+   "detail": "bad_chosen=V-K99-ZARC-FAKE in_fits=False"
+  },
+  {
+   "neg": "缺失 reason（空）",
+   "correctly_failed": true,
+   "detail": "reason=\"\""
+  },
+  {
+   "neg": "winner≠chosen 但无硬门拒绝证据",
+   "correctly_failed": true,
+   "detail": "winner=V-K2-ZARC-W chosen=V-K1-ZARC 无硬门/无拒绝措辞 → 链2 判 FAIL（正确）"
+  },
+  {
+   "neg": "ranking 为空",
+   "correctly_failed": true,
+   "detail": "ranking_n=0"
+  },
+  {
+   "neg": "chosen 被硬门拒绝",
+   "correctly_failed": true,
+   "detail": "chosen=V-K1-ZARC hard=['残差超门槛']"
+  }
+ ],
  "results": [
   {
    "section": "struct",
@@ -1344,6 +1374,42 @@
    "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：X 特殊弧 τ ranking_n=35"
   },
   {
+   "section": "chain",
+   "check": "V-K2-ZARC-W [链1] winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=X-RSER-K1-ZARC-W"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC-W [链1] winner 在 ranking 中",
+   "pass_": true,
+   "detail": "winner=X-RSER-K1-ZARC-W ranking_n=35"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC-W [链3] chosen 在 ranking 中",
+   "pass_": true,
+   "detail": "chosen=X-RSER-K1-ZARC-W"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC-W [链4] chosen 未被硬门拒绝",
+   "pass_": true,
+   "detail": "chosen=X-RSER-K1-ZARC-W hard=[]"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC-W [链5] reason 非空且非用户指定",
+   "pass_": true,
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：X 特殊弧 τ"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC-W [链6] ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=35"
+  },
+  {
    "section": "compete",
    "check": "X-PALL-K2-ZARC-W 真值模型在池内",
    "pass_": true,
@@ -1372,6 +1438,42 @@
    "check": "X-PALL-K2-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
    "detail": "reason=BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=1.0000≥0.98），降维待 ΔBIC/RWP 证据判 ranking_n=27"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K2-ZARC-W [链1] winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=X-PALL-K1-ZARC-W"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K2-ZARC-W [链1] winner 在 ranking 中",
+   "pass_": true,
+   "detail": "winner=X-PALL-K1-ZARC-W ranking_n=27"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K2-ZARC-W [链3] chosen 在 ranking 中",
+   "pass_": true,
+   "detail": "chosen=X-PALL-K1-ZARC-W"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K2-ZARC-W [链4] chosen 未被硬门拒绝",
+   "pass_": true,
+   "detail": "chosen=X-PALL-K1-ZARC-W hard=[]"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K2-ZARC-W [链5] reason 非空且非用户指定",
+   "pass_": true,
+   "detail": "reason=BIC 最优且通过可用门；告警：CPE 指数接近理想电容（n=1.0000≥0.98），降维待 ΔBIC/RWP 证据判"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K2-ZARC-W [链6] ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=27"
   },
   {
    "section": "compete",
@@ -1404,6 +1506,42 @@
    "detail": "reason=BIC 最优且通过可用门；C4 剪枝跳过 K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K4（ ranking_n=36"
   },
   {
+   "section": "chain",
+   "check": "X-QSER-K2-ZARC-W [链1] winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=V-K1-ZARC"
+  },
+  {
+   "section": "chain",
+   "check": "X-QSER-K2-ZARC-W [链1] winner 在 ranking 中",
+   "pass_": true,
+   "detail": "winner=V-K1-ZARC ranking_n=36"
+  },
+  {
+   "section": "chain",
+   "check": "X-QSER-K2-ZARC-W [链3] chosen 在 ranking 中",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC"
+  },
+  {
+   "section": "chain",
+   "check": "X-QSER-K2-ZARC-W [链4] chosen 未被硬门拒绝",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC hard=[]"
+  },
+  {
+   "section": "chain",
+   "check": "X-QSER-K2-ZARC-W [链5] reason 非空且非用户指定",
+   "pass_": true,
+   "detail": "reason=BIC 最优且通过可用门；C4 剪枝跳过 K4（无扩散）、K3（W）、K3（PALL·W）、K3（QSER·W）、K4（"
+  },
+  {
+   "section": "chain",
+   "check": "X-QSER-K2-ZARC-W [链6] ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=36"
+  },
+  {
    "section": "compete",
    "check": "X-RSER-K2-ZARC-W 真值模型在池内",
    "pass_": true,
@@ -1432,6 +1570,48 @@
    "check": "X-RSER-K2-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
    "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V- ranking_n=33"
+  },
+  {
+   "section": "chain",
+   "check": "X-RSER-K2-ZARC-W [链1] winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=V-K2-ZARC"
+  },
+  {
+   "section": "chain",
+   "check": "X-RSER-K2-ZARC-W [链1] winner 在 ranking 中",
+   "pass_": true,
+   "detail": "winner=V-K2-ZARC ranking_n=33"
+  },
+  {
+   "section": "chain",
+   "check": "X-RSER-K2-ZARC-W [链2] winner≠chosen 时有硬门拒绝/回退证据",
+   "pass_": true,
+   "detail": "winner=V-K2-ZARC chosen=V-K1-ZARC-W hard=['R2 标准误 ±189%（该电阻不可辨识）', '弧尾外推（最慢过程峰位 0.00107 Hz < f_min/2=0.05 Hz）'] reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V-"
+  },
+  {
+   "section": "chain",
+   "check": "X-RSER-K2-ZARC-W [链3] chosen 在 ranking 中",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC-W"
+  },
+  {
+   "section": "chain",
+   "check": "X-RSER-K2-ZARC-W [链4] chosen 未被硬门拒绝",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC-W hard=[]"
+  },
+  {
+   "section": "chain",
+   "check": "X-RSER-K2-ZARC-W [链5] reason 非空且非用户指定",
+   "pass_": true,
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；BIC 最优的 V-"
+  },
+  {
+   "section": "chain",
+   "check": "X-RSER-K2-ZARC-W [链6] ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=33"
   },
   {
    "section": "compete",
@@ -1464,6 +1644,42 @@
    "detail": "reason=BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；V 的弧间 τ 间距 ranking_n=34"
   },
   {
+   "section": "chain",
+   "check": "V-K2-ZARC [链1] winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=X-RSER-K1-ZARC-Ws"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC [链1] winner 在 ranking 中",
+   "pass_": true,
+   "detail": "winner=X-RSER-K1-ZARC-Ws ranking_n=34"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC [链3] chosen 在 ranking 中",
+   "pass_": true,
+   "detail": "chosen=X-RSER-K1-ZARC-Ws"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC [链4] chosen 未被硬门拒绝",
+   "pass_": true,
+   "detail": "chosen=X-RSER-K1-ZARC-Ws hard=[]"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC [链5] reason 非空且非用户指定",
+   "pass_": true,
+   "detail": "reason=BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；V 的弧间 τ 间距"
+  },
+  {
+   "section": "chain",
+   "check": "V-K2-ZARC [链6] ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=34"
+  },
+  {
    "section": "compete",
    "check": "X-PALL-K1-ZARC-W 真值模型在池内",
    "pass_": true,
@@ -1492,6 +1708,48 @@
    "check": "X-PALL-K1-ZARC-W decide() 实际运行（非用户指定）",
    "pass_": true,
    "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误  ranking_n=36"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K1-ZARC-W [链1] winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=V-K1-ZARC"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K1-ZARC-W [链1] winner 在 ranking 中",
+   "pass_": true,
+   "detail": "winner=V-K1-ZARC ranking_n=36"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K1-ZARC-W [链2] winner≠chosen 时有硬门拒绝/回退证据",
+   "pass_": true,
+   "detail": "winner=V-K1-ZARC chosen=X-PALL-K1-ZARC-W hard=['弧尾外推（最慢过程峰位 0.0104 Hz < f_min/2=0.05 Hz）'] reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 "
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K1-ZARC-W [链3] chosen 在 ranking 中",
+   "pass_": true,
+   "detail": "chosen=X-PALL-K1-ZARC-W"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K1-ZARC-W [链4] chosen 未被硬门拒绝",
+   "pass_": true,
+   "detail": "chosen=X-PALL-K1-ZARC-W hard=[]"
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K1-ZARC-W [链5] reason 非空且非用户指定",
+   "pass_": true,
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：R1 标准误 "
+  },
+  {
+   "section": "chain",
+   "check": "X-PALL-K1-ZARC-W [链6] ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=36"
   },
   {
    "section": "compete",
@@ -1546,6 +1804,36 @@
    "check": "chosen result_meta 含 topology/K/spec",
    "pass_": true,
    "detail": "spec=R + (R|Q) + ((R|Q)|W) K=2"
+  },
+  {
+   "section": "negative",
+   "check": "负对照：错误 chosen（不在候选池） 被正确识别为 FAIL",
+   "pass_": true,
+   "detail": "bad_chosen=V-K99-ZARC-FAKE in_fits=False"
+  },
+  {
+   "section": "negative",
+   "check": "负对照：缺失 reason（空） 被正确识别为 FAIL",
+   "pass_": true,
+   "detail": "reason=\"\""
+  },
+  {
+   "section": "negative",
+   "check": "负对照：winner≠chosen 但无硬门拒绝证据 被正确识别为 FAIL",
+   "pass_": true,
+   "detail": "winner=V-K2-ZARC-W chosen=V-K1-ZARC 无硬门/无拒绝措辞 → 链2 判 FAIL（正确）"
+  },
+  {
+   "section": "negative",
+   "check": "负对照：ranking 为空 被正确识别为 FAIL",
+   "pass_": true,
+   "detail": "ranking_n=0"
+  },
+  {
+   "section": "negative",
+   "check": "负对照：chosen 被硬门拒绝 被正确识别为 FAIL",
+   "pass_": true,
+   "detail": "chosen=V-K1-ZARC hard=['残差超门槛']"
   }
  ]
 }

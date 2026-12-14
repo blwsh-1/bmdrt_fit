@@ -201,6 +201,72 @@ def main():
         check('equiv', f'X K1 {a} != {b}（拓扑不可互替）', rel > 1e-3,
               f'rel={rel:.3e}')
 
+    # ---------- P3-2b Ws/Wo 无扩散极限（轻量公式级验证，不做真实拟合） ----------
+    # 生产公式（bm_topo.eval_node / bm_diff）：
+    #   Ws（透射，tanh）：Z = Rw·tanh(√(jωτ))/√(jωτ)，低频→Rw，高频→0
+    #   Wo（阻挡，coth）：Z = Rw·coth(√(jωτ))/√(jωτ)，低频→Rw/3+1/(jωC_D)，高频→0
+    # 与半无限 W（σ/√jω，低频发散）不同，Ws/Wo 低频是**有限电阻**，
+    # 因此无扩散极限方向必须按"元件是否还导通"判断：
+    #   PALL（并联）：无扩散 = 扩散支路开路断开 → Rw→∞（弧保留，等价 V-ZARC）
+    #   QSER/RSER（串联）：无扩散 = 扩散支路零阻抗 → Rw→0（支路消失，等价 V-ZARC）
+    # 注意：这是公式级极限验证，证明的是拓扑退化关系；未做真实拟合验证，
+    # 不得外推为"Ws/Wo 模型在真实谱上已验证"。
+    def _x_params(md_x, overrides):
+        px = []
+        for pn in md_x['param_names']:
+            if pn in overrides:
+                px.append(overrides[pn])
+            elif pn == 'Rs':
+                px.append(8.0)
+            elif pn.startswith('R'):
+                idx = int(pn[1:]) if pn[1:].isdigit() else 1
+                px.append(10.0 / (1 + 0.3 * (idx - 1)))
+            elif pn.startswith('Q'):
+                px.append(1e-3)
+            elif pn.startswith('n'):
+                px.append(0.8)
+            else:
+                px.append(0.1)
+        return np.array(px, float)
+
+    wswo_equiv = {}
+    for K in (1, 2, 3, 4):
+        md_v = fe.MODELS[f'V-K{K}-ZARC']
+        z_v = np.asarray(md_v['z'](w, _x_params(md_v, {})), complex)
+        for topo in ('PALL', 'QSER', 'RSER'):
+            # PALL 并联：Rw→∞ 开路；QSER/RSER 串联：Rw→0 零阻抗
+            if topo == 'PALL':
+                limits_map = {'Ws': [{'Rws1': 1e6}, {'Rws1': 1e9}],
+                              'Wo': [{'Rw1': 1e6}, {'Rw1': 1e9}]}
+            else:
+                limits_map = {'Ws': [{'Rws1': 1e-6}, {'Rws1': 1e-8}],
+                              'Wo': [{'Rw1': 1e-6}, {'Rw1': 1e-8}]}
+            for d, limits in limits_map.items():
+                nm_x = f'X-{topo}-K{K}-ZARC-{d}'
+                md_x = fe.MODELS[nm_x]
+                rels = []
+                for ov in limits:
+                    z_x = np.asarray(md_x['z'](w, _x_params(md_x, ov)), complex)
+                    rels.append(float(np.max(np.abs(z_v - z_x) /
+                                             np.maximum(np.abs(z_v), 1e-12))))
+                rel_final = rels[-1]
+                wswo_equiv[f'{topo}-K{K}-{d}'] = rel_final
+                check('equiv_wswo', f'V-K{K}-ZARC vs X-{topo}-K{K}-ZARC-{d} '
+                      f'无扩散极限等价（公式级）',
+                      rel_final < 1e-3,
+                      f'rel={rel_final:.3e} limits={[f"{r:.2e}" for r in rels]}')
+
+    # 负对照：扩散元件留在有限值时，X 模型不得与 V 无扩散重合
+    for topo, d in (('PALL', 'Ws'), ('QSER', 'Ws'), ('RSER', 'Wo')):
+        nm_x = f'X-{topo}-K1-ZARC-{d}'
+        md_x = fe.MODELS[nm_x]
+        z_x = np.asarray(md_x['z'](w, _x_params(md_x, {})), complex)
+        md_v = fe.MODELS['V-K1-ZARC']
+        z_v = np.asarray(md_v['z'](w, _x_params(md_v, {})), complex)
+        rel = float(np.max(np.abs(z_v - z_x) / np.maximum(np.abs(z_v), 1e-12)))
+        check('equiv_wswo', f'负对照：{nm_x} 有限扩散参数下 != V-K1-ZARC',
+              rel > 1e-3, f'rel={rel:.3e}')
+
     # ---------- P3-4 识别 / 展开 / 参数契约 ----------
     check('identify', "name_family('X-PALL-K2-ZARC-W') == 'X'",
           fe.name_family('X-PALL-K2-ZARC-W') == 'X')
