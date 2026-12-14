@@ -79,12 +79,18 @@ def legacy_x_spec(topology, K, diff):
 
 
 def legacy_param_map(legacy_names, new_names, K):
-    """旧编号 → 新编号的参数名映射（旧特殊弧 1 → 新特殊弧 K）。
+    """旧编号 → 新编号的参数名映射（旧结果规范化时用）。
+
+    方向约定：键是旧记录的参数名，值是规范（新）参数名。消费端
+    （fit_engine.legacy_result_meta、export_data._canonical_params）按
+    `mapped[mapping.get(k, k)] = v` 使用，即「旧名 → 规范名」。
+    旧特殊弧 1 → 新 K；旧普通弧 i → 新 i-1。
 
     build_circuit 对扩散元件**独立编号**（始终 sigma1/Rws1/…），不跟随弧号，
     所以扩散参数不参与弧号重映射，只保持原名。
     """
     K = int(K)
+    new_set = set(str(x) for x in (new_names or ()))
     diff_bases = ('sigma', 'Rws', 'Rwo', 'taus', 'taud', 'Rw', 'Aw')
     out = {}
     for nm in legacy_names:
@@ -97,9 +103,9 @@ def legacy_param_map(legacy_names, new_names, K):
         if base in diff_bases:
             out[nm] = nm                # 扩散参数独立编号，不跟弧号走
             continue
-        j = K if i == 1 else i - 1
+        j = K if i == 1 else i - 1      # 旧 1（特殊弧）→ 新 K；旧 i → 新 i-1
         out[nm] = f'{base}{j}'
-    return {k: v for k, v in out.items() if v in set(new_names)}
+    return {k: v for k, v in out.items() if v in new_set}
 
 
 def diffusion_param_suffix(names):

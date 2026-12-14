@@ -320,6 +320,47 @@ def _meta_of(q, model=None):
     return {}
 
 
+def _legacy_param_map(model):
+    """旧 X 模型的显式旧→新参数映射；非 X 或无 legacy 返回 {}。
+
+    只依赖 x_family 的注册元数据，不整包 import fit_engine，
+    保持 export_data 的轻量依赖（与 _family 同口径）。
+    """
+    if not str(model or '').startswith('X-'):
+        return {}
+    # x_family 只负责注册，注册结果落在 fit_engine.MODELS；
+    # 所以这里直接读 fit_engine，不指望 x_family 持有 MODELS。
+    try:
+        import fit_engine as fe
+        md = fe.MODELS.get(str(model)) or {}
+        return dict((md.get('legacy') or {}).get('param_map') or {})
+    except Exception:
+        return {}
+
+
+def _canonical_params(q):
+    """统一的参数读取/规范化：返回 (mapped_params, meta)。
+
+    - 新结果（带 result_meta）：原样返回，不做任何重映射；
+    - 旧 X 结果：按模型注册的 legacy.param_map 把参数值映射为规范参数名，
+      扩散参数编号（sigma1/Rws1 等）不在映射表里、原样保留；
+    - 旧 V / 非 X：原样返回，不套任何映射。
+    只读不改：调用方的原始记录（recs）不会被原地修改。
+    """
+    q = q or {}
+    params = dict(q.get('params') or {})
+    # 'spec' 是电路串元数据（供绘图消费），不是元件参数，不进参数列。
+    params.pop('spec', None)
+    meta = q.get('result_meta')
+    if isinstance(meta, dict):
+        return params, meta
+    mapping = _legacy_param_map(q.get('model'))
+    if not mapping:
+        return params, {}
+    mapped = {mapping.get(k, k): v for k, v in params.items()}
+    return mapped, {'legacy': True, 'legacy_param_map': mapping}
+
+
 def _sheet(group, i, sample, suffix, used):
     base = f"{GROUP_SHORT.get(group, group)}{i:02d}_{sample[:12]}_{suffix}"
     base = re.sub(r'[\\/:*?\[\]]', '_', base)[:31]
@@ -352,10 +393,16 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
                         rows=rows, note=note or GROUP_DESC.get(grp, '')))
 
     # ---------------- 汇总 / 参数：本来就是多谱一张表 ----------------
+    # 参数列收集与参数行取值必须用同一份规范化结果：统一走
+    # _canonical_params（旧 X 按 legacy.param_map 转规范名），列名和行值
+    # 才不会出现「列是旧名、值是规范名」的错位。
     pnames = []
+    norm_cache = {}
     for r in recs:
         for q in (r.get('fits') or []):
-            for k in (q.get('params') or {}):
+            _pa, _ = _canonical_params(q)
+            norm_cache[id(q)] = _pa
+            for k in _pa:
                 if k not in pnames:
                     pnames.append(k)
 
@@ -410,10 +457,14 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
             gates = {x.get('model'): (x.get('alarm') or '')
                      for x in (r.get('ranking') or [])}
             for q in (r.get('fits') or []):
-                pa = q.get('params') or {}
+                # 与列收集同一规范化结果（norm_cache），保证旧 X 的导出
+                # 参数列名与数值都按 legacy.param_map 对齐到规范名。
+                pa = norm_cache.get(id(q))
+                if pa is None:
+                    pa = _canonical_params(q)[0]
                 mname = q.get('model')
                 _os = _opt_status(q)
-                _meta = _meta_of(q, mname)
+                _meta = _meta_of(q, mname) or _canonical_params(q)[1]
                 rows.append([
                     _sample(r), _pot(r), mname, _family(mname),
                     1 if mname == ch else 0,

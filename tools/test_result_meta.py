@@ -56,14 +56,25 @@ def meta_complete(meta, label):
 
 
 def draw_ok(rec, q):
-    fig, ax = plt.subplots(figsize=(6, 3))
-    params = dict(q.get('params') or {})
+    """绘图必须真实消费 result_meta.circuit_spec，而不是 params.spec。
+
+    做法：把 params.spec 移除（模拟生产链路里 params 本身不带 spec 的
+    情况），只把 result_meta 放进传参视图——这正是 server.py 现在做的。
+    若 draw_circuit 回退去猜模型名/参数名，这里会画不出自定义 spec。
+    """
     meta = q.get('result_meta') or {}
-    draw_circuit(ax, q['model'], params)
+    view = {k: v for k, v in (q.get('params') or {}).items()
+            if k != 'spec'}
+    view['result_meta'] = meta
+    fig, ax = plt.subplots(figsize=(6, 3))
+    draw_circuit(ax, q['model'], view)
     fig.canvas.draw()
     plt.close(fig)
-    spec = meta.get('circuit_spec') or params.get('spec') or ''
-    check(f"电路图消费 spec {q['model']}", bool(spec), f'spec={spec}')
+    spec = meta.get('circuit_spec') or ''
+    check(f"电路图消费 spec {q['model']}（params.spec 已移除）",
+          bool(spec), f'spec={spec}')
+    check(f"电路图视图无 params.spec {q['model']}",
+          'spec' not in view, 'spec removed')
     return spec
 
 
@@ -116,6 +127,24 @@ def main():
             drawn = draw_ok(rec, q)
             check(f'{name} circuit_spec 来自元数据',
                   drawn == q['result_meta']['circuit_spec'], drawn)
+        # 顶层元数据与 chosen 候选的一致性（修订3）：顶层继承候选的
+        # convergence，decision 完整保留。
+        top_meta = r.get('result_meta') or {}
+        ch_name = r.get('chosen')
+        ch_q = r['fits'].get(ch_name) or {}
+        check(f'{name} 顶层 result_meta 存在', bool(top_meta),
+              f'chosen={ch_name}')
+        if top_meta and ch_q.get('result_meta'):
+            check(f'{name} 顶层 convergence 继承 chosen',
+                  top_meta.get('convergence') is not None
+                  and top_meta['convergence']
+                  == ch_q['result_meta']['convergence'],
+                  f"top={top_meta.get('convergence')} "
+                  f"chosen={ch_q['result_meta']['convergence']}")
+            check(f'{name} 顶层 decision 完整保留',
+                  top_meta.get('decision') is not None
+                  and top_meta['decision'].get('chosen') == ch_name,
+                  str(top_meta.get('decision'))[:120])
         exported = export_ok(rec, name)
         check(f'{name} JSON 可序列化',
               'result_meta' in json.loads(json.dumps(rec, default=str)),
@@ -129,7 +158,8 @@ def main():
                  if q.get('model') == 'X-QSER-K2-ZARC-Ws')
     meta_now = q_old.pop('result_meta')
     md = fe.MODELS['X-QSER-K2-ZARC-Ws']
-    mapping = md['legacy']['param_map']
+    mapping = md['legacy']['param_map']      # 旧名 -> 新名
+    # 按旧名还原旧记录：旧名键，值取规范名对应的拟合值
     old_params = {old: q_old['params'].get(new)
                   for old, new in mapping.items()}
     q_old['params'] = old_params
@@ -147,12 +177,44 @@ def main():
         check('旧 X 参数映射唯一',
               len(legacy_meta['legacy_param_map']) == len(mapping),
               f'n={len(mapping)}')
+    # 修订2：直接检查旧 X 导出后的参数列名与数值 = mapped 规范名/值，
+    # 而不是只看 legacy 元数据存在。原始记录不得被原地修改。
+    raw_before = json.loads(json.dumps(old_rec, default=str))
     ex_old = export_ok(old_rec, '旧 X 兼容')
     ci = ex_old['params']['header'].index('circuit_spec')
     spec_val = ex_old['params']['first_row'][ci]
     check('旧 X 导出 circuit_spec 走 legacy',
           spec_val == md['legacy']['circuit'],
           f'export={spec_val} legacy={md["legacy"]["circuit"]}')
+    hdr_p = ex_old['params']['header']
+    row_p = ex_old['params']['first_row']
+    old_names = set(old_params)
+    canonical_names = set(mapping.values())  # 规范名 = 映射的值域
+    leaked = [k for k in old_names if k in hdr_p and k not in canonical_names]
+    check('旧 X 导出无未映射旧参数名泄漏', not leaked, f'leaked={leaked}')
+    mism = []
+    # mapped 含 'spec'（电路串元数据，导出时剥离）；只比对元件参数。
+    for new_name, val in mapped.items():
+        if new_name == 'spec':
+            continue        # 电路串元数据，不是元件参数（导出时已剥离）
+        if new_name not in hdr_p:
+            mism.append(f'{new_name}:列缺失')
+            continue
+        got = row_p[hdr_p.index(new_name)]
+        try:
+            if got == '' or not np.isclose(float(got), float(val),
+                                           rtol=1e-9, atol=1e-12):
+                mism.append(f'{new_name}: {got} != {val}')
+        except (TypeError, ValueError):
+            mism.append(f'{new_name}: {got!r} 非数值')
+    check('旧 X 导出参数列名与数值与 mapped 完全一致',
+          not mism, '; '.join(mism) or f'{len(mapped)} params checked')
+    check('旧 X 导出使用规范参数列',
+          all(n in hdr_p for n in mapping.values()),
+          f'canonical cols={sorted(mapping.values())}')
+    check('旧 X 原始记录未被原地修改',
+          json.loads(json.dumps(old_rec, default=str)) == raw_before,
+          'record unchanged')
 
     # 旧 V 结果：无 legacy，但不得按 X 新编号解释，也不得崩溃。
     old_v = json.loads(json.dumps(recs[3], default=str))

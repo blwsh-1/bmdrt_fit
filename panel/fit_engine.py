@@ -3319,6 +3319,11 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     _chosen_md = MODELS.get(chosen) or {}
     top_meta = _result_meta(str(chosen or ''), _chosen_md,
                             n_starts=ns_use, decision=dec)
+    # 顶层 convergence 继承 chosen 候选的 convergence：顶层与候选级必须
+    # 一致，下游（导出/面板）读顶层元数据时不再另算收敛状态。
+    _ch_fit = fits.get(chosen) or {}
+    _ch_meta = _ch_fit.get('result_meta') or {}
+    top_meta['convergence'] = _ch_meta.get('convergence')
     # 收尾报 1.0：最后一条谱跑完时前端拿到的 sub 是 1，紧接着 done 自增、
     # sub 归零，总进度 (done+sub)/total 才不会往回跳一格。
     if progress is not None:

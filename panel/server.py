@@ -2657,6 +2657,17 @@ def _draw(kind, ids, opts, meta=None):
             picked = 'M1_Rs_RctCPE'
         params = next((f['params'] for f in rec.get('fits', [])
                        if f['model'] == picked), {})
+        # 电路图只认权威 result_meta：把所选候选的 result_meta 原样放进
+        # params 视图，draw_circuit 优先读 result_meta.circuit_spec。
+        # 这里不复制、不改写候选的 params 本体，仅拼一个传参视图；
+        # 旧结果没有 result_meta 时 draw_circuit 会退回 params.spec。
+        _fit = next((f for f in rec.get('fits', [])
+                     if f['model'] == picked), None)
+        if _fit is not None:
+            _meta = _fit.get('result_meta') or _fit.get('params', {}).get('result_meta')
+            if _meta:
+                params = dict(params)
+                params['result_meta'] = _meta
         # 画幅随层数长高：n/a 族每多一层就多一对横轨，固定 4.5 in 会把
         # 6 个单位的纵向压扁，R_ad/L_ad 的标签就压在元件符号上
         _mp = str(picked).upper()
