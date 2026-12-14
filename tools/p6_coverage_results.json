@@ -10,7 +10,11 @@
   "success": 101,
   "errors": 0,
   "baseline_commit": "1a6fc0be3282740b2598ccc8e8d9c22ca1103b21",
-  "baseline_timestamp": "2026-12-13 00:24:40"
+  "baseline_timestamp": "2026-12-13 00:24:40",
+  "manifest_sha256": "99ae2d113dbc2cffa990691effc29095919ce740b41c82ca8dcfc52c7339678e",
+  "baseline_sha256": "07ed7a6e20a815a3816427c46a52822d23302266c97801cf0bf3bf4fc9068fcb",
+  "manifest_path": "reports\\benchmark_manifest.json",
+  "baseline_path": "reports\\bench_101_baseline.json"
  },
  "rc_zarc_special": {
   "n_cases": 26,
@@ -25,13 +29,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.9396490555110877
     ],
     "rwp_w": 0.273,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C44",
@@ -43,13 +50,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.9437239089687542
     ],
     "rwp_w": 1.03,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C45",
@@ -61,13 +71,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.9495467891362037
     ],
     "rwp_w": 0.303,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C46",
@@ -79,13 +92,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.9494660468918523
     ],
     "rwp_w": 0.293,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C47",
@@ -97,13 +113,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.9510152987551808
     ],
     "rwp_w": 1.057,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C48",
@@ -115,13 +134,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.969267410084207
     ],
     "rwp_w": 0.298,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C49",
@@ -133,13 +155,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.971105863730776
     ],
     "rwp_w": 0.29,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C50",
@@ -151,13 +176,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.9703786224442984
     ],
     "rwp_w": 1.015,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C51",
@@ -169,13 +197,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.979861830855434
     ],
     "rwp_w": 0.301,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C52",
@@ -187,13 +218,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.978776643240663
     ],
     "rwp_w": 0.288,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C53",
@@ -205,13 +239,16 @@
     "chosen": "T15_bmdrt_adr",
     "chosen_K": null,
     "chosen_diff": "none",
+    "chosen_family": "T",
     "fitted_n": [
      0.9798375228345612
     ],
     "rwp_w": 0.948,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C54",
@@ -223,11 +260,14 @@
     "chosen": "P-4branch",
     "chosen_K": null,
     "chosen_diff": "none",
+    "chosen_family": "P",
     "fitted_n": [],
     "rwp_w": 0.352,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C55",
@@ -239,11 +279,14 @@
     "chosen": "P-4branch",
     "chosen_K": null,
     "chosen_diff": "none",
+    "chosen_family": "P",
     "fitted_n": [],
     "rwp_w": 0.361,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C56",
@@ -255,11 +298,14 @@
     "chosen": "V-K1-RC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [],
     "rwp_w": 1.083,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": true
+    "is_rc_chosen": true,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C57",
@@ -271,11 +317,14 @@
     "chosen": "V-K1-RC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [],
     "rwp_w": 0.273,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": true
+    "is_rc_chosen": true,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C58",
@@ -287,11 +336,14 @@
     "chosen": "V-K1-RC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [],
     "rwp_w": 0.916,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": true
+    "is_rc_chosen": true,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C59",
@@ -304,14 +356,17 @@
     "chosen": "T16_bmdrt_nested2",
     "chosen_K": null,
     "chosen_diff": "none",
+    "chosen_family": "T",
     "fitted_n": [
      0.9551972946501754,
      0.9738202826768521
     ],
     "rwp_w": 0.298,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C60",
@@ -324,11 +379,14 @@
     "chosen": "P-4branch",
     "chosen_K": null,
     "chosen_diff": "none",
+    "chosen_family": "P",
     "fitted_n": [],
     "rwp_w": 0.524,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C61",
@@ -341,13 +399,16 @@
     "chosen": "N-nested1-Ws",
     "chosen_K": null,
     "chosen_diff": "Ws",
+    "chosen_family": "N",
     "fitted_n": [
      0.8384739583578551
     ],
     "rwp_w": 0.547,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": false,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C62",
@@ -360,13 +421,16 @@
     "chosen": "N-nested1-Ws",
     "chosen_K": null,
     "chosen_diff": "Ws",
+    "chosen_family": "N",
     "fitted_n": [
      0.8777709319938856
     ],
     "rwp_w": 0.343,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": false,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C63",
@@ -378,13 +442,16 @@
     "chosen": "V-K1-ZARC-W",
     "chosen_K": 1,
     "chosen_diff": "W",
+    "chosen_family": "V",
     "fitted_n": [
      0.9795333307668264
     ],
     "rwp_w": 0.29,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C64",
@@ -397,14 +464,17 @@
     "chosen": "V-K2-ZARC-W",
     "chosen_K": 2,
     "chosen_diff": "W",
+    "chosen_family": "V",
     "fitted_n": [
      0.8508758051466397,
      0.9484644684008631
     ],
     "rwp_w": 0.307,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C65",
@@ -416,11 +486,14 @@
     "chosen": "V-K1-RC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [],
     "rwp_w": 5.114,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": true
+    "is_rc_chosen": true,
+    "fit_quality": "poor"
    },
    {
     "tag": "C66",
@@ -432,13 +505,16 @@
     "chosen": "N-nested1-Ws",
     "chosen_K": null,
     "chosen_diff": "Ws",
+    "chosen_family": "N",
     "fitted_n": [
      0.9799463729769485
     ],
     "rwp_w": 0.282,
     "k_match": null,
+    "k_evaluable": false,
     "diff_match": false,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C67",
@@ -450,13 +526,16 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.960440179842747
     ],
     "rwp_w": 0.323,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    },
    {
     "tag": "C68",
@@ -468,21 +547,393 @@
     "chosen": "V-K1-ZARC",
     "chosen_K": 1,
     "chosen_diff": "none",
+    "chosen_family": "V",
     "fitted_n": [
      0.9589710576962925
     ],
     "rwp_w": 0.959,
     "k_match": true,
+    "k_evaluable": true,
     "diff_match": true,
-    "is_rc_chosen": false
+    "is_rc_chosen": false,
+    "fit_quality": "excellent"
    }
   ],
-  "k_match_count": 18,
+  "truth_snapshot": {
+   "C43": {
+    "tag": "C43",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.94
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C44": {
+    "tag": "C44",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.94
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C45": {
+    "tag": "C45",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.95
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C46": {
+    "tag": "C46",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.95
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C47": {
+    "tag": "C47",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.95
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C48": {
+    "tag": "C48",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.97
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C49": {
+    "tag": "C49",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.97
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C50": {
+    "tag": "C50",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.97
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C51": {
+    "tag": "C51",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.98
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C52": {
+    "tag": "C52",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.98
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C53": {
+    "tag": "C53",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.98
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C54": {
+    "tag": "C54",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.99
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C55": {
+    "tag": "C55",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.99
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C56": {
+    "tag": "C56",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.99
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C57": {
+    "tag": "C57",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     1.0
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C58": {
+    "tag": "C58",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     1.0
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C59": {
+    "tag": "C59",
+    "category": "synthetic_rc_zarc",
+    "K": 2,
+    "n_values": [
+     1.0,
+     0.95
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C60": {
+    "tag": "C60",
+    "category": "synthetic_rc_zarc",
+    "K": 2,
+    "n_values": [
+     1.0,
+     0.98
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C61": {
+    "tag": "C61",
+    "category": "synthetic_rc_zarc",
+    "K": 2,
+    "n_values": [
+     0.99,
+     0.8
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C62": {
+    "tag": "C62",
+    "category": "synthetic_rc_zarc",
+    "K": 2,
+    "n_values": [
+     0.98,
+     0.85
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C63": {
+    "tag": "C63",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.98
+    ],
+    "diff": "W",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C64": {
+    "tag": "C64",
+    "category": "synthetic_rc_zarc",
+    "K": 2,
+    "n_values": [
+     0.95,
+     0.85
+    ],
+    "diff": "W",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C65": {
+    "tag": "C65",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     1.0
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C66": {
+    "tag": "C66",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.98
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C67": {
+    "tag": "C67",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.96
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   },
+   "C68": {
+    "tag": "C68",
+    "category": "synthetic_rc_zarc",
+    "K": 1,
+    "n_values": [
+     0.96
+    ],
+    "diff": "none",
+    "arc_layout": null,
+    "arc_spacing": null,
+    "noise_settings": null
+   }
+  },
+  "v_family_k_evaluable": [
+   "C43",
+   "C44",
+   "C45",
+   "C46",
+   "C47",
+   "C48",
+   "C49",
+   "C50",
+   "C51",
+   "C52",
+   "C56",
+   "C57",
+   "C58",
+   "C63",
+   "C64",
+   "C65",
+   "C67",
+   "C68"
+  ],
+  "v_family_k_match": [
+   "C43",
+   "C44",
+   "C45",
+   "C46",
+   "C47",
+   "C48",
+   "C49",
+   "C50",
+   "C51",
+   "C52",
+   "C56",
+   "C57",
+   "C58",
+   "C63",
+   "C64",
+   "C65",
+   "C67",
+   "C68"
+  ],
+  "non_v_family_not_evaluable": [
+   "C53",
+   "C54",
+   "C55",
+   "C59",
+   "C60",
+   "C61",
+   "C62",
+   "C66"
+  ],
   "diff_match_count": 23
  },
  "by_n_group": {
   "n=0.8": {
    "count": 1,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C61"
    ],
@@ -494,6 +945,7 @@
   },
   "n=0.85": {
    "count": 2,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C62",
     "C64"
@@ -507,6 +959,7 @@
   },
   "n=0.94": {
    "count": 2,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C43",
     "C44"
@@ -519,6 +972,7 @@
   },
   "n=0.95": {
    "count": 5,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C45",
     "C46",
@@ -536,6 +990,7 @@
   },
   "n=0.96": {
    "count": 2,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C67",
     "C68"
@@ -548,6 +1003,7 @@
   },
   "n=0.97": {
    "count": 3,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C48",
     "C49",
@@ -561,6 +1017,7 @@
   },
   "n=0.98": {
    "count": 7,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C51",
     "C52",
@@ -582,6 +1039,7 @@
   },
   "n=0.99": {
    "count": 4,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C54",
     "C55",
@@ -598,6 +1056,7 @@
   },
   "n=1.0": {
    "count": 5,
+   "note": "包含该 n 值弧的谱数（多弧谱可进入多个 n 档）",
    "tags": [
     "C57",
     "C58",
@@ -614,6 +1073,7 @@
    "zarc_chosen_count": 0
   }
  },
+ "by_n_group_interpretation": "n 档统计按每条谱的每个弧的 n 值展开。多弧案例（如 K=2）会同时进入多个 n 档。各档的\"条数\"是包含该 n 值弧的谱数，不能相加后当作 26 条互斥分组。",
  "high_n_098_099": {
   "cases": [
    {
@@ -627,7 +1087,10 @@
      0.979861830855434
     ],
     "rwp_w": 0.301,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "ZARC",
+    "fit_quality": "excellent",
+    "success": true,
+    "note": "近理想 CPE 保留为 ZARC（未降维）"
    },
    {
     "tag": "C52",
@@ -640,7 +1103,10 @@
      0.978776643240663
     ],
     "rwp_w": 0.288,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "ZARC",
+    "fit_quality": "excellent",
+    "success": true,
+    "note": "近理想 CPE 保留为 ZARC（未降维）"
    },
    {
     "tag": "C53",
@@ -653,7 +1119,10 @@
      0.9798375228345612
     ],
     "rwp_w": 0.948,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "other",
+    "fit_quality": "excellent",
+    "success": false,
+    "note": "拓扑分类为 other，不符合期望"
    },
    {
     "tag": "C54",
@@ -664,7 +1133,10 @@
     "is_rc": false,
     "fitted_n": [],
     "rwp_w": 0.352,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "other",
+    "fit_quality": "excellent",
+    "success": false,
+    "note": "拓扑分类为 other，不符合期望"
    },
    {
     "tag": "C55",
@@ -675,7 +1147,10 @@
     "is_rc": false,
     "fitted_n": [],
     "rwp_w": 0.361,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "other",
+    "fit_quality": "excellent",
+    "success": false,
+    "note": "拓扑分类为 other，不符合期望"
    },
    {
     "tag": "C56",
@@ -686,7 +1161,10 @@
     "is_rc": true,
     "fitted_n": [],
     "rwp_w": 1.083,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "RC",
+    "fit_quality": "excellent",
+    "success": true,
+    "note": "真 RC 被选为 RC，拟合质量可接受"
    },
    {
     "tag": "C57",
@@ -697,7 +1175,10 @@
     "is_rc": true,
     "fitted_n": [],
     "rwp_w": 0.273,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "RC",
+    "fit_quality": "excellent",
+    "success": true,
+    "note": "真 RC 被选为 RC，拟合质量可接受"
    },
    {
     "tag": "C58",
@@ -708,7 +1189,10 @@
     "is_rc": true,
     "fitted_n": [],
     "rwp_w": 0.916,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "RC",
+    "fit_quality": "excellent",
+    "success": true,
+    "note": "真 RC 被选为 RC，拟合质量可接受"
    },
    {
     "tag": "C63",
@@ -721,7 +1205,10 @@
      0.9795333307668264
     ],
     "rwp_w": 0.29,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "ZARC",
+    "fit_quality": "excellent",
+    "success": true,
+    "note": "近理想 CPE 保留为 ZARC（未降维）"
    },
    {
     "tag": "C65",
@@ -732,7 +1219,10 @@
     "is_rc": true,
     "fitted_n": [],
     "rwp_w": 5.114,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "RC",
+    "fit_quality": "poor",
+    "success": false,
+    "note": "真 RC 被选为 RC，但 RWP 超标（拟合质量差）"
    },
    {
     "tag": "C66",
@@ -745,7 +1235,10 @@
      0.9799463729769485
     ],
     "rwp_w": 0.282,
-    "note": "近理想CPE(n>=0.98)是否被降维为RC"
+    "topo_class": "other",
+    "fit_quality": "excellent",
+    "success": false,
+    "note": "拓扑分类为 other，不符合期望"
    }
   ],
   "rc_chosen": [
@@ -764,10 +1257,64 @@
    "C54",
    "C55",
    "C66"
-  ]
+  ],
+  "fit_quality_excellent": [
+   "C51",
+   "C52",
+   "C53",
+   "C54",
+   "C55",
+   "C56",
+   "C57",
+   "C58",
+   "C63",
+   "C66"
+  ],
+  "fit_quality_acceptable": [],
+  "fit_quality_poor": [
+   "C65"
+  ],
+  "success": [
+   "C51",
+   "C52",
+   "C56",
+   "C57",
+   "C58",
+   "C63"
+  ],
+  "failure": [
+   "C53",
+   "C54",
+   "C55",
+   "C65",
+   "C66"
+  ],
+  "interpretation_note": "拓扑分类与拟合质量分开报告。真 RC 被选为 RC 但 RWP>5% 仍算失败。近理想 CPE（n>=0.98）保留为 ZARC 视为拓扑正确，但需检查拟合质量。"
  },
  "multi_arc": {
-  "cases": [
+  "n_multi": 5,
+  "v_family_evaluable": [
+   {
+    "tag": "C64",
+    "truth_n": [
+     0.95,
+     0.85
+    ],
+    "truth_K": 2,
+    "chosen": "V-K2-ZARC-W",
+    "chosen_K": 2,
+    "k_match": true,
+    "fitted_n": [
+     0.8508758051466397,
+     0.9484644684008631
+    ],
+    "rwp_w": 0.307,
+    "fit_quality": "excellent"
+   }
+  ],
+  "v_family_k_match_count": 1,
+  "v_family_k_mismatch_count": 0,
+  "non_v_family_not_evaluable": [
    {
     "tag": "C59",
     "truth_n": [
@@ -776,10 +1323,8 @@
     ],
     "truth_K": 2,
     "chosen": "T16_bmdrt_nested2",
-    "fitted_n": [
-     0.9551972946501754,
-     0.9738202826768521
-    ]
+    "chosen_family": "T",
+    "note": "非 V 族模型，K 编码不适用，不能评价 V 族 K 识别能力"
    },
    {
     "tag": "C60",
@@ -789,7 +1334,8 @@
     ],
     "truth_K": 2,
     "chosen": "P-4branch",
-    "fitted_n": []
+    "chosen_family": "P",
+    "note": "非 V 族模型，K 编码不适用，不能评价 V 族 K 识别能力"
    },
    {
     "tag": "C61",
@@ -799,9 +1345,8 @@
     ],
     "truth_K": 2,
     "chosen": "N-nested1-Ws",
-    "fitted_n": [
-     0.8384739583578551
-    ]
+    "chosen_family": "N",
+    "note": "非 V 族模型，K 编码不适用，不能评价 V 族 K 识别能力"
    },
    {
     "tag": "C62",
@@ -811,28 +1356,11 @@
     ],
     "truth_K": 2,
     "chosen": "N-nested1-Ws",
-    "fitted_n": [
-     0.8777709319938856
-    ]
-   },
-   {
-    "tag": "C64",
-    "truth_n": [
-     0.95,
-     0.85
-    ],
-    "truth_K": 2,
-    "chosen": "V-K2-ZARC-W",
-    "fitted_n": [
-     0.8508758051466397,
-     0.9484644684008631
-    ]
+    "chosen_family": "N",
+    "note": "非 V 族模型，K 编码不适用，不能评价 V 族 K 识别能力"
    }
   ],
-  "n_multi": 5,
-  "k_match": [
-   "C64"
-  ]
+  "interpretation_note": "多弧 K 匹配统计仅针对 V 族模型。非 V 族（T/P/N 等）选中时，不能用 V-K 编码评价其弧数识别是否正确。当前 V 族可评价分母为 1 条，其中 K 匹配 1 条。不能将\"非 V 族选中\"解释为\"K 识别失败\"。"
  },
  "mixed_diffusion": {
   "cases": [
@@ -852,7 +1380,8 @@
   "diff_match": [
    "C63",
    "C64"
-  ]
+  ],
+  "coverage_gap_note": "当前 RC/ZARC 专项中，扩散真值仅包含 W（半无限），未覆盖 Ws（传输型）和 Wo（阻塞型）的混合拓扑。这是已知的覆盖缺口。"
  },
  "all_101_chosen_dist": {
   "V-K1-ZARC": 30,
@@ -959,5 +1488,20 @@
    "tag": "C66",
    "fitted_n": 0.9799463729769485
   }
- ]
+ ],
+ "coverage_gaps": {
+  "confirmed_gaps": [
+   "K=3/K=4 的 RC/ZARC 专项未覆盖",
+   "Ws/Wo 扩散干扰真值专项未覆盖（仅有 W）",
+   "弧重叠的专项真值标记未覆盖",
+   "多弧混合 RC/ZARC 逐弧降维未被有效验证"
+  ],
+  "multi_arc_k_interpretation": "多弧 K=2 专项有 5 条（C59-C62, C64），其中只有 C64 进入 V 族并正确匹配 K=2。其余 4 条（C59-C62）选中非 V 族模型（T/P/N），K 无法直接评价。真正的缺口不是\"已经证明 K=2 识别失败\"，而是现有基线没有提供足够的 V 族内部多弧竞争结果，无法评价 V 族多弧识别能力。",
+  "recommendations": [
+   "在后续基线中增加 V 族多弧混合拓扑案例",
+   "增加 K=3/K=4 的 RC/ZARC 专项",
+   "增加 Ws/Wo 扩散干扰的真值标记",
+   "增加弧重叠的专项真值"
+  ]
+ }
 }
