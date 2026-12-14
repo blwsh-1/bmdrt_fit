@@ -164,7 +164,14 @@ TOTAL 19/19 PASS
 
 绿色版重跑（`runtime/python.exe`，`repository_head=d7e5bfa`）：P4 e2e 121/121 + 39 soft（`n_soft_pass=2`）、P4 service 41/41、P8 27/27、P6 C56 `success=False`、vx_pool 见下；P5 脚本已同步、未在绿色版重跑（P5 断言针对 `panel/fit_engine`，绿色版 `app/panel` 同哈希）。
 
-### 4.2.2 整改后仍遗留（不属本次 5 条闭环，需另行决策）
+### 4.2.2 整改提交（SHA）
+
+| 仓库 | 提交 | 说明 |
+|---|---|---|
+| 主库 `bmdrt_fit` | **`4c84ade`** | 复审整改：6 个 verify 脚本（P4e2e 软记录/真实判定、退出码、P5/P8 占位改真实断言）、6 个结果 JSON 重跑版、`test_result_meta_output.json` 刷新、5 份报告修订（已推送 `6a90a0a..4c84ade`） |
+| 绿色版 `LS-EIS` | **`5772223`** | 同步：6 个修订脚本（LF）+ 重跑产物（P4 e2e / P4 service / P8 / P6 / vx_pool）+ 5 份报告（已推送 `d7e5bfa..5772223`） |
+
+### 4.2.3 整改后仍遗留（不属本次 5 条闭环，需另行决策）
 
 - `two_layer_decision` 无 RWP 门槛、无多起点稳定性门槛；P7 的灰区"保留 ZARC / 标记不可辨识"未实施（`p7_boundary` 记录）；
 - `_result_meta()` 无降维标记字段；
