@@ -1,10 +1,10 @@
 {
  "repo": "bmdrt_fit",
- "commit": "714624a9f435e7c59b7615b8f71fa8ecb96731e3",
+ "commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
  "seed": 20261214,
  "n_starts": 2,
  "input_hash": "abf7f9fa354512a1",
- "elapsed_s": 58.2,
+ "elapsed_s": 63.3,
  "n_pass": 86,
  "n_total": 86,
  "results": [
@@ -310,75 +310,75 @@
   },
   {
    "section": "equiv",
-   "check": "V-K1-ZARC vs X-PALL-K1-ZARC-W(σ→0) 不等价",
+   "check": "V-K1-ZARC vs X-PALL-K1-ZARC-W (σ→∞) 等价",
    "pass_": true,
-   "detail": "rel=5.550e-01"
+   "detail": "rel=5.055e-09 limits=['5.05e-05', '5.06e-07', '5.06e-09']"
   },
   {
    "section": "equiv",
-   "check": "V-K1-ZARC vs X-QSER-K1-ZARC-W(σ→0) 等价",
+   "check": "V-K1-ZARC vs X-QSER-K1-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=2.165e-09"
+   "detail": "rel=2.164e-13 limits=['2.17e-09', '2.17e-11', '2.16e-13']"
   },
   {
    "section": "equiv",
-   "check": "V-K1-ZARC vs X-RSER-K1-ZARC-W(σ→0) 等价",
+   "check": "V-K1-ZARC vs X-RSER-K1-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=6.987e-08"
+   "detail": "rel=6.987e-12 limits=['6.99e-08', '6.99e-10', '6.99e-12']"
   },
   {
    "section": "equiv",
-   "check": "V-K2-ZARC vs X-PALL-K2-ZARC-W(σ→0) 不等价",
+   "check": "V-K2-ZARC vs X-PALL-K2-ZARC-W (σ→∞) 等价",
    "pass_": true,
-   "detail": "rel=2.993e-01"
+   "detail": "rel=2.773e-09 limits=['2.77e-05', '2.77e-07', '2.77e-09']"
   },
   {
    "section": "equiv",
-   "check": "V-K2-ZARC vs X-QSER-K2-ZARC-W(σ→0) 等价",
+   "check": "V-K2-ZARC vs X-QSER-K2-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=1.641e-09"
+   "detail": "rel=1.642e-13 limits=['1.64e-09', '1.64e-11', '1.64e-13']"
   },
   {
    "section": "equiv",
-   "check": "V-K2-ZARC vs X-RSER-K2-ZARC-W(σ→0) 等价",
+   "check": "V-K2-ZARC vs X-RSER-K2-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=4.901e-08"
+   "detail": "rel=4.901e-12 limits=['4.90e-08', '4.90e-10', '4.90e-12']"
   },
   {
    "section": "equiv",
-   "check": "V-K3-ZARC vs X-PALL-K3-ZARC-W(σ→0) 不等价",
+   "check": "V-K3-ZARC vs X-PALL-K3-ZARC-W (σ→∞) 等价",
    "pass_": true,
-   "detail": "rel=2.005e-01"
+   "detail": "rel=1.827e-09 limits=['1.83e-05', '1.83e-07', '1.83e-09']"
   },
   {
    "section": "equiv",
-   "check": "V-K3-ZARC vs X-QSER-K3-ZARC-W(σ→0) 等价",
+   "check": "V-K3-ZARC vs X-QSER-K3-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=1.352e-09"
+   "detail": "rel=1.352e-13 limits=['1.35e-09', '1.35e-11', '1.35e-13']"
   },
   {
    "section": "equiv",
-   "check": "V-K3-ZARC vs X-RSER-K3-ZARC-W(σ→0) 等价",
+   "check": "V-K3-ZARC vs X-RSER-K3-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=3.944e-08"
+   "detail": "rel=3.944e-12 limits=['3.94e-08', '3.94e-10', '3.94e-12']"
   },
   {
    "section": "equiv",
-   "check": "V-K4-ZARC vs X-PALL-K4-ZARC-W(σ→0) 不等价",
+   "check": "V-K4-ZARC vs X-PALL-K4-ZARC-W (σ→∞) 等价",
    "pass_": true,
-   "detail": "rel=1.529e-01"
+   "detail": "rel=1.328e-09 limits=['1.33e-05', '1.33e-07', '1.33e-09']"
   },
   {
    "section": "equiv",
-   "check": "V-K4-ZARC vs X-QSER-K4-ZARC-W(σ→0) 等价",
+   "check": "V-K4-ZARC vs X-QSER-K4-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=1.168e-09"
+   "detail": "rel=1.168e-13 limits=['1.17e-09', '1.17e-11', '1.17e-13']"
   },
   {
    "section": "equiv",
-   "check": "V-K4-ZARC vs X-RSER-K4-ZARC-W(σ→0) 等价",
+   "check": "V-K4-ZARC vs X-RSER-K4-ZARC-W (σ→0) 等价",
    "pass_": true,
-   "detail": "rel=3.388e-08"
+   "detail": "rel=3.387e-12 limits=['3.39e-08', '3.39e-10', '3.39e-12']"
   },
   {
    "section": "equiv",

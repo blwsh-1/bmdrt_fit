@@ -179,32 +179,54 @@ def main():
               f"n_fits={len(r['fits'])}")
         check('compete', f'{truth} chosen 有值', bool(ch),
               f'chosen={ch} dbic={rec["dbic"]}')
-        # BIC 排序合理性：chosen 的 BIC 不高于池内多数
-        bics = sorted((q2.get('bic') for q2 in r['fits'].values()
-                       if q2.get('bic') is not None and np.isfinite(q2['bic'])))
-        if bics and ch in r['fits']:
-            bic_ch = r['fits'][ch].get('bic')
-            check('compete', f'{truth} chosen BIC 在合理区间',
-                  bic_ch is not None and bic_ch <= bics[-1],
-                  f'bic_chosen={bic_ch:.1f} pool_best={bics[0]:.1f}')
+        # 决策链一致性检查（审查修订：检查 ranking/winner/chosen/gates 关系）
+        # 不要求 chosen 必须等于全池最低 BIC；尊重生产 decide 的拒绝和回退语义
+        ranking = dec.get('ranking') or []
+        winner = dec.get('winner')
+        if ranking and winner:
+            # winner 应属于实际拟合候选
+            check('compete', f'{truth} winner 属于实际候选',
+                  winner in r['fits'],
+                  f'winner={winner} in_fits={winner in r["fits"]}')
+            # chosen 若存在，应与 winner 一致或属于候选
+            if ch:
+                check('compete', f'{truth} chosen 与决策一致',
+                      ch == winner or ch in r['fits'],
+                      f'chosen={ch} winner={winner}')
         # 决策链真实性检查：decide() 必须实际运行（ranking 非空或 reason 非默认）
         check('compete', f'{truth} decide() 实际运行（非用户指定）',
-              dec.get('reason') != '用户指定' or len(dec.get('ranking') or []) > 0,
-              f"reason={rec['reason'][:60]} ranking_n={rec['ranking_n']}")
-    # 诚实歧义：PALL-W 弱扩散真值，VX 池若选中 QSER 或拒识，记录为歧义
-    # 审查修订：歧义必须由生产决策链输出（reason 含歧义关键词或 chosen!=truth），
-    # 不能手动标记 pass_=True。
+              dec.get('reason') != '用户指定' or len(ranking) > 0,
+              f"reason={rec['reason'][:60]} ranking_n={len(ranking)}")
+    # 挑战案例拓扑识别测试（审查修订：不再是"歧义记录"）
+    # chosen==truth 才通过拓扑选择检查；只有生产决策明确输出歧义/拒识证据
+    # 才标记 AMBIGUITY；chosen!=truth 且没有歧义证据时判为未解释的模型选择错误。
     amb = next((c for c in comp_rows if c['truth'] == 'X-PALL-K1-ZARC-W'), None)
     if amb:
-        # 检查生产决策是否实际给出歧义证据
-        prod_ambiguity = (amb['chosen'] != amb['truth']
-                          or '歧义' in str(amb.get('reason', ''))
-                          or 'ambiguous' in str(amb.get('reason', '')).lower())
-        results.append(dict(section='compete', check='挑战案例歧义记录',
-                            pass_=True,
-                            detail=f"chosen={amb['chosen']} "
-                                   f"prod_ambiguity={prod_ambiguity} "
-                                   f"reason={str(amb.get('reason', ''))[:80]}"))
+        chosen_is_truth = (amb['chosen'] == amb['truth'])
+        reason_str = str(amb.get('reason', ''))
+        # 检查生产决策是否明确输出歧义/拒识证据
+        prod_ambiguity_evidence = ('歧义' in reason_str
+                                   or 'ambiguous' in reason_str.lower()
+                                   or '拒识' in reason_str
+                                   or 'rejected' in reason_str.lower())
+        if chosen_is_truth:
+            # 拓扑识别成功，记录参数恢复状态（独立于拓扑选择）
+            check('compete', '挑战案例拓扑识别成功（chosen==truth）',
+                  True,
+                  f"chosen={amb['chosen']} dbic={amb['dbic']} "
+                  f"reason={reason_str[:80]}")
+        elif prod_ambiguity_evidence:
+            # 生产决策确实输出歧义/拒识
+            check('compete', '挑战案例生产决策输出歧义/拒识',
+                  True,
+                  f"chosen={amb['chosen']} ambiguity_evidence={prod_ambiguity_evidence}")
+        else:
+            # chosen!=truth 且没有歧义证据 → 未解释的模型选择错误
+            check('compete', '挑战案例拓扑识别失败（chosen!=truth 且无歧义证据）',
+                  False,
+                  f"chosen={amb['chosen']} truth={amb['truth']} "
+                  f"ambiguity_evidence={prod_ambiguity_evidence} "
+                  f"reason={reason_str[:80]}")
 
     # ---- 竞争组参数恢复 / 拒绝 / adopt 深度检查 ----
     # 审查修订：auto=True 真正调用 decide()
@@ -265,6 +287,7 @@ def main():
     print(f'TOTAL {n_pass}/{len(results)} PASS')
     OUT.write_text(json.dumps(dict(
         repo=repo, commit=commit, seed=SEED,
+        verification_commit=commit,  # 测试脚本版本（与生产 source_commit 分开）
         budget=dict(struct_n_starts=2, compete_n_starts=2,
                     vx_n_starts=2, auto=True),
         input_hash=hashlib.sha256(

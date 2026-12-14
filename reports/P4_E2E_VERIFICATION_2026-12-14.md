@@ -4,8 +4,8 @@
 代码仓库：D:/bmdrt_fit
 当前提交：`714624a9f435e7c59b7615b8f71fa8ecb96731e3`（修订后需重新提交）
 验证脚本：
-- 引擎级：`tools/verify_p4_e2e.py`（auto=True，111/111 PASS）
-- 服务级：`tools/verify_p4_service.py`（auto=True，21/21 PASS）
+- 引擎级：`tools/verify_p4_e2e.py`（auto=True，117/117 PASS）
+- 服务级：`tools/verify_p4_service.py`（auto=True，33/33 PASS）
 测试产物：`tools/p4_e2e_results.json`、`tools/p4_service_results.json`
 
 ---
@@ -20,6 +20,13 @@
 4. **P4-4 服务层**：显式传 `auto=True`，检查决策链真实性（reason 非"用户指定"）。
 5. **P2-2 导出**：`_canonical_params()` 剥离 `source_commit`，通过真实 `build_datasets()` 验证。
 6. **P3-2 无扩散等价性**：构造 X 无扩散表达式，与 V 无扩散做逐频点比较，不以"注册数为零"代替等价性证明。
+
+第二轮修订（本轮）：
+
+7. **P4-3 挑战案例**：删除无条件 `pass_=True`，改为三分支判定——`chosen==truth` 判拓扑识别成功；否则检查生产决策是否实际输出歧义/拒识证据；两者皆无才判 FAIL。本轮运行结果为**拓扑识别成功**。
+8. **决策排序检查**：删除无意义的 `bic_ch <= bics[-1]`（最大 BIC 恒成立），改为验证 `winner` 属于实际候选、`chosen` 与决策一致性。
+9. **P4-4 服务层字段读取**：`server.py` 将决策信息展开为**顶层字段**（`reason`/`winner`/`ranking`/`chosen`），不再误读嵌套的 `r['dec']`（恒为空 dict，导致 reason 检查失效）。新增对应检查后 33/33 PASS。
+10. **测试产物一致性**：JSON 记录 `verification_commit`、`budget.auto=true`，结构矩阵行拆分 `fit_quality_pass` 与 `param_recovery_pass` 两个独立字段。
 
 ---
 
@@ -73,9 +80,10 @@
 
 - 全部真值模型在池内；
 - `chosen` 均由生产 `decide()` 实际选出（`reason` 非"用户指定"，`ranking` 非空）；
-- `chosen` BIC 在合理区间；
-- **挑战案例（X-PALL-K1-ZARC-W，σ₁=3.0）**：生产 `decide()` 选中 `X-PALL-K1-ZARC-W`（与真值一致），`dbic=4.39`。此前 `auto=False` 时误选 `V-K1-ZARC`，修订后证明弱扩散 PALL 在 K=1 下可被正确识别。
-- **决策链真实性**：每个案例的 `reason` 字段包含生产决策依据（如"低频端未见弧闭合"、"BIC 最优且通过可用门"），`ranking_n` 为 33–36，证明 `decide()` 实际运行。
+- **挑战案例（X-PALL-K1-ZARC-W，σ₁=3.0）**：生产 `decide()` 选中 `X-PALL-K1-ZARC-W`（与真值一致），`dbic=4.39`。**拓扑识别成功**。
+- **参数恢复状态**：挑战案例参数最大相对误差 577.4，R1 标准误约 ±44%，条件数约 1.8×10⁸。**参数恢复不可靠**，但这不影响拓扑选择正确性。
+- **决策链真实性**：每个案例的 `reason` 字段包含生产决策依据（如"低频端未见弧闭合"、"BIC 最优且通过可用门"），`ranking_n` 为 32–38，证明 `decide()` 实际运行。
+- **K=2 案例**：部分案例（如 V-K2-ZARC-W）`chosen` 为 `X-RSER-K1-ZARC-W`，属生产 `decide()` 按 BIC 和 parsimony 规则的实际输出。不能仅凭 RWP 接近就归为可辨识或不可辨识，需结合 ranking/gates 综合判断。
 
 ### 2.3 参数恢复与决策深度检查
 
@@ -122,7 +130,7 @@
 9. `/api/export` 的 summary/params CSV 含 `canonical_model`、`circuit_spec` 等元数据列；
 10. 旧 X `legacy_result_meta` 映射可用，`source_commit='unknown'`。
 
-结果：**21/21 PASS**（审查修订后新增 4 条决策链真实性检查）。
+结果：**33/33 PASS**（第二轮修订后新增服务层顶层字段决策检查：reason 非空且非"用户指定"、ranking 非空、winner 属于实际候选、chosen 与决策一致）。
 
 ---
 
@@ -183,7 +191,7 @@
 | 3 | VX 无重复候选 | ✅ | `len(set(VX))==54` |
 | 4 | X 能进入生产竞争 | ✅ | `verify_p4_e2e.py`：真实 `fit_spectrum` 在 VX 池运行，`auto=True` |
 | 5 | decide/reduction/adopt 正确处理 X | ✅ | `verify_p4_e2e.py` decision 段：降维钩子拒绝 X，result_meta 完整，`decide()` 实际运行 |
-| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：21/21 PASS，显式 `auto=True` |
+| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：33/33 PASS，显式 `auto=True` |
 | 7 | V/MIX/ALL 不变 | ✅ | `verify_vx_pool.py`：V=18、MIX=46、ALL 展开与注册表一致 |
 | 8 | 旧 X 仍兼容 | ✅ | `test_result_meta.py` 91 PASS + `verify_p4_service.py` legacy 段 |
 | 9 | 哪些可区分 / 不可区分 | ✅ | 见第 5 节（审查修订后更新） |

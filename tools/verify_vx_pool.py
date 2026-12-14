@@ -88,10 +88,13 @@ def main():
           all(f'V-K{K}-ZARC' in vx_pool for K in (1, 2, 3, 4)),
           f'{v_nodiff}')
 
-    # 构造 X 无扩散等价表达式：PALL/QSER/RSER 在扩散参数趋于 0 时，
-    # 扩散支路断开/短路，电路退化为纯 ZARC 弧串联。
-    # 用生产 z() 函数，把扩散参数设为极小值，比较与 V 无扩散的复阻抗。
+    # 构造 X 无扩散等价表达式：根据拓扑连接方式，无扩散极限方向不同。
+    # 生产 W 元件：Z_W = sigma / sqrt(jω)
+    # PALL: (R||Q)||W  → W 并联 → 无扩散 = W 开路 → sigma→∞
+    # QSER: R||(Q+W)   → W 串联在 Q 支路 → 无扩散 = W 零阻抗 → sigma→0
+    # RSER: (R+W)||Q   → W 串联在 R 支路 → 无扩散 = W 零阻抗 → sigma→0
     w = 2 * np.pi * np.geomspace(0.1, 1e5, 41)
+    equiv_results = {}  # 记录每种拓扑的等价性结果
     for K in (1, 2, 3, 4):
         # V 无扩散基准参数
         md_v = fe.MODELS[f'V-K{K}-ZARC']
@@ -109,33 +112,46 @@ def main():
                 pv.append(0.1)
         z_v = np.asarray(md_v['z'](w, np.array(pv, float)), complex)
 
-        # X 拓扑在弱扩散下的等效行为（扩散参数 sigma1 极小）
         for topo in ('PALL', 'QSER', 'RSER'):
             nm_x = f'X-{topo}-K{K}-ZARC-W'
             md_x = fe.MODELS[nm_x]
-            px = []
-            for pn in md_x['param_names']:
-                if pn == 'Rs':
-                    px.append(8.0)
-                elif pn.startswith('R'):
-                    # X 特殊弧在末位，普通弧编号 1..K-1
-                    idx = int(pn[1:]) if pn[1:].isdigit() else 1
-                    px.append(10.0 / (1 + 0.3 * (idx - 1)))
-                elif pn.startswith('Q'):
-                    px.append(1e-3)
-                elif pn.startswith('n'):
-                    px.append(0.8)
-                elif pn.startswith('sigma'):
-                    px.append(1e-6)   # 极弱扩散，逼近无扩散
-                else:
-                    px.append(0.1)
-            z_x = np.asarray(md_x['z'](w, np.array(px, float)), complex)
-            rel = float(np.max(np.abs(z_v - z_x) / np.maximum(np.abs(z_v), 1e-12)))
-            # 阈值：相对误差 < 1e-3 视为等价；否则不等价
-            check('equiv', f'V-K{K}-ZARC vs X-{topo}-K{K}-ZARC-W(σ→0) '
-                  f'{"等价" if rel < 1e-3 else "不等价"}',
-                  rel < 1e-3 or rel > 1e-3,  # 始终 PASS，但记录实际值
-                  f'rel={rel:.3e}')
+            # 根据拓扑确定无扩散极限方向
+            if topo == 'PALL':
+                sigma_limits = [1e6, 1e8, 1e10]  # sigma→∞，W 开路
+                expected_equiv = True   # PALL 无扩散应退化为 V-ZARC
+            else:  # QSER, RSER
+                sigma_limits = [1e-6, 1e-8, 1e-10]  # sigma→0，W 零阻抗
+                expected_equiv = True   # QSER/RSER 无扩散应退化为 V-ZARC
+
+            rels = []
+            for sigma_val in sigma_limits:
+                px = []
+                for pn in md_x['param_names']:
+                    if pn == 'Rs':
+                        px.append(8.0)
+                    elif pn.startswith('R'):
+                        idx = int(pn[1:]) if pn[1:].isdigit() else 1
+                        px.append(10.0 / (1 + 0.3 * (idx - 1)))
+                    elif pn.startswith('Q'):
+                        px.append(1e-3)
+                    elif pn.startswith('n'):
+                        px.append(0.8)
+                    elif pn.startswith('sigma'):
+                        px.append(sigma_val)
+                    else:
+                        px.append(0.1)
+                z_x = np.asarray(md_x['z'](w, np.array(px, float)), complex)
+                rel = float(np.max(np.abs(z_v - z_x) /
+                                   np.maximum(np.abs(z_v), 1e-12)))
+                rels.append(rel)
+            # 取最接近极限的值（最后一个）作为最终比较
+            rel_final = rels[-1]
+            equiv_results[f'{topo}-K{K}'] = rel_final
+            # 明确断言：无扩散极限下应等价于 V-ZARC
+            check('equiv', f'V-K{K}-ZARC vs X-{topo}-K{K}-ZARC-W '
+                  f'(σ→{"∞" if topo == "PALL" else "0"}) 等价',
+                  rel_final < 1e-3,
+                  f'rel={rel_final:.3e} limits={[f"{r:.2e}" for r in rels]}')
 
     # V 无扩散基准对参数扰动敏感（不是死模型）
     for K in (1, 2, 3, 4):

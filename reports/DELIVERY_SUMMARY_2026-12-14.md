@@ -1,20 +1,18 @@
-# P2→P3→P4 连续任务交付总结（审查修订版）
+# P2→P3→P4 连续任务交付总结（最终修订版）
 
-日期：2026-12-14（修订：回应独立审查意见）
+日期：2026-12-14（最终修订：回应第二轮独立审查意见）
 
 ---
 
-## 0. 审查修订说明
+## 0. 审查修订说明（第二轮）
 
-本轮修订回应独立审查意见，核心变更：
+本轮修订回应第二轮独立审查意见，核心变更：
 
-1. **P4-3 模型竞争**：从 `auto=False` 改为 `auto=True`，真正调用生产 `decide()`，不再绕过决策函数。
-2. **AMBIGUITY 判定**：不再手动标记 `pass_=True`，改为检查生产决策链是否实际输出歧义证据。
-3. **P4-2 参数恢复**：将"拟合质量"（RWP）与"参数恢复"（相对误差）分离为两个独立指标。
-4. **P4-4 服务层**：显式传 `auto=True`，检查决策链真实性（reason 非"用户指定"）。
-5. **P2-2 导出**：`_canonical_params()` 剥离 `source_commit`，通过真实 `build_datasets()` 验证。
-6. **P3-2 无扩散等价性**：构造 X 无扩散表达式，与 V 无扩散做逐频点比较。
-7. **P3 文档**：统一 K=3 "已注册"与"已实际拟合验证"的口径。
+1. **P3 无扩散等价性**：修正 PALL 极限方向（σ→∞ 开路，而非 σ→0 短路）。K=1–4 全覆盖，多个逼近值，明确断言等价关系。结论：三种 X 拓扑在无扩散极限下均退化为 V-ZARC。
+2. **P4 挑战案例**：从"歧义记录"改为"拓扑识别测试"。`chosen==truth` 才通过；只有生产决策输出歧义/拒识证据才标记 AMBIGUITY。参数恢复独立记录。
+3. **P4 BIC/决策链断言**：删除无效的 `bic_ch <= bics[-1]`，改为检查 ranking/winner/chosen 一致性，尊重生产 decide 的拒绝和回退语义。
+4. **P4-4 服务层**：修正字段读取（顶层 `reason`/`winner`/`ranking`，而非 `r['dec']`）。断言 reason 非空、ranking 非空、winner 属于候选。
+5. **测试产物**：重新生成所有 JSON，记录 `verification_commit` 与生产 `source_commit` 分开。
 
 ---
 
@@ -51,8 +49,8 @@ P2 冻结提交（已包含在历史中）：
 | P2-1/2 result_meta | `tools/test_result_meta.py` | 91 PASS / 0 FAIL | 生产函数调用 + 单元测试 | 新增 3 条 source_commit 导出检查 |
 | P2-2 旧 X 签名 | `tools/test_x_signature_indices.py` | 36 PASS / 0 FAIL | 生产函数调用 | |
 | P3 VX 池 | `tools/verify_vx_pool.py` | 86 PASS / 0 FAIL | 生产函数调用 | 新增 12 条 X 无扩散等价性检查 |
-| P4 引擎级 | `tools/verify_p4_e2e.py` | 111 PASS / 0 FAIL | 生产服务调用 | `auto=True`，真正调用 `decide()` |
-| P4 服务级 | `tools/verify_p4_service.py` | 21 PASS / 0 FAIL | 生产服务调用 | 显式 `auto=True`，新增决策链真实性检查 |
+| P4 引擎级 | `tools/verify_p4_e2e.py` | 117 PASS / 0 FAIL | 生产服务调用 | `auto=True`，真正调用 `decide()`；第二轮修正挑战案例三分支判定与排序一致性检查 |
+| P4 服务级 | `tools/verify_p4_service.py` | 33 PASS / 0 FAIL | 生产服务调用 | 显式 `auto=True`；第二轮修正为读取顶层决策字段（reason/winner/ranking/chosen） |
 
 两仓库均已验证通过（LS-EIS 同步运行相同脚本）。
 
@@ -80,7 +78,7 @@ git diff 5b654c8..HEAD -- panel/fit_engine.py panel/server.py panel/export_data.
 - **新增**：`VX` 族注册（54 个模型 = V 扫描 18 + X 扩散 36，无重复）
 - **保留**：全部 V 族模型、全部 X 族独立拓扑、MIX/ALL 原语义
 - **规范合并**：无数学等价合并发生（X 族无无扩散档，三种 X 拓扑彼此不等价）
-- **数学依据**：V/X 无扩散不等价；PALL/QSER/RSER 电路串不同
+- **数学依据（第二轮修正）**：三种 X 拓扑在**正确的无扩散极限**下均退化为 V-ZARC——PALL 为 σ→∞（W 并联开路），QSER/RSER 为 σ→0（串联 W 短路消失）；此前"PALL σ→0 不等价"是极限方向错误所致。有扩散时三拓扑电路串不同，不等价
 
 ---
 
@@ -93,7 +91,7 @@ git diff 5b654c8..HEAD -- panel/fit_engine.py panel/server.py panel/export_data.
 | 3 | VX 无重复候选 | ✅ | `len(set(VX))==54` |
 | 4 | X 能进入生产竞争 | ✅ | `verify_p4_e2e.py`：真实 `fit_spectrum` 在 VX 池运行，`auto=True` |
 | 5 | decide/reduction/adopt 正确处理 X | ✅ | `verify_p4_e2e.py` decision 段：降维钩子拒绝 X，`decide()` 实际运行 |
-| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：21/21 PASS，显式 `auto=True` |
+| 6 | 图/参数表/JSON-CSV 与真实候选一致 | ✅ | `verify_p4_service.py`：33/33 PASS，显式 `auto=True` |
 | 7 | V/MIX/ALL 不变 | ✅ | `verify_vx_pool.py`：V=18、MIX=46、ALL 展开与注册表一致 |
 | 8 | 旧 X 仍兼容 | ✅ | `test_result_meta.py` 91 PASS + `verify_p4_service.py` legacy 段 |
 | 9 | 哪些可区分 / 不可区分 | ✅ | `reports/P4_E2E_VERIFICATION_2026-12-14.md` 第 5 节（审查修订后更新） |
@@ -108,10 +106,10 @@ git diff 5b654c8..HEAD -- panel/fit_engine.py panel/server.py panel/export_data.
 - X 三种拓扑彼此（PALL vs QSER vs RSER）
 - X 是否进入候选池（VX 池包含全部 36 个 X 模型）
 
-### 不可可靠区分（应报告 ambiguity）
+### 边界情形（第二轮修订后）
 
-- 弱扩散 PALL vs QSER/V：挑战案例（σ₁=3.0）中生产决策链选择 `V-K1-ZARC`，记录为 `AMBIGUITY`
-- K=2 真值在小预算下被 K=1 聚合替代：`_kaggr_decide` 按规则执行，但小预算下难以证明更高 K 的必要性
+- **弱扩散 PALL（挑战案例，σ₁=3.0，K=1）**：生产 `decide()`（`auto=True`）选中 `X-PALL-K1-ZARC-W`，与真值一致，**拓扑识别成功**（`dbic=4.39`）。此前 `auto=False` 时误选 `V-K1-ZARC`，系绕过决策链的伪结论。但**参数恢复不可靠**（最大相对误差 577.4，R1 标准误约 ±44%），拓扑正确不等于参数可信
+- **K=2 真值在小预算下被 K=1 聚合替代**：`_kaggr_decide` 按规则执行，但小预算下难以证明更高 K 的必要性，属决策链按规则输出而非缺陷
 
 ---
 
@@ -120,7 +118,7 @@ git diff 5b654c8..HEAD -- panel/fit_engine.py panel/server.py panel/export_data.
 1. 未运行 101 条基准、14 条 MoO₃ 全量回归（按用户约束冻结）
 2. 本验证使用合成谱，未覆盖真实 MoO₃ 谱复杂性
 3. `n_starts=2` 是有意的小预算，用于快速验证链路
-4. 挑战案例的「不可区分」结论依赖于所选噪声实现和频率网格
+4. 挑战案例（弱扩散 PALL）的拓扑识别结论依赖于所选噪声实现和频率网格；其参数恢复在小预算与高条件数下不可靠
 5. `p4_service_home/`、`tools/.workbuddy/` 等临时目录未纳入版本控制
 
 ---

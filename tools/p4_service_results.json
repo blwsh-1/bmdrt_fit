@@ -1,16 +1,17 @@
 {
  "repo": "bmdrt_fit",
- "commit": "714624a9f435e7c59b7615b8f71fa8ecb96731e3",
+ "commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
  "seed": 20261214,
+ "verification_commit": "c55fb7295a89142bfb605db3e4f894ea5b05be6d",
  "budget": {
   "n_starts": 2,
   "pool": "VX",
-  "auto": "server default"
+  "auto": true
  },
  "input_hash": "3bdc83641c4638c2",
- "elapsed_s": 89.2,
- "n_pass": 21,
- "n_total": 21,
+ "elapsed_s": 85.0,
+ "n_pass": 33,
+ "n_total": 33,
  "results": [
   {
    "section": "service",
@@ -34,7 +35,7 @@
    "section": "service",
    "check": "提交 VX 拟合任务（auto=True）",
    "pass_": true,
-   "detail": "{'ok': True, 'id': 'f6884d73'}"
+   "detail": "{'ok': True, 'id': '3fc1a16e'}"
   },
   {
    "section": "service",
@@ -56,9 +57,27 @@
   },
   {
    "section": "service",
-   "check": "P4-V-K2-W decide() 实际运行（非用户指定）",
+   "check": "P4-V-K2-W reason 非空",
    "pass_": true,
-   "detail": "reason="
+   "detail": "reason=低频端未见弧闭合（-Z\" 峰贴 f_min，尾部由扩散承担，不按弧尾判）；BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZAR"
+  },
+  {
+   "section": "service",
+   "check": "P4-V-K2-W ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=37"
+  },
+  {
+   "section": "service",
+   "check": "P4-V-K2-W winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=X-RSER-K1-ZARC-W in_fits=True"
+  },
+  {
+   "section": "service",
+   "check": "P4-V-K2-W chosen 与决策一致",
+   "pass_": true,
+   "detail": "chosen=X-RSER-K1-ZARC-W winner=X-RSER-K1-ZARC-W"
   },
   {
    "section": "service",
@@ -68,9 +87,27 @@
   },
   {
    "section": "service",
-   "check": "P4-PALL-K2-W decide() 实际运行（非用户指定）",
+   "check": "P4-PALL-K2-W reason 非空",
    "pass_": true,
-   "detail": "reason="
+   "detail": "reason=BIC 最优且通过可用门；告警：R1 标准误 ±22%；争议谱已做 DE 全局复核；C4 剪枝跳过 K3（W）、K3（QSER·W）、K3（RSER·W）、K4"
+  },
+  {
+   "section": "service",
+   "check": "P4-PALL-K2-W ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=38"
+  },
+  {
+   "section": "service",
+   "check": "P4-PALL-K2-W winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=V-K1-RC in_fits=True"
+  },
+  {
+   "section": "service",
+   "check": "P4-PALL-K2-W chosen 与决策一致",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC winner=V-K1-RC"
   },
   {
    "section": "service",
@@ -80,9 +117,27 @@
   },
   {
    "section": "service",
-   "check": "P4-QSER-K2-W decide() 实际运行（非用户指定）",
+   "check": "P4-QSER-K2-W reason 非空",
    "pass_": true,
-   "detail": "reason="
+   "detail": "reason=BIC 最优且通过可用门；告警：X 特殊弧 τ_form 仅形式对照，不作物理 ZARC 时间常数；V 的弧间 τ 间距门对本拓扑不适用（已跳过）；争议谱已做 "
+  },
+  {
+   "section": "service",
+   "check": "P4-QSER-K2-W ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=32"
+  },
+  {
+   "section": "service",
+   "check": "P4-QSER-K2-W winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=X-QSER-K1-ZARC-W in_fits=True"
+  },
+  {
+   "section": "service",
+   "check": "P4-QSER-K2-W chosen 与决策一致",
+   "pass_": true,
+   "detail": "chosen=X-QSER-K1-ZARC-W winner=X-QSER-K1-ZARC-W"
   },
   {
    "section": "service",
@@ -92,9 +147,27 @@
   },
   {
    "section": "service",
-   "check": "P4-RSER-K2-W decide() 实际运行（非用户指定）",
+   "check": "P4-RSER-K2-W reason 非空",
    "pass_": true,
-   "detail": "reason="
+   "detail": "reason=BIC 最优且通过可用门；告警：R1 标准误 ±29%；95% CI 越界：C1（区间不可靠）；争议谱已做 DE 全局复核；C4 剪枝跳过 K3（W）、K3（Q"
+  },
+  {
+   "section": "service",
+   "check": "P4-RSER-K2-W ranking 非空",
+   "pass_": true,
+   "detail": "ranking_n=33"
+  },
+  {
+   "section": "service",
+   "check": "P4-RSER-K2-W winner 属于实际候选",
+   "pass_": true,
+   "detail": "winner=V-K1-RC in_fits=True"
+  },
+  {
+   "section": "service",
+   "check": "P4-RSER-K2-W chosen 与决策一致",
+   "pass_": true,
+   "detail": "chosen=V-K1-RC winner=V-K1-RC"
   },
   {
    "section": "service",
@@ -124,7 +197,7 @@
    "section": "service",
    "check": "summary+params xlsx 生成",
    "pass_": true,
-   "detail": "37740 bytes"
+   "detail": "37738 bytes"
   },
   {
    "section": "service",

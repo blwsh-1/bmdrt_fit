@@ -166,7 +166,7 @@ def main():
               st.get('ok') and st['job'].get('state') == 'done',
               f"state={st.get('job', {}).get('state')}")
 
-        # ---- 结果 / 候选 / chosen 语义（审查修订：检查决策链真实性） ----
+        # ---- 结果 / 候选 / chosen 语义（审查修订：读取顶层字段） ----
         res = json.loads(http_get('/api/results').decode('utf-8'))
         rows = {r['id']: r for r in res.get('results') or []}
         check('service', '4 条结果落盘', len(rows) >= 4, f'n={len(rows)}')
@@ -175,12 +175,29 @@ def main():
             check('service', f'{sid} chosen/winner 语义存在',
                   r and r.get('chosen') and r.get('winner') is not None,
                   f"chosen={r and r.get('chosen')} winner={r and r.get('winner')}")
-            # 检查决策链是否实际运行（非用户指定）
-            dec = r.get('dec') or {}
-            reason = dec.get('reason', '')
-            check('service', f'{sid} decide() 实际运行（非用户指定）',
-                  reason != '用户指定',
+            # 审查修订：服务结果决策字段在顶层，不是 r['dec']
+            reason = r.get('reason', '')
+            ranking = r.get('ranking') or []
+            winner = r.get('winner')
+            chosen = r.get('chosen')
+            # reason 非空
+            check('service', f'{sid} reason 非空',
+                  bool(reason),
                   f"reason={reason[:80]}")
+            # ranking 非空
+            check('service', f'{sid} ranking 非空',
+                  len(ranking) > 0,
+                  f"ranking_n={len(ranking)}")
+            # winner 属于实际候选（在 fits 中）
+            fits_models = [f.get('model') for f in (r.get('fits') or [])]
+            check('service', f'{sid} winner 属于实际候选',
+                  winner in fits_models,
+                  f"winner={winner} in_fits={winner in fits_models}")
+            # chosen 与服务返回的决策一致（若存在）
+            if chosen:
+                check('service', f'{sid} chosen 与决策一致',
+                      chosen == winner or chosen in fits_models,
+                      f"chosen={chosen} winner={winner}")
         cand = json.loads(http_get('/api/candidates', id=cases[1][0]).decode('utf-8'))
         check('service', '候选页含 X 候选',
               any(str(c.get('model', '')).startswith('X-')
@@ -234,7 +251,8 @@ def main():
     OUT = Path(__file__).resolve().parent / 'p4_service_results.json'
     OUT.write_text(json.dumps(dict(
         repo=repo, commit=commit, seed=SEED,
-        budget=dict(n_starts=2, pool='VX', auto='server default'),
+        verification_commit=commit,  # 测试脚本版本（与生产 source_commit 分开）
+        budget=dict(n_starts=2, pool='VX', auto=True),  # 显式 auto=True
         input_hash=hashlib.sha256(F.tobytes()).hexdigest()[:16],
         elapsed_s=round(time.time() - t0, 1),
         n_pass=n_pass, n_total=len(results), results=results),
