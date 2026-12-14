@@ -401,6 +401,31 @@ def _peak_positions(lg, gamma, rel_prom=0.03):
     return out
 
 
+def _match_peaks(nominal, replica_peaks, delta_dex):
+    """名义峰 ↔ 重采样峰的一对一匹配（按距离全局贪心，避免顺序偏差）。
+
+    原来只在最后用 `used` 数「多出来的峰」，内层找最近峰时并没有排除已用
+    的重采样峰：两个相邻名义峰会同时命中同一个重采样峰，持久性被高估。
+    这里先把所有 |Δlog10 τ|≤delta_dex 的候选对按距离排序，再逐一分配，
+    保证一个重采样峰最多命中一个名义峰。
+    """
+    pairs = []
+    for j, nom in enumerate(nominal):
+        for m, p in enumerate(replica_peaks):
+            d = abs(float(p['log10_tau']) - float(nom['log10_tau']))
+            if d <= delta_dex:
+                pairs.append((d, j, m))
+    pairs.sort()
+    hits = [None] * len(nominal)
+    used = set()
+    for _, j, m in pairs:
+        if hits[j] is not None or m in used:
+            continue
+        hits[j] = replica_peaks[m]
+        used.add(m)
+    return hits, used
+
+
 def _relative_noise(f, Z, res, noise='auto', noise_rel=None):
     """标定重采样用的相对模量噪声 k（σ_i = k·|Z_i|）。
 
@@ -419,6 +444,9 @@ def _relative_noise(f, Z, res, noise='auto', noise_rel=None):
             import bm_kk
             g = bm_kk.lin_kk(f, Z)
             err = np.asarray(g['res_re'], float) + 1j*np.asarray(g['res_im'], float)
+            # lin_kk() 内部已按 zabs=max(|Z|,EPS) 归一：res_re/res_im 是
+            # (Z-Z_fit)/|Z|，无量纲。这里得到的 RMS 就是相对噪声 k，
+            # 不能再除一次 |Z|，否则会把 1% 噪声压成欧姆量级的极小值。
             k = float(np.sqrt(np.mean(np.abs(err) ** 2)))
             if np.isfinite(k) and k > 0:
                 return k, 'kk', f"Lin-KK M={g.get('M')} 相对残差 RMS"
@@ -501,17 +529,11 @@ def drt_persistence(f, Z, n_mc=50, noise='auto', noise_rel=None,
         pk = _peak_positions(lg, gk, rel_prom)
         n_ok += 1
         counts.append(len(pk))
-        used = set()
-        for j, nom in enumerate(nominal):
-            best, bd = None, np.inf
-            for m_, p_ in enumerate(pk):
-                d = abs(p_['log10_tau'] - nom['log10_tau'])
-                if d <= delta_dex and d < bd:
-                    best, bd = m_, d
-            if best is not None:
+        hits, used = _match_peaks(nominal, pk, delta_dex)
+        for j, p_ in enumerate(hits):
+            if p_ is not None:
                 n_hit[j] += 1
-                tau_hits[j].append(pk[best]['log10_tau'])
-                used.add(best)
+                tau_hits[j].append(p_['log10_tau'])
         spurious.append(len(pk) - len(used))
         if return_replicas:
             replicas.append([p_['log10_tau'] for p_ in pk])
