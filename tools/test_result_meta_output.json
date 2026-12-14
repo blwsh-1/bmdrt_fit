@@ -44,7 +44,7 @@
      "keep": true,
      "gates": null
     },
-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
     "fitting_config": {
      "engine": "ls",
      "n_starts": 2,
@@ -119,7 +119,7 @@
       "PALL",
       "W",
       "1",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       ""
      ]
     },
@@ -151,8 +151,7 @@
       "R1",
       "Q1",
       "n1",
-      "sigma1",
-      "spec"
+      "sigma1"
      ],
      "first_row": [
       "X-PALL-K1-ZARC-W",
@@ -175,14 +174,13 @@
       "PALL",
       "W",
       "1",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       "",
       8.068002358556788,
       75.54841670095428,
       0.00023686985584520188,
       0.9999999999999999,
-      143.12537059225536,
-      null
+      143.12537059225536
      ]
     }
    }
@@ -241,7 +239,7 @@
      "keep": true,
      "gates": null
     },
-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
     "fitting_config": {
      "engine": "ls",
      "n_starts": 2,
@@ -316,7 +314,7 @@
       "QSER",
       "Ws",
       "2",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       ""
      ]
     },
@@ -352,8 +350,7 @@
       "Q2",
       "n2",
       "Rws1",
-      "taus1",
-      "spec"
+      "taus1"
      ],
      "first_row": [
       "X-QSER-K2-ZARC-Ws",
@@ -376,7 +373,7 @@
       "QSER",
       "Ws",
       "2",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       "",
       7.960585408855561,
       33.359186593835375,
@@ -386,8 +383,7 @@
       0.041322785845023975,
       0.7865965086965498,
       4.59655456222857,
-      0.18662739573584858,
-      null
+      0.18662739573584858
      ]
     }
    }
@@ -460,7 +456,7 @@
      "keep": true,
      "gates": null
     },
-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
     "fitting_config": {
      "engine": "ls",
      "n_starts": 2,
@@ -535,7 +531,7 @@
       "RSER",
       "Wo",
       "4",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       ""
      ]
     },
@@ -577,8 +573,7 @@
       "Rw1",
       "taud1",
       "Q4",
-      "n4",
-      "spec"
+      "n4"
      ],
      "first_row": [
       "X-RSER-K4-ZARC-Wo",
@@ -601,7 +596,7 @@
       "RSER",
       "Wo",
       "4",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       "",
       8.0000167982605,
       16.954853633524777,
@@ -617,8 +612,7 @@
       16367.413188527353,
       0.2438823183387865,
       0.033329827143674204,
-      0.49994395264495145,
-      null
+      0.49994395264495145
      ]
     }
    }
@@ -675,7 +669,7 @@
      "keep": true,
      "gates": null
     },
-    "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+    "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
     "fitting_config": {
      "engine": "ls",
      "n_starts": 1,
@@ -750,7 +744,7 @@
       "",
       "W",
       "2",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       ""
      ]
     },
@@ -808,7 +802,7 @@
       "",
       "W",
       "2",
-      "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+      "64fbfe02333062a72c62e249c5a851a150e59124",
       "",
       7.987724060282669,
       42.066614898349044,
@@ -884,7 +878,7 @@
     "QSER",
     "Ws",
     "2",
-    "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+    "64fbfe02333062a72c62e249c5a851a150e59124",
     "True"
    ]
   },
@@ -913,15 +907,14 @@
     "source_commit",
     "legacy",
     "Rs",
-    "R1",
-    "Q1",
-    "n1",
-    "Rws1",
-    "taus1",
     "R2",
     "Q2",
     "n2",
-    "spec"
+    "Rws1",
+    "taus1",
+    "R1",
+    "Q1",
+    "n1"
    ],
    "first_row": [
     "X-QSER-K2-ZARC-Ws",
@@ -944,7 +937,7 @@
     "QSER",
     "Ws",
     "2",
-    "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+    "64fbfe02333062a72c62e249c5a851a150e59124",
     "True",
     7.960585408855561,
     139.96423957114757,
@@ -954,8 +947,7 @@
     0.18662739573584858,
     33.359186593835375,
     0.0032847245258504224,
-    0.7309340966921049,
-    null
+    0.7309340966921049
    ]
   }
  },
@@ -1023,7 +1015,7 @@
   },
   "convergence": null,
   "decision": null,
-  "source_commit": "4bbcbfa90bd9f4a6b8504ca12e1713523bffa5a3",
+  "source_commit": "64fbfe02333062a72c62e249c5a851a150e59124",
   "fitting_config": {
    "engine": "ls",
    "n_starts": 0,
