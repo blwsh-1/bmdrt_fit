@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import threading
 import numpy as np
 # scipy.optimize + scipy.stats 合计要 1.26 s，占整个启动时间的一半，但两者都只在
@@ -833,6 +834,87 @@ LOGSPACE_FIT = os.environ.get('BMDRT_FIT_LOGSPACE', '1') != '0'
 EXPLICIT_JAC = os.environ.get('BMDRT_FIT_EXPLICIT_JAC', '1') != '0'
 DE_GLOBAL_CHECK = os.environ.get('BMDRT_FIT_DE_CHECK', '1') != '0'
 
+# ---------- 统一结果元数据（P2）----------
+_SOURCE_COMMIT = None
+
+
+def source_commit():
+    """当前代码版本；可用 BMDRT_FIT_COMMIT 覆盖，失败时返回 unknown。"""
+    global _SOURCE_COMMIT
+    if _SOURCE_COMMIT is None:
+        _SOURCE_COMMIT = os.environ.get('BMDRT_FIT_COMMIT') or 'unknown'
+        if _SOURCE_COMMIT == 'unknown':
+            try:
+                root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                _SOURCE_COMMIT = subprocess.run(
+                    ['git', 'rev-parse', 'HEAD'], cwd=root,
+                    capture_output=True, text=True, timeout=2
+                ).stdout.strip() or 'unknown'
+            except Exception:                      # pragma: no cover
+                _SOURCE_COMMIT = 'unknown'
+    return _SOURCE_COMMIT
+
+
+def _parameter_mapping(m):
+    """权威参数映射：参数名→索引、普通/特殊弧、扩散参数。"""
+    pn = [str(x) for x in (m.get('param_names') or [])]
+    index = {nm: i for i, nm in enumerate(pn)}
+    if len(index) != len(pn):
+        raise ValueError(f'参数名重复：{pn}')
+    arcs = sorted({int(k[1:]) for k in pn
+                   if re.fullmatch(r'R\d+', k)
+                   and f'Q{k[1:]}' in index and f'n{k[1:]}' in index})
+    is_x = m.get('family') == 'X'
+    special = int(m['special_arc']) if is_x and m.get('special_arc') else None
+    normal = ([int(i) for i in (m.get('normal_arcs') or [])] if is_x
+              else [i for i in arcs if i != special])
+    diff = [nm for nm in pn
+            if re.fullmatch(r'(?:sigma|Rws|Rwo|taus|taud|Rw|Aw)\d*', nm)]
+    return dict(param_names=pn, index=index, normal_arcs=normal,
+                special_arc=special, diffusion_params=diff)
+
+
+def _result_meta(model_name, m, n_starts=None, decision=None):
+    """所有拟合结果共用的权威元数据；旧字段保留，增量添加本字段。"""
+    mapping = _parameter_mapping(m)
+    cfg = dict(engine='ls', n_starts=int(n_starts or 0),
+               logspace=bool(LOGSPACE_FIT),
+               explicit_jac=bool(EXPLICIT_JAC),
+               de_check=bool(DE_GLOBAL_CHECK),
+               weight_floor_rel=float(WEIGHT_FLOOR_REL),
+               jac_rel_step=float(JAC_REL_STEP),
+               early_stop_tol=float(EARLY_STOP_TOL),
+               early_min_starts=int(EARLY_MIN_STARTS),
+               k_scan_max=int(K_SCAN_MAX))
+    return dict(canonical_model=str(model_name or m.get('name') or ''),
+                circuit_spec=str(m.get('circuit') or m.get('spec') or ''),
+                topology=m.get('topology'),
+                diffusion_type=m.get('diffusion'),
+                K=int(m['K']) if m.get('K') is not None else None,
+                parameter_mapping=mapping,
+                convergence=None, decision=decision,
+                source_commit=source_commit(),
+                fitting_config=cfg)
+
+
+def legacy_result_meta(model, params):
+    """旧 X 结果兼容：按显式 legacy 映射转成规范参数名与元数据。
+
+    绝不按新编号直接解释旧结果；扩散参数不参与弧号重映射。
+    非 X 或没有 legacy 元数据时返回 (原样 params, None)。
+    """
+    md = MODELS.get(model) or {}
+    leg = md.get('legacy') or {}
+    if md.get('family') != 'X' or not leg:
+        return params, None
+    mapping = dict(leg.get('param_map') or {})
+    mapped = {mapping.get(k, k): v for k, v in (params or {}).items()}
+    meta = _result_meta(model, md, decision=None)
+    meta['circuit_spec'] = str(leg.get('circuit') or '')
+    meta['legacy'] = True
+    meta['legacy_param_map'] = mapping
+    return mapped, meta
+
 
 def _weights_for_z(z):
     """按 |Z| 归一化的权重，下限是 max|Z| 的相对量，不含绝对单位。"""
@@ -1330,6 +1412,12 @@ def fit_one(w, z, model, n_starts=None, seed=0, diag=True, p0_extra=None,
                rss_w=rss_w,
                zmodel=zm, opt=opt, all_starts_p=all_starts_p,
                all_starts_cost=costs)
+    meta = _result_meta(model, m, n_starts=n_tot, decision=None)
+    meta['convergence'] = dict(converged=bool(opt.get('converged')),
+                               n_starts=int(len(costs)),
+                               n_starts_planned=int(n_tot),
+                               n_unconv=int(opt.get('n_unconv', 0)))
+    out['result_meta'] = meta
     if m.get('family') == 'X':
         # 电路图按 spec 走通用画法：X 的串并联形状无法从模型名推断，
         # 不写 spec 会被 circuit_draw 当成普通串联弧画错。
@@ -1537,6 +1625,53 @@ SIG_CLUSTER_DIST = 0.45     # 参数对数空间距离阈值
 SIG_CLUSTER_MIN_SIZE = 2    # 少于此起点的簇视为数值噪声
 
 
+def _x_signature_indices(model):
+    """X 族多起点规范化的参数索引：特殊弧用 K，扩散元件用独立编号。
+
+    `build_circuit` 对扩散元件独立编号（当前恒为 1），不跟随弧号；不能把
+    `special_arc` 当成 diffusion suffix。返回 (special_idx, normal_groups)，
+    两者合起来必须恰好覆盖 param_names 一次，否则直接报错，避免 canon 漏参。
+    """
+    md = MODELS.get(model) or {}
+    pn = [str(x) for x in (md.get('param_names') or [])]
+    sp = int(md.get('special_arc') or md.get('K') or 1)
+    ds = _x_diff_suffix(pn)
+    special_names = {'Rs', f'R{sp}', f'Q{sp}', f'n{sp}'}
+    for base in ('sigma', 'Rws', 'Rwo', 'taus', 'taud', 'Rw', 'Aw'):
+        nm = f'{base}{ds}'
+        if nm in pn:
+            special_names.add(nm)
+    special = [i for i, nm in enumerate(pn) if nm in special_names]
+    normal = []
+    for arc in (md.get('normal_arcs') or _x_normal_arc_numbers(md)):
+        try:
+            normal.append([pn.index(f'R{arc}'), pn.index(f'Q{arc}'),
+                           pn.index(f'n{arc}')])
+        except ValueError:
+            continue
+    covered = special + [i for group in normal for i in group]
+    if (len(covered) != len(pn) or len(set(covered)) != len(pn)
+            or sorted(covered) != list(range(len(pn)))):
+        raise ValueError(f'X 规范化索引不完整/重复：{model} '
+                         f'pn={pn} special={special} normal={normal}')
+    return special, normal
+
+
+def _x_canon(p, model):
+    """X 族参数向量规范化：特殊弧原样保留，普通弧按 τ 降序重排。"""
+    special, normal = _x_signature_indices(model)
+    out = [p[i] for i in special]
+    groups = []
+    for idx in normal:
+        R, Q, n_ = p[idx[0]], p[idx[1]], p[idx[2]]
+        tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
+        groups.append((tau, [p[i] for i in idx]))
+    groups.sort(key=lambda x: -x[0])
+    for _, vals in groups:
+        out.extend(vals)
+    return np.asarray(out, float)
+
+
 def _signature_diagnose(g, model=None):
     """Return a warning string if >=2 substantive near-optimal solution clusters.
 
@@ -1554,32 +1689,8 @@ def _signature_diagnose(g, model=None):
     md = MODELS.get(model) if model else None
     is_x = bool(md and md.get('family') == 'X')
     if is_x:
-        pn = list(md.get('param_names') or [])
-        sp = int(md.get('special_arc') or md.get('K') or 1)
-        special_names = {'Rs', f'R{sp}', f'Q{sp}', f'n{sp}'}
-        for base in ('sigma', 'Rws', 'taus', 'Rw', 'taud'):
-            if f'{base}{sp}' in pn:
-                special_names.add(f'{base}{sp}')
-        special = [i for i, nm in enumerate(pn) if str(nm) in special_names]
-        normal = []
-        for arc in _x_normal_arc_numbers(md):
-            try:
-                normal.append([pn.index(f'R{arc}'), pn.index(f'Q{arc}'),
-                               pn.index(f'n{arc}')])
-            except ValueError:
-                pass
-
         def canon(p):
-            out = [p[i] for i in special]
-            groups = []
-            for idx in normal:
-                R, Q, n_ = p[idx[0]], p[idx[1]], p[idx[2]]
-                tau = (max(R, 1e-9) * max(Q, 1e-15)) ** (1.0 / max(n_, 0.3))
-                groups.append((tau, [p[i] for i in idx]))
-            groups.sort(key=lambda x: -x[0])
-            for _, vals in groups:
-                out.extend(vals)
-            return np.asarray(out, float)
+            return _x_canon(p, model)
 
         def feats(p):
             return np.log(np.maximum(np.abs(p), 1e-30))
@@ -3197,6 +3308,17 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
     if look_note and dec.get('reason'):
         # 前瞻剪枝的口径单独说一句：它是「按 BIC 打平线算出来的」，不是经验阈值
         dec['reason'] += '；' + look_note
+    # P2：把判决结果回填到每个候选的权威元数据；下游只读 result_meta。
+    for _nm, _r in fits.items():
+        if isinstance(_r.get('result_meta'), dict):
+            _r['result_meta']['decision'] = dict(
+                chosen=dec.get('chosen'), winner=dec.get('winner'),
+                adopt=bool(dec.get('adopt')),
+                keep=_nm in set(dec.get('keep') or []),
+                gates=(dec.get('gates') or {}).get(_nm))
+    _chosen_md = MODELS.get(chosen) or {}
+    top_meta = _result_meta(str(chosen or ''), _chosen_md,
+                            n_starts=ns_use, decision=dec)
     # 收尾报 1.0：最后一条谱跑完时前端拿到的 sub 是 1，紧接着 done 自增、
     # sub 归零，总进度 (done+sub)/total 才不会往回跳一格。
     if progress is not None:
@@ -3205,6 +3327,7 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
         except Exception:
             pass
     return dict(f=f, z=z, fits=fits, dec=dec, chosen=chosen,
+                result_meta=top_meta,
                 Rs_hf=float(np.median(z.real[-3:])),
                 Rpol=float(z.real[0]-np.median(z.real[-3:])),
                 f_peak=float(f[np.argmax(-z.imag)]))

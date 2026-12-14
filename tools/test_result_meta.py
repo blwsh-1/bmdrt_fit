@@ -1,0 +1,179 @@
+# -*- coding: utf-8 -*-
+"""P2 统一结果结构 + 端到端消费 + 旧结果兼容测试。
+
+只跑 4 条小样例（X-K1/K2/K4 + V-K2），不跑 36 模型全量、101 或 14 条 MoO3。
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+
+ROOT = Path(__file__).resolve().parents[1]
+for _cand in (ROOT / 'panel', ROOT / 'app' / 'panel'):
+    if (_cand / 'fit_engine.py').is_file():
+        sys.path.insert(0, str(_cand))
+        break
+sys.path.insert(0, str(ROOT))
+
+import fit_engine as fe  # noqa: E402
+import export_data as ex  # noqa: E402
+from circuit_draw import draw_circuit  # noqa: E402
+
+OUT = Path(__file__).resolve().parent / 'test_result_meta_output.json'
+REQ = ('canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K',
+       'parameter_mapping', 'convergence', 'decision', 'source_commit',
+       'fitting_config')
+F = np.geomspace(0.1, 1e5, 31)
+W = 2 * np.pi * F
+Z = (8.0 + 20.0 / (1.0 + 1j * W * 0.05)
+     + 5.0 / (1.0 + 1j * W * 0.005) + 30.0 / np.sqrt(1j * W))
+
+
+def check(name, cond, detail=''):
+    ok = bool(cond)
+    print(('PASS' if ok else 'FAIL'), name, detail)
+    if not ok:
+        raise AssertionError(f'{name}: {detail}')
+    return dict(check=name, pass_=True, detail=str(detail))
+
+
+def meta_complete(meta, label):
+    missing = [k for k in REQ if k not in meta]
+    check(f'{label} 字段完整', not missing, f'missing={missing}')
+    pm = meta['parameter_mapping']
+    pn = pm['param_names']
+    idx = pm['index']
+    check(f'{label} 参数映射唯一',
+          len(idx) == len(pn) and sorted(idx.values()) == list(range(len(pn))),
+          f'n={len(pn)} index_unique={len(idx)}')
+    return missing
+
+
+def draw_ok(rec, q):
+    fig, ax = plt.subplots(figsize=(6, 3))
+    params = dict(q.get('params') or {})
+    meta = q.get('result_meta') or {}
+    draw_circuit(ax, q['model'], params)
+    fig.canvas.draw()
+    plt.close(fig)
+    spec = meta.get('circuit_spec') or params.get('spec') or ''
+    check(f"电路图消费 spec {q['model']}", bool(spec), f'spec={spec}')
+    return spec
+
+
+def export_ok(rec, label):
+    tables = ex.build_datasets([rec], {}, ['summary', 'params'], header=True)
+    by_key = {t['key']: t for t in tables}
+    check(f'{label} 导出表存在', {'summary', 'params'} <= set(by_key),
+          f'keys={sorted(by_key)}')
+    for key in ('summary', 'params'):
+        hdr = by_key[key]['header']
+        present = [f for f in ex.META_FIELDS if f in hdr]
+        check(f'{label} {key} 含统一元数据列',
+              len(present) == len(ex.META_FIELDS),
+              f'present={present}')
+    return {t['key']: dict(header=t['header'], first_row=t['rows'][0]
+                           if t['rows'] else None) for t in tables}
+
+
+def main():
+    log = []
+    recs = []
+    specs = {}
+    for name, n_starts in (('X-PALL-K1-ZARC-W', 2),
+                           ('X-QSER-K2-ZARC-Ws', 2),
+                           ('X-RSER-K4-ZARC-Wo', 2),
+                           ('V-K2-ZARC-W', 1)):
+        r = fe.fit_spectrum(F, Z.real, Z.imag, models=[name],
+                            n_starts=n_starts, auto=False)
+        q = r['fits'][name]
+        rec = dict(id=name, model=name, sample='SYN', condition='demo',
+                   potential_V=0.8, **r)
+        rec['fits'] = list(r['fits'].values())
+        rec['f'] = F.tolist()          # 导出层按 list 口径读长度
+        recs.append(rec)
+        specs[name] = dict(f=F, zre=Z.real, zim=Z.imag)
+        check(f'生产调用链 {name}', q.get('result_meta') is not None,
+              f"chosen={r['chosen']} n_starts={n_starts}")
+        if name.startswith('X-'):
+            meta_complete(q['result_meta'], name)
+            check(f'{name} canonical_model',
+                  q['result_meta']['canonical_model'] == name,
+                  q['result_meta']['canonical_model'])
+            check(f'{name} decision 已回填',
+                  q['result_meta']['decision'] is not None,
+                  str(q['result_meta']['decision'])[:120])
+            pm = q['result_meta']['parameter_mapping']
+            check(f'{name} 特殊弧编号',
+                  pm['special_arc'] == q['result_meta']['K'],
+                  f"sp={pm['special_arc']} K={q['result_meta']['K']}")
+            drawn = draw_ok(rec, q)
+            check(f'{name} circuit_spec 来自元数据',
+                  drawn == q['result_meta']['circuit_spec'], drawn)
+        exported = export_ok(rec, name)
+        check(f'{name} JSON 可序列化',
+              'result_meta' in json.loads(json.dumps(rec, default=str)),
+              'json ok')
+        log.append(dict(model=name, chosen=r['chosen'],
+                        meta=q.get('result_meta'), exported=exported))
+
+    # 旧 X 结果：去掉 result_meta，并把新参数名反转为旧名，验证显式 legacy 映射。
+    old_rec = json.loads(json.dumps(recs[1], default=str))
+    q_old = next(q for q in old_rec['fits']
+                 if q.get('model') == 'X-QSER-K2-ZARC-Ws')
+    meta_now = q_old.pop('result_meta')
+    md = fe.MODELS['X-QSER-K2-ZARC-Ws']
+    mapping = md['legacy']['param_map']
+    old_params = {old: q_old['params'].get(new)
+                  for old, new in mapping.items()}
+    q_old['params'] = old_params
+    q_old['params']['spec'] = md['legacy']['circuit']
+    mapped, legacy_meta = fe.legacy_result_meta(
+        'X-QSER-K2-ZARC-Ws', old_params)
+    check('旧 X 显式 legacy 映射', legacy_meta is not None
+          and legacy_meta.get('legacy') is True,
+          f"spec={legacy_meta.get('circuit_spec') if legacy_meta else None}")
+    if legacy_meta:
+        meta_complete(legacy_meta, '旧 X legacy')
+        check('旧 X spec 保留',
+              legacy_meta['circuit_spec'] == md['legacy']['circuit'],
+              legacy_meta['circuit_spec'])
+        check('旧 X 参数映射唯一',
+              len(legacy_meta['legacy_param_map']) == len(mapping),
+              f'n={len(mapping)}')
+    ex_old = export_ok(old_rec, '旧 X 兼容')
+    ci = ex_old['params']['header'].index('circuit_spec')
+    spec_val = ex_old['params']['first_row'][ci]
+    check('旧 X 导出 circuit_spec 走 legacy',
+          spec_val == md['legacy']['circuit'],
+          f'export={spec_val} legacy={md["legacy"]["circuit"]}')
+
+    # 旧 V 结果：无 legacy，但不得按 X 新编号解释，也不得崩溃。
+    old_v = json.loads(json.dumps(recs[3], default=str))
+    q_old_v = next(q for q in old_v['fits']
+                   if q.get('model') == 'V-K2-ZARC-W')
+    q_old_v.pop('result_meta', None)
+    mapped_v, legacy_v = fe.legacy_result_meta(
+        'V-K2-ZARC-W', q_old_v['params'])
+    check('旧 V 不套 X 映射', legacy_v is None and mapped_v is not None,
+          'legacy=None')
+    export_ok(old_v, '旧 V 兼容')
+
+    OUT.write_text(json.dumps(dict(n_samples=len(recs), checks=log,
+                                   old_x_export=ex_old,
+                                   old_x_params=old_params,
+                                   old_x_mapped=mapped,
+                                   legacy_meta=legacy_meta),
+                              ensure_ascii=False, indent=1, default=str),
+                   encoding='utf-8')
+    print('TOTAL samples', len(recs), 'OUT', OUT)
+
+
+if __name__ == '__main__':
+    main()

@@ -298,6 +298,28 @@ def _family(name):
     return ''
 
 
+META_FIELDS = ('canonical_model', 'circuit_spec', 'topology',
+               'diffusion_type', 'K', 'source_commit', 'legacy')
+
+
+def _meta_of(q, model=None):
+    """统一从 result_meta 取元数据；旧 X 结果走显式 legacy 映射。"""
+    q = q or {}
+    meta = q.get('result_meta')
+    if isinstance(meta, dict):
+        return meta
+    if str(model or q.get('model') or '').startswith('X-'):
+        try:
+            import fit_engine as fe
+            _, legacy_meta = fe.legacy_result_meta(
+                model or q.get('model'), q.get('params') or {})
+            if legacy_meta:
+                return legacy_meta
+        except Exception:                      # pragma: no cover
+            pass
+    return {}
+
+
 def _sheet(group, i, sample, suffix, used):
     base = f"{GROUP_SHORT.get(group, group)}{i:02d}_{sample[:12]}_{suffix}"
     base = re.sub(r'[\\/:*?\[\]]', '_', base)[:31]
@@ -343,7 +365,7 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
                'n_points', 'n_masked', 'opt_status', 'Rs_ohm', 'Rpol_ohm',
                'f_peak_Hz',
                'Rwp_pct', 'Rwp_w_pct', 'rmse', 'BIC', 'ACF',
-               'n_candidates', 'reason']
+               'n_candidates', 'reason'] + list(META_FIELDS)
         rows = []
         for r in recs:
             sp = specs.get(r.get('id')) or {}
@@ -357,6 +379,7 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
             # 模型的 Rct/τ 不能引用，汇总表里必须能一眼筛掉。
             _ad = r.get('adopt') or {}
             _os = _opt_status(q)
+            _meta = _meta_of(q, mm) or _meta_of({}, mm)
             rows.append([
                 _sample(r), r.get('condition') or '', _pot(r),
                 ch, r.get('winner') or '',
@@ -369,14 +392,14 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
                 _f(q.get('rwp')), _f(q.get('rwp_w')), _f(q.get('rmse')),
                 _f(q.get('bic')), _f(q.get('acf')),
                 len(r.get('fits') or []), r.get('reason') or '',
-            ])
+            ] + [str(_meta.get(k) or '') for k in META_FIELDS])
         add('summary', '结果汇总', '结果汇总', hdr, rows)
 
     if 'params' in want:
         hdr = ['sample', 'potential_V', 'model', 'family', 'is_chosen',
                'is_winner', 'is_fitline', 'gate', 'opt_status', 'opt_msg',
                'rmse', 'BIC', 'Rwp_pct',
-               'Rwp_w_pct', 'ACF'] + pnames
+               'Rwp_w_pct', 'ACF'] + list(META_FIELDS) + pnames
         rows = []
         for r in recs:
             ch = r.get('chosen')
@@ -390,6 +413,7 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
                 pa = q.get('params') or {}
                 mname = q.get('model')
                 _os = _opt_status(q)
+                _meta = _meta_of(q, mname)
                 rows.append([
                     _sample(r), _pot(r), mname, _family(mname),
                     1 if mname == ch else 0,
@@ -398,7 +422,8 @@ def build_datasets(recs, specs, what, *, models=None, drt_kw=None,
                     gates.get(mname, ''), _os[0], _os[1],
                     _f(q.get('rmse')), _f(q.get('bic')),
                     _f(q.get('rwp')), _f(q.get('rwp_w')), _f(q.get('acf')),
-                ] + [_f(pa.get(k)) for k in pnames])
+                ] + [str(_meta.get(k) or '') for k in META_FIELDS] \
+                  + [_f(pa.get(k)) for k in pnames])
         add('params', '拟合参数', '拟合参数', hdr, rows)
 
     # ---------------- 按谱出图数据 ----------------

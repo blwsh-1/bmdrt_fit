@@ -193,6 +193,24 @@ def _wrap(items, width=104):
     return lines
 
 
+def _line_dy(ax, pt=13.0):
+    """参数文字的行距（数据单位）。
+
+    原来写死 0.25，只在默认画幅下刚好：电路越矮（y 轴数据跨度越小），
+    0.25 数据单位对应的物理高度就越小，两行文字直接叠在一起——9 参数的
+    自定义电路就是三行参数挤成一坨。改成按轴高折算：13 pt ≈ 9.2 pt 字号
+    的 1.4 倍行距。
+    """
+    try:
+        h_in = ax.get_position().height * ax.figure.get_size_inches()[1]
+        lo, hi = ax.get_ylim()
+        if h_in > 0:
+            return max(pt * (hi - lo) / (h_in * 72.0), 1e-6)
+    except Exception:                    # pragma: no cover
+        pass
+    return 0.25
+
+
 def _chars_per_line(ax, fontsize=9.2):
     """按轴的**物理宽度**折算每行可容纳的字符数。
 
@@ -229,16 +247,25 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
 
     show_values=True 且 params 非空时，在图下方按「符号=数值」列出所有元件值。
 
-    自定义电路（params 里带 'spec'）不再按模型名硬画，改走 `_draw_custom`
-    的通用布局 —— 按模型名那套只认 V 族/n-a 族的固定形状，CUSTOM 会被当成
-    「1 个弧 + W」，并联支路里的 R+RL 整块丢掉（实测过的错图）。
+    电路串优先从 `params['result_meta']['circuit_spec']` 读取；旧结果退回
+    `params['spec']`。不再从模型名猜 X 特殊弧位置——X 换序后位置由 spec 决定。
     """
     import bm_circuit as C
 
     params = _norm_params(model, params or {})
-    spec = str(params.get("spec") or "").strip()
+    meta = params.get("result_meta") or {}
+    spec = str(meta.get("circuit_spec") or params.get("spec") or "").strip()
     if spec and _draw_custom(ax, spec, params, stem=stem,
                              show_values=show_values):
+        return
+    if model.upper() == 'CUSTOM' and not spec:
+        # 旧版 LS 结果没存 spec，不能拿固定模板硬画成错的电路。
+        _of = C.set_circuit_font()
+        ax.text(0.5, 0.5, '旧结果缺少自定义电路串\n请重新拟合后查看电路图',
+                ha='center', va='center', transform=ax.transAxes,
+                fontsize=11, color='#a32d2d')
+        ax.axis('off')
+        C.restore_font(_of)
         return
     old_font = C.set_circuit_font()
     INK = "#111111"
@@ -293,19 +320,22 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
                 ax.plot([xw, xw], [y + g, y + half], color=INK, lw=1.8, zorder=4)
 
         def cpe_h(x, y, w=0.62, h=0.38):
-            """水平支路里的 CPE：两块斜板 `//`，导线止于板外侧。
+            """水平支路里的 CPE：两块平行斜板 `//`，导线止于板外侧。
 
-            两块板**对称**放在 ±0.14 处（以前是 -0.09 / +0.17，符号整体偏右、
-            中间那道缝也偏，看着像一道斜杠压线）。板间留 0.28 的白，2pt 线宽下
-            也读得出是电容而不是短接。
+            **CPE 的符号就是 //**（两块板同向倾斜），不是「竖板 + 斜板」，也
+            不是倒八 `\ /`（那是可变电容）。后端 _draw_custom.plates()、前端
+            cbGlyph('Q') 都按这一个符号画，三处必须一致——早先前端画成 `|/`，
+            同一个电路在弹窗和图里长得不一样。
+            两块板对称放在 ±0.14 处，板间留 0.28 的白，2pt 线宽下也读得出是
+            电容而不是短接。
             """
             p, d = 0.14, 0.05
             wire(x - w/2, y, x - p - 0.02, y)
             wire(x + p + 0.02, y, x + w/2, y)
-            ax.plot([x - p - d, x - p + d], [y - h/2, y + h/2],
-                    color=INK, lw=2.0, zorder=3)
-            ax.plot([x + p - d, x + p + d], [y - h/2, y + h/2],
-                    color=INK, lw=2.0, zorder=3)
+            xs = d
+            for off in (-p, p):            # 两块板同向倾斜 → //
+                ax.plot([x + off - xs, x + off + xs], [y - h/2, y + h/2],
+                        color=INK, lw=2.0, zorder=3)
 
         def res_v(x, y0, y1):
             n = 6
@@ -611,12 +641,13 @@ def draw_circuit(ax, model, params=None, stem="", show_values=True):
         lines = _wrap(items, width=_chars_per_line(ax)) if show_values else []
         if lines:
             y0 = y_low - 0.30
+            dy = _line_dy(ax)
             x_txt = 0.02 * x_end
             for i, ln in enumerate(lines):
                 # 续行缩进，读起来知道还是同一串参数
-                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - 0.25 * i, ln,
+                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - dy * i, ln,
                         ha="left", va="top", fontsize=9.2, color="#333333")
-            need = y0 - 0.25 * (len(lines) - 1) - 0.18
+            need = y0 - dy * (len(lines) - 1) - 0.18
             lo, hi = ax.get_ylim()
             if need < lo:
                 ax.set_ylim(need, hi)
@@ -722,9 +753,12 @@ def _draw_custom(ax, spec, params, stem="", show_values=True):
             wire(x1 - 0.12, y, x1, y)
 
         def plates(x0, x1, y, tilted=True, h=0.46):
-            r"""CPE = 两块平行斜板（与 V 族 cpe_h 同一符号，//）；理想电容 = 直板。
-            不能画成倒八（两板相向 \ /）——那是可变电容的样子，CPE 惯例是 //。
-            导线止于板外侧。"""
+            r"""CPE = 两块平行斜板 `//`（与 V 族 cpe_h 同一符号）；理想电容 = 直板。
+
+            **// 就是 CPE 的约定符号**，不是可变电容的倒八 `\ /`。三处必须
+            同一个符号：这里、V 族的 cpe_h()、前端的 cbGlyph('Q')。
+            导线止于板外侧。
+            """
             xc = (x0 + x1) / 2.0
             p, d = 0.13, 0.05
             wire(x0, y, xc - p - 0.02, y)
@@ -911,11 +945,12 @@ def _draw_custom(ax, spec, params, stem="", show_values=True):
         lines = _wrap(items, width=_chars_per_line(ax)) if show_values else []
         if lines:
             y0 = y_lo - 0.30
+            dy = _line_dy(ax)
             x_txt = 0.02 * x_end
             for i, ln in enumerate(lines):
-                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - 0.25 * i, ln,
+                ax.text(x_txt + (0.03 * x_end if i else 0.0), y0 - dy * i, ln,
                         ha="left", va="top", fontsize=9.2, color="#333333")
-            need = y0 - 0.25 * (len(lines) - 1) - 0.18
+            need = y0 - dy * (len(lines) - 1) - 0.18
             lo, hi = ax.get_ylim()
             if need < lo:
                 ax.set_ylim(need, hi)

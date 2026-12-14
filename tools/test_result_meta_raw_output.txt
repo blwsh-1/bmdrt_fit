@@ -1,0 +1,55 @@
+PASS 生产调用链 X-PALL-K1-ZARC-W chosen=X-PALL-K1-ZARC-W n_starts=2
+PASS X-PALL-K1-ZARC-W 字段完整 missing=[]
+PASS X-PALL-K1-ZARC-W 参数映射唯一 n=5 index_unique=5
+PASS X-PALL-K1-ZARC-W canonical_model X-PALL-K1-ZARC-W
+PASS X-PALL-K1-ZARC-W decision 已回填 {'chosen': 'X-PALL-K1-ZARC-W', 'winner': 'X-PALL-K1-ZARC-W', 'adopt': False, 'keep': True, 'gates': None}
+PASS X-PALL-K1-ZARC-W 特殊弧编号 sp=1 K=1
+PASS 电路图消费 spec X-PALL-K1-ZARC-W spec=R + ((R|Q)|W)
+PASS X-PALL-K1-ZARC-W circuit_spec 来自元数据 R + ((R|Q)|W)
+PASS X-PALL-K1-ZARC-W 导出表存在 keys=['params', 'summary']
+PASS X-PALL-K1-ZARC-W summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS X-PALL-K1-ZARC-W params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS X-PALL-K1-ZARC-W JSON 可序列化 json ok
+PASS 生产调用链 X-QSER-K2-ZARC-Ws chosen=X-QSER-K2-ZARC-Ws n_starts=2
+PASS X-QSER-K2-ZARC-Ws 字段完整 missing=[]
+PASS X-QSER-K2-ZARC-Ws 参数映射唯一 n=9 index_unique=9
+PASS X-QSER-K2-ZARC-Ws canonical_model X-QSER-K2-ZARC-Ws
+PASS X-QSER-K2-ZARC-Ws decision 已回填 {'chosen': 'X-QSER-K2-ZARC-Ws', 'winner': 'X-QSER-K2-ZARC-Ws', 'adopt': False, 'keep': True, 'gates': None}
+PASS X-QSER-K2-ZARC-Ws 特殊弧编号 sp=2 K=2
+PASS 电路图消费 spec X-QSER-K2-ZARC-Ws spec=R + (R|Q) + (R|(Q+Ws))
+PASS X-QSER-K2-ZARC-Ws circuit_spec 来自元数据 R + (R|Q) + (R|(Q+Ws))
+PASS X-QSER-K2-ZARC-Ws 导出表存在 keys=['params', 'summary']
+PASS X-QSER-K2-ZARC-Ws summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS X-QSER-K2-ZARC-Ws params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS X-QSER-K2-ZARC-Ws JSON 可序列化 json ok
+PASS 生产调用链 X-RSER-K4-ZARC-Wo chosen=X-RSER-K4-ZARC-Wo n_starts=2
+PASS X-RSER-K4-ZARC-Wo 字段完整 missing=[]
+PASS X-RSER-K4-ZARC-Wo 参数映射唯一 n=15 index_unique=15
+PASS X-RSER-K4-ZARC-Wo canonical_model X-RSER-K4-ZARC-Wo
+PASS X-RSER-K4-ZARC-Wo decision 已回填 {'chosen': 'X-RSER-K4-ZARC-Wo', 'winner': 'X-RSER-K4-ZARC-Wo', 'adopt': False, 'keep': True, 'gates': None}
+PASS X-RSER-K4-ZARC-Wo 特殊弧编号 sp=4 K=4
+PASS 电路图消费 spec X-RSER-K4-ZARC-Wo spec=R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)
+PASS X-RSER-K4-ZARC-Wo circuit_spec 来自元数据 R + (R|Q) + (R|Q) + (R|Q) + ((R+Wo)|Q)
+PASS X-RSER-K4-ZARC-Wo 导出表存在 keys=['params', 'summary']
+PASS X-RSER-K4-ZARC-Wo summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS X-RSER-K4-ZARC-Wo params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS X-RSER-K4-ZARC-Wo JSON 可序列化 json ok
+PASS 生产调用链 V-K2-ZARC-W chosen=V-K2-ZARC-W n_starts=1
+PASS V-K2-ZARC-W 导出表存在 keys=['params', 'summary']
+PASS V-K2-ZARC-W summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS V-K2-ZARC-W params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS V-K2-ZARC-W JSON 可序列化 json ok
+PASS 旧 X 显式 legacy 映射 spec=R + (R|(Q+Ws)) + (R|Q)
+PASS 旧 X legacy 字段完整 missing=[]
+PASS 旧 X legacy 参数映射唯一 n=9 index_unique=9
+PASS 旧 X spec 保留 R + (R|(Q+Ws)) + (R|Q)
+PASS 旧 X 参数映射唯一 n=9
+PASS 旧 X 兼容 导出表存在 keys=['params', 'summary']
+PASS 旧 X 兼容 summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS 旧 X 兼容 params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS 旧 X 导出 circuit_spec 走 legacy export=R + (R|(Q+Ws)) + (R|Q) legacy=R + (R|(Q+Ws)) + (R|Q)
+PASS 旧 V 不套 X 映射 legacy=None
+PASS 旧 V 兼容 导出表存在 keys=['params', 'summary']
+PASS 旧 V 兼容 summary 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+PASS 旧 V 兼容 params 含统一元数据列 present=['canonical_model', 'circuit_spec', 'topology', 'diffusion_type', 'K', 'source_commit', 'legacy']
+TOTAL samples 4 OUT D:\bmdrt_fit\tools\test_result_meta_output.json
