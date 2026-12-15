@@ -845,11 +845,28 @@ def source_commit():
         _SOURCE_COMMIT = os.environ.get('BMDRT_FIT_COMMIT') or 'unknown'
         if _SOURCE_COMMIT == 'unknown':
             try:
-                root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                _SOURCE_COMMIT = subprocess.run(
-                    ['git', 'rev-parse', 'HEAD'], cwd=root,
-                    capture_output=True, text=True, timeout=2
-                ).stdout.strip() or 'unknown'
+                # 向上逐级找 .git，只在确实是源码仓库时才起 git 子进程。
+                # 安装版 app 目录（以及拷贝出的绿色版）没有 .git；原先无条件
+                # 执行 git.exe 会在 pythonw 下弹出控制台窗口——首次拟合时闪一下。
+                root = None
+                p = os.path.dirname(os.path.abspath(__file__))
+                for _ in range(8):
+                    if os.path.exists(os.path.join(p, '.git')):
+                        root = p
+                        break
+                    q = os.path.dirname(p)
+                    if q == p:
+                        break
+                    p = q
+                if root is not None:
+                    kw = dict(cwd=root, capture_output=True, text=True,
+                              timeout=2, stdin=subprocess.DEVNULL)
+                    if os.name == 'nt':
+                        kw['creationflags'] = getattr(
+                            subprocess, 'CREATE_NO_WINDOW', 0)
+                    _SOURCE_COMMIT = subprocess.run(
+                        ['git', 'rev-parse', 'HEAD'], **kw
+                    ).stdout.strip() or 'unknown'
             except Exception:                      # pragma: no cover
                 _SOURCE_COMMIT = 'unknown'
     return _SOURCE_COMMIT
