@@ -1,7 +1,7 @@
 {
  "repo": "bmdrt_fit",
  "production_source_commit": "a98281e8e125116234ef6c1e5e96e2fd0ff6cf14",
- "verification_commit": "a98281e8e125116234ef6c1e5e96e2fd0ff6cf14",
+ "verification_commit": "1a56e489dece4cefee64d618bd2daed4f0bd6eb8",
  "repository_head": "a98281e8e125116234ef6c1e5e96e2fd0ff6cf14",
  "seed": 20261214,
  "test_time": "2026-12-15T02:47:08",
@@ -7711,5 +7711,10 @@
    "detail": "topo_verdict=WRONG（应为 WRONG，BIC 优势不替代拓扑正确性）",
    "soft": false
   }
- ]
+ ],
+ "verification_script_blob_sha": "1a56e489dece4cefee64d618bd2daed4f0bd6eb8",
+ "verification_script_head_blob": "1a56e489dece4cefee64d618bd2daed4f0bd6eb8",
+ "verification_script_dirty": true,
+ "verification_patched_after_run": "本 JSON 的检查结果由上一版脚本生成（verification_script_head_blob = 当时 HEAD:tools/verify_p4_e2e.py 的 blob）；当前脚本 blob 为 ac1c899dceab02de02b783f3faf6d726397b4a4b，只改了判定函数/负对照/溯源字段：链2 谓词 winner 特异性 + 负对照 8/9 + param_recovery_pass_of 显式排除 param_bound/unconverged，并把 verification_commit 改为脚本 blob SHA；不改变本次 39+6 案例的计算结果（3/39 通过模型不变、链一致性 38/38 不变）。详见报告 §0 第六轮与静态检查记录。",
+ "verification_execution_note": "验证脚本在本批提交之前运行：脚本内容由 verification_script_blob_sha （及 verification_script_head_blob）标识；repository_head 是执行时的 git HEAD（可能早于含本脚本与结果的提交）；production_source_commit 是执行时生产代码来源提交（本轮未改生产代码，故与上一轮相同）。"
 }

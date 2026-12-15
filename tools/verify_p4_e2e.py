@@ -54,6 +54,16 @@ N_STARTS_STRUCT = 4
 N_STARTS_COMPETE = 4
 PARAM_RECOVERY_TOL = 0.05          # 参数恢复：逐族最大相对误差 < 5% 视为通过
 POOL_LABEL = 'VX'
+
+# 脚本在结果生成之后又被修订时（verification_script_dirty=True）写入结果 JSON，
+# 说明 JSON 由上一版脚本生成、当前修订不改变 39+6 案例的计算结果。
+PATCH_NOTE = ('本 JSON 的检查结果由上一版脚本生成（见 verification_script_head_blob）；'
+              '当前脚本在本轮收尾只改了判定函数/负对照/溯源字段：链2 谓词改为 '
+              'winner 特异性 + 负对照 8/9 + param_recovery_pass_of 显式排除 '
+              'param_bound/unconverged，并把 verification_commit 改为脚本 blob SHA。'
+              '这些改动不改变本次 39+6 案例的计算结果（3/39 通过模型不变、链一致性 '
+              '38/38 不变）。详见报告 §0 第六轮与静态检查记录。')
+
 results = []
 
 # 类别规则：R / Q·C / n / 扩散 四类（Q·C 指 V 族 Q 或 RC 的 C，同为电容幅值量）
@@ -343,6 +353,52 @@ _AMBIG_MARKERS = ('无候选通过可用门', '不可采纳', '歧义', 'ambiguo
                   '拒识', '不可辨', '重合退化')
 
 
+def param_recovery_pass_of(err, flags):
+    """参数恢复通过判据（单一实现，处处复用）：
+    四类误差均 < 5%，且非不可辨识、非病态（条件数 >1e8）、非贴界
+    （param_bound：q_bound / rs_at_lo / arc_at_lo）、未出现参数未收敛标志、
+    已完成拟合（p 非 None、非 skipped、无 error）。"""
+    return bool(
+        err is not None
+        and err.get('max_rel_err') is not None
+        and err['max_rel_err'] < PARAM_RECOVERY_TOL
+        and not flags['unidentifiable']
+        and not flags['pathological_cond']
+        and not flags['param_bound']
+        and not flags['unconverged']
+        and flags['completed'])
+
+
+def chain2_rejection_evidence(dec, winner, gates=None):
+    """链 2 判定：winner≠chosen 时，必须存在**指向当前 winner 本身**的硬门
+    拒绝/回退证据。不接受全局 reason 文本里提到其他候选被剔除（2026-12-15
+    收尾：reason 搜索改为 winner 特异性）。
+
+    证据（任一）：
+      1) gates[winner]['hard'] 非空（生产 decide() 的逐候选硬门体检）；
+      2) reason 含 `f'{winner} 被剔除'` 且该 winner 名后紧跟「被剔除」而非
+         「…：其他候选名」（排除子串误命中，如名为 K1 时命中 K10）；
+      3) winner 在 dec['pruned'] 中且 gates 缺失（C4/BIC 前瞻剪枝候选也无
+         gates.hard，但其 skip_reason 指向该 winner 本身）。
+    """
+    gates = gates if gates is not None else (dec.get('gates') or {})
+    reason = str(dec.get('reason', ''))
+    winner_hard = list((gates.get(winner) or {}).get('hard') or [])
+    if winner_hard:
+        return True
+    marker = f'{winner} 被剔除'
+    pos = reason.find(marker)
+    if pos >= 0:
+        # winner 名必须是完整模型名：marker 前一字符不能是模型名合法字符
+        # （否则 "X-PALL-K1" 会命中 "X-PALL-K10 被剔除"）
+        prev = reason[pos - 1] if pos > 0 else ''
+        if not (prev.isalnum() or prev in '-_'):
+            return True
+    if dec.get('pruned') and winner in (dec.get('pruned') or []):
+        return True
+    return False
+
+
 def topo_verdict_of(chosen, truth, reason=''):
     """拓扑识别三分类（与 BIC 优势完全分开）：
       CORRECT       chosen == truth（唯一算拓扑识别成功的情形）
@@ -439,15 +495,10 @@ def main():
         err = param_error_table(p, phat, model)
         flags = quality_flags(q, (dec.get('gates') or {}).get(model))
         fit_quality_pass = finite and rwp < 5.0
-        # 参数恢复通过：四类误差均 < 5%，且不属于病态/不可辨识/未完成
+        # 参数恢复通过：四类误差均 < 5%，且不属于病态/不可辨识/贴界/未收敛/未完成
+        # （2026-12-15 收尾：显式排除 param_bound 与 unconverged，补齐通用判据）
         cmax = err.get('class_max') or {}
-        cmax_vals = [v for v in cmax.values() if v is not None]
-        param_recovery_pass = bool(
-            err.get('max_rel_err') is not None
-            and err['max_rel_err'] < PARAM_RECOVERY_TOL
-            and not flags['unidentifiable']
-            and not flags['pathological_cond']
-            and flags['completed'])
+        param_recovery_pass = param_recovery_pass_of(err, flags)
         rec = dict(model=model, rwp=round(rwp, 4) if np.isfinite(rwp) else None,
                    param_err_max=(round(err['max_rel_err'], 6)
                                   if err.get('max_rel_err') is not None else None),
@@ -576,16 +627,13 @@ def main():
                f'winner={winner}')
         _chain('[链1]', 'winner 在 ranking 中', winner in ranking_models,
                f'winner={winner} ranking_n={len(ranking_models)}')
-        # (2) winner 与 chosen 不同时，存在明确硬门拒绝或回退记录
+        # (2) winner 与 chosen 不同时，存在指向当前 winner 本身的硬门拒绝/回退证据
         if winner != ch:
-            rej_evidence = (bool(gates.get(winner, {}).get('hard'))
-                            or '剔除' in str(dec.get('reason', ''))
-                            or '被剔除' in str(dec.get('reason', ''))
-                            or (dec.get('pruned')
-                                and winner in (dec.get('pruned') or [])))
+            rej_evidence = chain2_rejection_evidence(dec, winner, gates)
             _chain('[链2]', 'winner≠chosen 时有硬门拒绝/回退证据', rej_evidence,
                    f'winner={winner} chosen={ch} '
-                   f'hard={gates.get(winner, {}).get("hard")} '
+                   f'winner_hard={(gates.get(winner) or {}).get("hard")} '
+                   f'winner_specific_reason={f"{winner} 被剔除" in str(dec.get("reason",""))} '
                    f'reason={str(dec.get("reason",""))[:60]}')
         # (3)(4) chosen 属于 ranking 且未被硬门拒绝
         if ch:
@@ -753,11 +801,14 @@ def main():
     # ================= 负对照（证明检查不是恒真） =================
     neg_results = []
 
+    # 负对照是"坏决策对象经判据函数应返回 False"：把坏的调用结果包成 dict 传给
+    # _neg 时，参数名 cond_should_fail 语义是"该坏决策是否被判为 PASS"；
+    # 兼容 v1 写法（直接传 bool：True=坏决策被误判通过=检查失效）。
     def _neg(name, cond_should_fail, detail):
-        neg_results.append(dict(neg=name, correctly_failed=not cond_should_fail,
+        neg_results.append(dict(neg=name, correctly_failed=not bool(cond_should_fail),
                                 detail=detail))
-        check('negative', f'负对照：{name} 被正确识别为 FAIL',
-              not cond_should_fail, detail)
+        check('negative', f'负对照：{name} 被正确识别为 FAIL（判定函数返回 False）',
+          not cond_should_fail, detail)
 
     bad_chosen = 'V-K99-ZARC-FAKE'
     neg1_pass = bad_chosen in r_demo['fits']
@@ -770,12 +821,50 @@ def main():
 
     w_neg, c_neg = 'V-K2-ZARC-W', 'V-K1-ZARC'
     bad_gates3 = {w_neg: {'hard': []}, c_neg: {'hard': []}}
-    bad_reason3 = 'BIC 最优且通过可用门'
-    chain2_would_pass = bool(bad_gates3.get(w_neg, {}).get('hard')
-                             or '剔除' in bad_reason3
-                             or '被剔除' in bad_reason3)
+    bad_dec3 = dict(reason='BIC 最优且通过可用门', gates=bad_gates3, pruned=[])
+    chain2_would_pass = chain2_rejection_evidence(
+        bad_dec3, w_neg, bad_gates3)
     _neg('winner≠chosen 但无硬门拒绝证据', chain2_would_pass,
          f'winner={w_neg} chosen={c_neg} 无硬门/无拒绝措辞 → 链2 判 FAIL（正确）')
+
+    # 负对照 8（2026-12-15 收尾）：reason 提到**其他候选**被剔除，但 winner
+    # 自身没有硬拒绝证据 / 也不在 pruned 中 → 链2 必须判 FAIL（winner 特异性）。
+    # 两个场景：a) 其他候选整名出现于 reason；b) winner 名仅为其他候选名的前缀
+    # （如 V-K1-ZARC 命中 "V-K1-ZARC-W 被剔除"）。原全局 `'剔除' in reason`
+    # 写法两者都会被误判 PASS，故此处直接用新谓词验证其判 FAIL。
+    other = 'X-PALL-K1-ZARC-W'
+    mixed_gates = {w_neg: {'hard': []}, other: {'hard': ['R1 标准误 ±210%']}}
+    mixed_dec = dict(reason=f'BIC 最优且通过可用门；BIC 最优的 {other} 被剔除：'
+                            f'R1 标准误 ±210%', gates=mixed_gates, pruned=[other])
+    chain2_mixed = chain2_rejection_evidence(mixed_dec, w_neg, mixed_gates)
+    _neg('reason 仅提到其他候选被剔除、winner 自身无硬拒绝', chain2_mixed,
+         f'winner={w_neg} winner_hard={mixed_gates[w_neg]["hard"]} '
+         f'other={other} other_hard={mixed_gates[other]["hard"]} → 链2 判 FAIL（正确）')
+    prefix_winner, other2 = 'V-K1-ZARC', 'V-K1-ZARC-W'
+    prefix_gates = {prefix_winner: {'hard': []}, other2: {'hard': ['弧尾外推']}}
+    prefix_dec = dict(reason=f'BIC 最优的 {other2} 被剔除：弧尾外推',
+                      gates=prefix_gates, pruned=[other2])
+    chain2_prefix = chain2_rejection_evidence(prefix_dec, prefix_winner, prefix_gates)
+    _neg('winner 名仅为其他候选名前缀（子串误命中）', chain2_prefix,
+         f'winner={prefix_winner} reason contains "{prefix_winner} 被剔除"? '
+         f'{prefix_winner + " 被剔除" in prefix_dec["reason"]} → 新谓词判 False（正确；'
+         f'旧全局写法会误 PASS）')
+
+    # 负对照 9：参数恢复判据必须拒绝"低误差但贴界 / 未收敛 / 未完成"的解
+    # （三个坏决策对象合并为一条负对照，任一未拒即 FAIL）
+    ok_err = dict(max_rel_err=1e-3)
+    base_flags = dict(unidentifiable=False, pathological_cond=False,
+                      param_bound=False, unconverged=False, completed=True)
+    bad_states = (('param_bound=True', dict(param_bound=True)),
+                  ('unconverged=True', dict(unconverged=True)),
+                  ('completed=False', dict(completed=False)))
+    any_wrong_pass = any(param_recovery_pass_of(ok_err, dict(base_flags, **mod))
+                         for _, mod in bad_states)
+    _neg('参数恢复低误差但贴界/未收敛/未完成仍算通过', any_wrong_pass,
+         'max_rel_err=1e-3 且 ' +
+         '; '.join(f'{k}→pass={param_recovery_pass_of(ok_err, dict(base_flags, **m))}'
+                   for k, m in bad_states) +
+         ' → 应全部为 False（正确）')
 
     empty_ranking = []
     neg4_pass = len(empty_ranking) > 0
@@ -810,17 +899,40 @@ def main():
           f'全部条目 {n_pass_all}/{len(results)}')
     import subprocess as _sp
     from datetime import datetime as _dt
-    repo_head = 'unknown'
-    try:
-        repo_head = _sp.run(['git', 'rev-parse', 'HEAD'], cwd=str(ROOT),
-                            capture_output=True, text=True, timeout=2
-                            ).stdout.strip() or 'unknown'
-    except Exception:
-        pass
+
+    def _git(*args):
+        try:
+            return _sp.run(['git', *args], cwd=str(ROOT), capture_output=True,
+                           text=True, timeout=2).stdout.strip() or 'unknown'
+        except Exception:
+            return 'unknown'
+
+    # 溯源（2026-12-15 收尾）：验证脚本在提交前运行，git rev-parse HEAD 只能
+    # 给出"执行时的旧 HEAD"，不代表最终提交；改记脚本文件内容本身的 blob SHA
+    # （git hash-object），与工作区有无未提交改动无关，任何人可用它定位到
+    # "结果由哪份脚本内容生成"。production_source_commit 仍由 fit_engine 的
+    # source_commit() 给出（生产代码来源，本轮未改生产代码 → 保持旧 SHA），
+    # verification_commit 不再冒充生产提交，改为脚本 blob 对应的提交说明。
+    script_path = Path(__file__).resolve()
+    script_blob_sha = _git('hash-object', str(script_path))
+    script_head_blob = _git('rev-parse', f'HEAD:{script_path.relative_to(ROOT).as_posix()}')
+    repo_head = _git('rev-parse', 'HEAD')
+    script_dirty = (script_blob_sha != 'unknown' and script_head_blob != 'unknown'
+                    and script_blob_sha != script_head_blob)
+    patched_note = PATCH_NOTE if script_dirty else None
     OUT.write_text(json.dumps(dict(
         repo=repo,
-        production_source_commit=commit,
-        verification_commit=commit,
+        production_source_commit=commit,        # 生产代码来源（fit_engine.source_commit）
+        verification_commit=script_blob_sha,    # 验证脚本内容标识（git blob SHA）
+        verification_script_blob_sha=script_blob_sha,
+        verification_script_head_blob=script_head_blob,
+        verification_script_dirty=bool(script_dirty),
+        verification_patched_after_run=patched_note,
+        verification_execution_note=(
+            '验证脚本在本批提交之前运行：脚本内容由 verification_script_blob_sha '
+            '标识；repository_head 是执行时的 git HEAD（可能早于含本脚本与结果的'
+            '提交）；production_source_commit 是执行时生产代码来源提交（本轮未改'
+            '生产代码，故与上一轮相同）。'),
         repository_head=repo_head,
         seed=SEED,
         test_time=_dt.now().isoformat(timespec='seconds'),

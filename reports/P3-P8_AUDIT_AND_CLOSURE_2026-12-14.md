@@ -224,6 +224,32 @@ TOTAL 19/19 PASS
 
 ---
 
+## 4.4 第四轮收尾：P4 极小整改（2026-12-15）
+
+第三轮（§4.3）之后，独立审查给出 P4「**有条件通过**」：四项主要问题已通过，仍指出两个测试逻辑缺口和一个溯源字段问题；用户要求**只做一次极小收尾，不重跑 423 秒拟合**。按此执行，**只改 `tools/verify_p4_e2e.py`、`tools/p4_e2e_results.json` 的溯源字段与报告**，未动生产代码、冻结判据、候选池、优化器、权重、参数边界或默认策略，未跑 101 基准。
+
+| # | 审查意见 | 整改（已完成） | 证据（静态检查） |
+|---|---|---|---|
+| 1 | 链 2 `'剔除' in reason` 是全局文本搜索，不必指向当前 `winner`；需补"其他候选被剔除、winner 自身无硬拒绝"负对照 | 新增谓词 `chain2_rejection_evidence(dec, winner, gates)`：仅认 (a) `gates[winner]['hard']` 非空；(b) reason 含 `f'{winner} 被剔除'` 且 winner 名前一字符不是模型名合法字符（排除 `V-K1-ZARC` 命中 `V-K1-ZARC-W 被剔除` 的子串碰撞）；(c) winner 在 `dec['pruned']` 中。新增负对照 `8`（只提到其他候选被剔除）与 `8b`（winner 名为其他候选名前缀） | 谓词 6 种情形全符合预期；2 个真实 winner≠chosen 案例（`X-RSER-K2-ZARC-W`：winner `V-K2-ZARC`；`X-PALL-K1-ZARC-W`：winner `V-K1-ZARC`）在真实 reason/gates 下仍判 True（因 winner 自身在 `gates[winner]['hard']` 非空）；chain 38 条仍全 PASS |
+| 2 | `param_recovery_pass` 未显式排除 `param_bound` 与 `unconverged` | 抽出单一实现 `param_recovery_pass_of(err, flags)`：误差 <5% 且 `not unidentifiable and not pathological_cond and not param_bound and not unconverged and completed`；`struct` 段与 soft 记录共用。新增负对照 `9`（低误差但 `param_bound`/`unconverged`/`completed=False` 任一 → 不通过） | 谓词 8 种情形全符合预期；用旧 JSON 39 行 `param_err_max` + `flags` 重算，通过列表**仍为 3/39**（`V-K1-ZARC`、`V-K1-ZARC-W`、`V-K1-ZARC-Ws`，均 `param_bound=False, unconverged=False`），第五轮结论不变 |
+| 3 | `verification_commit` 原等于旧 HEAD `a98281e`/`aadcd67`，不能冒充生产提交；需补 `verification_script_blob_sha` 或说明真实执行版本 | JSON 新增 `verification_script_blob_sha`（运行时脚本 blob）、`verification_script_head_blob`、`verification_script_dirty`、`verification_patched_after_run`、`verification_execution_note`；`verification_commit` 改为脚本 blob（不再等于生产提交） | 第五轮真实执行脚本 blob = `1a56e489dece4cefee64d618bd2daed4f0bd6eb8`（运行时 `HEAD:tools/verify_p4_e2e.py`，两库相同）；当前修订后脚本 blob = `ac1c899dceab02de02b783f3faf6d726397b4a4b`（两库相同）；JSON `verification_script_dirty=true`，`production_source_commit` 仍为 `a98281e` / `aadcd67` |
+
+**未重跑说明**：JSON 仍是第五轮运行产物（166 条结果、negative 7、硬断言 127/127、39 soft 3 通过）；新脚本新增负对照 8/8b/9 后 **negative 7→10、P4 硬断言 127→130**（合计 330→333），此数字由静态检查确认，待下次自然重跑时落盘。
+
+### 4.4.1 收尾提交（SHA）
+
+| 仓库 | 提交 | 说明 |
+|---|---|---|
+| 主库 `bmdrt_fit` | **`__MAIN_P4B_SHA__`** | P4 极小收尾：`tools/verify_p4_e2e.py`（winner 特异谓词 + 负对照 8/8b/9 + `param_recovery_pass_of` + 溯源字段）、`tools/p4_e2e_results.json`（溯源字段补丁，`verification_script_dirty=true`）、报告 3 份 |
+| 绿色版 `LS拟合绿色版` | **`__GREEN_P4B_SHA__`** | 同步：`tools/verify_p4_e2e.py`（LF，与主库同哈希）、`tools/p4_e2e_results.json`（同补丁）、报告 3 份 |
+
+### 4.4.2 收尾后遗留（沿用 §4.3.3，无新增）
+
+- 新负对照 8/8b/9 尚未在真实重跑中落盘（预期 130/130），下次重跑 P4 e2e 时应确认；
+- 其余遗留同 §4.3.3（`topo_accuracy=1/5` 样本量、`n_starts=4` 预算、参数恢复 3/39、第一/二轮遗留项）。
+
+---
+
 ## 5. 复现（复审整改后）
 
 ```bash
@@ -243,6 +269,8 @@ cd "LS拟合绿色版"
 
 硬断言失败时任一 `verify_*.py` 以 `sys.exit(1)` 退出；`verify_p6_coverage.py` 为只读统计脚本，不设 PASS/FAIL。
 
+> 注：`verify_p4_e2e.py` 第六轮收尾后（负对照 8/8b/9 加入）硬断言总数为 130（未重跑，待下次运行确认）；表中 127 为第五轮运行产物。
+
 **审核时间**：2026-12-14 22:55–23:50（GMT+8）；第二轮外部静态复审整改 2026-12-15 00:00–01:10（GMT+8）；第三轮 P4 最终独立审查整改 2026-12-15 01:15–03:10（GMT+8）  
-**收尾状态**：第 1 轮修订已同步至主库与绿色版并推送（SHA 见 §4.1）；第 2 轮复审整改已同步至两库并推送（SHA 见 §4.2 提交记录）；第 3 轮 P4 最终独立审查整改已同步至两库并推送（SHA 见 §4.3.2）  
-**审核范围**：只读核对 + P5/P8 复跑 + 报告修订；未改动 `panel/` 生产代码、判据、阈值、默认池；未重跑 101 基线 / 14 条 MoO₃；第 2 轮仅改 `tools/verify_*.py` 断言与退出码，未动生产代码；第 3 轮只改 `tools/verify_p4_e2e.py`、`tools/p4_e2e_results.json` 与报告，未动生产代码。
+**收尾状态**：第 1 轮修订已同步至主库与绿色版并推送（SHA 见 §4.1）；第 2 轮复审整改已同步至两库并推送（SHA 见 §4.2 提交记录）；第 3 轮 P4 最终独立审查整改已同步至两库并推送（SHA 见 §4.3.2）；第 4 轮 P4 极小收尾已同步至两库并推送（SHA 见 §4.4.1）  
+**审核范围**：只读核对 + P5/P8 复跑 + 报告修订；未改动 `panel/` 生产代码、判据、阈值、默认池；未重跑 101 基线 / 14 条 MoO₃；第 2 轮仅改 `tools/verify_*.py` 断言与退出码，未动生产代码；第 3 轮只改 `tools/verify_p4_e2e.py`、`tools/p4_e2e_results.json` 与报告，未动生产代码；第 4 轮只改 `tools/verify_p4_e2e.py` 判定谓词/负对照/溯源、`tools/p4_e2e_results.json` 溯源字段与报告，静态检查，未重跑拟合。
