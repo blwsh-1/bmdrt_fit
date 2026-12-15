@@ -350,26 +350,91 @@ ul.notes{padding-left:18px;color:var(--mut);font-size:11px;margin:6px 0}
 .dlg-f .msg{flex:1;margin:0}
 /* ---- 可视化电路搭建器 ------------------------------------------------
    编辑器是嵌套的 flex：串联链一行、并联组一列，和电路串的读法一致。
-   预览用内联 SVG 现画，改一下立刻能看到，不用等服务端出图。 */
-#cbmask .dlg{width:min(900px,100%)}
-.cbbody{display:flex;gap:14px;align-items:stretch;flex-wrap:wrap}
-.cbleft{flex:1 1 52%;min-width:280px;display:flex;flex-direction:column;gap:8px}
-.cbright{flex:1 1 44%;min-width:260px;display:flex;flex-direction:column;gap:6px}
-.cbedit{border:1px solid var(--bd);border-radius:8px;background:var(--surface);padding:8px;min-height:110px;max-height:40vh;overflow:auto}
+   预览用内联 SVG 现画，改一下立刻能看到，不用等服务端出图。
+   v2：顶栏常用拓扑芯片 + 追加元件工具盘 + 树形编辑（支路序号 / 折叠更多）+
+       右侧预览（含高/低频端口标注）+ 底部电路串即时校验。 */
+#cbmask .dlg{width:min(1060px,100%)}
+.cbtop{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 16px;border-bottom:1px solid var(--bd);background:var(--surface)}
+.cbtop>label{margin:0;color:var(--ink-3);font-weight:600}
+.cbchips{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
+.cbchipbtn{font-size:11.5px;padding:2px 9px;border-radius:12px;line-height:1.5;white-space:nowrap}
+.cbchipbtn:hover{background:var(--pri-soft2)}
+.cbtopact{display:flex;align-items:center;gap:4px;flex:none}
+.cbtopact .cbplain{border-color:transparent;background:transparent;color:var(--ink-3);padding:3px 7px}
+.cbtopact .cbplain:hover{background:var(--pri-soft2);color:var(--pri)}
+.cbbody{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap}
+.cbleft{flex:1 1 52%;min-width:300px;display:flex;flex-direction:column;gap:8px}
+.cbright{flex:1 1 42%;min-width:280px;display:flex;flex-direction:column;gap:6px}
+.cbsum{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-3);padding:0 2px}
+.cbsum b{color:var(--ink);font-weight:600}
+.cbpal{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--surface)}
+.cbpal .cblab{font-size:11px;color:var(--mut-3);flex:none;margin-right:2px}
+.cbel{font-family:Consolas,monospace;padding:2px 7px;font-size:11.5px;line-height:1.45;border-radius:5px}
+.cbel:hover{background:var(--pri-soft2)}
+.cbel.cbelpar{border-color:var(--pri);color:var(--pri);font-family:inherit;font-weight:600}
+.cbel.cbelpar:hover{background:var(--pri-soft)}
+.cbchain>.cbadd{border-left:2px dashed var(--bd)}
+.cbedit{border:1px solid var(--bd);border-radius:8px;background:var(--surface);padding:10px;min-height:130px;max-height:38vh;overflow:auto}
 .cbchain{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.cbadd{display:flex;flex-wrap:wrap;gap:3px;padding-left:5px;border-left:2px dashed var(--bd)}
-.cbel{font-family:Consolas,monospace;padding:1px 5px}
-.cbchip{display:inline-flex;align-items:center;gap:1px;border:1px solid var(--bd);border-radius:6px;background:var(--card);padding:2px 4px 2px 7px}
-.cbchip b{font-size:12px;font-weight:600;margin-right:3px}
-.cbchip.cbp{border-color:var(--pri);color:var(--pri);background:var(--pri-soft)}
-.cbx{border:0;background:transparent;padding:0 2px;font-size:12px;line-height:1.1;color:var(--mut)}
-.cbx:hover{color:var(--ink);border:0}
-.cbpbox{margin:4px 0 4px 8px;padding:6px 8px;border-left:2px solid var(--pri);display:flex;flex-direction:column;gap:5px}
-.cbbr{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.cbempty{color:var(--mut);font-size:12px;padding:8px 4px;line-height:1.6}
+.cbempty b{color:var(--ink-2)}
+.cbchip{display:inline-flex;align-items:center;gap:0;border:1px solid var(--bd);border-radius:6px;background:var(--card);padding:1px 2px 1px 6px;max-width:100%;box-sizing:border-box}
+.cbchip:hover{border-color:var(--pri)}
+.cbchip>b{font-size:12px;font-weight:600;margin-right:2px}
+.cbchip.ispar{display:inline-block;padding:2px 4px 2px 6px;vertical-align:top}
+.cbchip.ispar>.cbh>.cbname{color:var(--pri)}
+.cbh{display:inline-flex;align-items:center;gap:1px}
+.cbname{font-weight:600;font-size:12px;margin-right:2px}
+.cbchip.cbp{border-color:var(--pri);background:var(--pri-soft)}
+.cbchip .cbchip{border-style:solid;background:var(--card)}
+.cbx{border:0;background:transparent;padding:0 2px;font-size:12px;line-height:1.15;color:var(--mut);border-radius:4px}
+.cbx:hover{color:var(--ink);border:0;background:var(--pri-soft2)}
+.cbx.cbxdel:hover{color:var(--err);background:var(--err-soft)}
+.cbpbox{margin:0 0 3px 7px;padding:3px 0 3px 8px;border-left:2px solid var(--pri);display:flex;flex-direction:column;gap:4px}
+.cbpbox+.cbpbox{margin-top:0}
+.cbbr{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:26px}
+.cbbr>.cbchain{flex:1;min-width:0;gap:4px}
+.cbbr .cbel{padding:1px 5px;font-size:11px}
+.cbbr .cbadd{border-left-color:var(--bd)}
+.cbadd{display:inline-flex;flex-wrap:wrap;gap:3px;padding-left:5px;border-left:2px dashed var(--bd);align-items:center}
+.cbadd .cbcoll{font-size:11px;padding:1px 5px;line-height:1.4;color:var(--pri);border-color:var(--pri);border-style:dashed;background:transparent}
+.cbadd .cbcoll:hover{background:var(--pri-soft2)}
 .cbbrn{font-size:11px;color:var(--mut);min-width:12px;font-variant-numeric:tabular-nums}
-.cbpreview{border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:6px;color:var(--ink);display:flex;align-items:center;justify-content:center;min-height:140px}
-.cbsvg{width:100%;height:auto;max-height:32vh;color:var(--ink)}
-.cbspec{width:100%;font-family:Consolas,monospace;font-size:12.5px;padding:6px 8px;min-width:0}
+.cbtoolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 2px 0}
+.cbtoolbar .mini{padding:3px 9px;font-size:11.5px;line-height:1.4}
+.cbtoolbar .cfghint{font-size:11px;color:var(--mut-3);margin-left:auto;white-space:nowrap}
+.cbpreview{border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:6px;color:var(--ink);display:flex;align-items:center;justify-content:center;min-height:150px;max-height:36vh;overflow:auto;position:relative}
+.cbsvg{height:auto;max-height:30vh;color:var(--ink);max-width:100%;display:block;margin:0 auto}
+.cbpreview .cbempty{padding:24px 8px}
+.cbspecrow{display:flex;gap:4px}
+.cbspecrow .cbspec{flex:1;min-width:0}
+.cbspec{width:100%;font-family:Consolas,monospace;font-size:12.5px;padding:6px 8px;min-width:0;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--ink)}
+.cbspec.bad{border-color:var(--err);background:#fff8f7}
+.cbspec:focus{outline:2px solid var(--pri);outline-offset:1px}
+.cbstatline{min-height:22px;margin:0;line-height:1.5}
+.cbstatline .cbpname{font-family:Consolas,monospace;font-size:11.5px;color:var(--ink-2);background:var(--neutral-soft);border-radius:4px;padding:0 4px;margin:0 1px}
+.cbstatline.ok{color:var(--ok-ink)}
+.cbstatline.bad{color:var(--err)}
+.cbfoot{display:flex;align-items:center;gap:6px}
+.cbmenu{position:relative}
+.cbmbtn{border:0;background:transparent;padding:2px 6px;font-size:17px;line-height:1;color:var(--ink-3);border-radius:5px}
+.cbmbtn:hover{background:var(--pri-soft2);color:var(--pri);border:0}
+.cbpop{position:absolute;right:0;top:100%;margin-top:4px;min-width:190px;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:4px;z-index:5;display:flex;flex-direction:column}
+.cbpop.hide{display:none}
+.cbpop button{border:0;background:transparent;text-align:left;padding:6px 9px;border-radius:5px;font-size:12px;color:var(--ink);display:flex;justify-content:space-between;gap:14px}
+.cbpop button:hover{background:var(--pri-soft2);color:var(--pri);border:0}
+.cbpop button i{font-style:normal;font-size:11px;color:var(--mut-2)}
+.cbpop hr{border:0;border-top:1px solid var(--bd);margin:3px 4px}
+.cbhelp{font-size:11px;color:var(--mut);line-height:1.65}
+.cbhelp b{color:var(--ink-2);font-weight:600}
+.cbhelp kbd{font-family:Consolas,monospace;font-size:10.5px;background:var(--neutral-soft);border-radius:3px;padding:0 4px;color:var(--ink-2)}
+.cbhelp.cols{columns:2;column-gap:18px}
+@media(max-width:760px){.cbhelp.cols{columns:1}}
+#cbmsg{font-size:12px;min-height:22px;line-height:1.55;flex:1;margin:0}
+#cbmsg.err{color:var(--err)}
+#cbmsg.ok{color:var(--ok-ink)}
+#cbmsg.warn{color:var(--warn-ink)}
+.cbsum .cbwarn{color:var(--warn-ink)}
 .exrow{display:flex;gap:10px;align-items:flex-start}
 .exlab{flex:none;width:44px;color:var(--mut);font-size:12px;padding-top:2px}
 .exrow label{color:var(--ink);font-size:12px;white-space:normal;display:inline-flex;gap:5px;align-items:flex-start;line-height:1.5}
@@ -928,31 +993,56 @@ table.candtbl td:nth-child(14).num{font-size:12px}
 <button id="backtoplot" class="hide" title="回到结果预览图">↑ 查看图</button>
 <div class="mask hide" id="cbmask">
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cbtitle">
-    <div class="dlg-h"><h3 id="cbtitle">可视化搭建电路</h3><button class="x" id="cbclose" title="关闭（Esc）">×</button></div>
+    <div class="dlg-h"><h3 id="cbtitle">可视化搭建电路</h3>
+      <span class="cbsum" id="cbsum" aria-live="polite"></span>
+      <button class="x" id="cbclose" title="关闭（Esc）">×</button></div>
+    <div class="cbtop">
+      <label for="cbpreset">常用拓扑</label>
+      <div class="cbchips" id="cbchips" role="group" aria-label="常用拓扑"></div>
+      <div class="cbtopact">
+        <select id="cbpreset" style="max-width:190px" title="也可以从下拉里选一个常用拓扑作为起点"></select>
+        <button type="button" class="cbplain" id="cbhelpbtn" title="用法与快捷键">? 帮助</button>
+      </div>
+    </div>
     <div class="dlg-b" id="cbbody">
       <div class="cbbody">
         <div class="cbleft">
-          <div class="row" style="margin:0;gap:8px">
-            <label for="cbpreset" style="margin:0">常用拓扑</label>
-            <select id="cbpreset" style="max-width:300px"></select>
+          <div class="cbpal" id="cbpal" aria-label="往顶部串联链追加元件"><span class="cblab">追加元件 →</span></div>
+          <div class="cbedit" id="cbedit" tabindex="-1"></div>
+          <div class="cbtoolbar">
+            <button type="button" class="mini" id="cbundo" title="撤销上一步（Ctrl+Z）">↶ 撤销</button>
+            <button type="button" class="mini" id="cbredo" title="重做（Ctrl+Y）">↷ 重做</button>
+            <span class="cbsub" id="cbdepths"></span>
+            <span class="cfghint" id="cbcfghint"></span>
           </div>
-          <div class="cbedit" id="cbedit"></div>
-          <div class="msg note" style="margin:0">点 <b>+R</b> 等按钮往链尾加元件；<b>+并联</b> 插一个并联组，组里每条支路又是一条串联链。↑↓ 调顺序，× 删除。最多 3 层嵌套、4 条支路。</div>
         </div>
         <div class="cbright">
           <div class="cbpreview" id="cbview"></div>
-          <label for="cbspec" style="margin:0">电路串（可直接改，再点「用这串重建」）</label>
-          <input class="cbspec" id="cbspec" spellcheck="false" autocomplete="off">
-          <div class="msg note" id="cbstat" style="margin:0">…</div>
+          <label for="cbspec" style="margin:0">电路串（可直接改，再点「用这串重建」或按回车）</label>
+          <div class="cbspecrow">
+            <input class="cbspec" id="cbspec" spellcheck="false" autocomplete="off" aria-describedby="cbstat">
+            <button type="button" id="cbfrom" title="按输入框里的串重建电路树">用这串重建</button>
+          </div>
+          <div class="msg note cbstatline" id="cbstat" role="status" aria-live="polite">…</div>
+          <div class="cbhelp cols hide" id="cbhelp">
+            <p style="margin:0 0 3px"><b>搭电路：</b>点上方工具盘里的 <b>+R</b> 等按钮往<b>顶部串联链</b>尾端追加元件；点每条链末端的 <b>+并联</b> 插入一个并联组（默认 R‖CPE），组里每条支路又是一条串联链，同样可以在支路里加元件或再并联。</p>
+            <p style="margin:0 0 3px"><b>整理：</b>每个元件的 <kbd>↑</kbd><kbd>↓</kbd> 调顺序，<kbd>×</kbd> 删除；并联组的标题行有整组的 ↑↓×，组内每条支路左侧有行号与删除。最多 <b>3 层嵌套、4 条支路</b>。并联组必须保留至少 2 条支路。</p>
+            <p style="margin:0 0 3px"><b>快捷键：</b><kbd>Ctrl+Z</kbd> 撤销，<kbd>Ctrl+Y</kbd> 重做，<kbd>Ctrl+Enter</kbd> 应用，<kbd>Esc</kbd> 关闭。</p>
+            <p style="margin:0"><b>电路串：</b>直接改右侧输入框后按回车或「用这串重建」，校验结果会显示参数名与个数；「应用到自定义电路」会把当前串写回主界面的自定义电路输入框并关闭。</p>
+          </div>
         </div>
       </div>
     </div>
     <div class="dlg-f">
-      <span class="msg" id="cbmsg" style="flex:1;margin:0"></span>
-      <button id="cbfrom">用这串重建</button>
-      <button id="cbclearall">清空</button>
+      <div class="cbfoot">
+        <button type="button" id="cbclearall" title="清空当前电路，从空白开始">清空</button>
+        <button type="button" id="cbmcopy" title="把当前电路串复制到剪贴板">复制串</button>
+        <button type="button" id="cbsvgdl" title="把当前预览图导出为 SVG 文件">导出 SVG</button>
+        <button type="button" id="cbmenu" class="cbmbtn" title="更多操作" aria-haspopup="true" aria-expanded="false">⋯</button>
+      </div>
+      <span class="msg" id="cbmsg" role="status" aria-live="polite"></span>
       <button id="cbcancel">取消</button>
-      <button id="cbapply" class="pri">应用到自定义电路</button>
+      <button id="cbapply" class="pri" title="写到主界面自定义电路输入框（Ctrl+Enter）">应用到自定义电路</button>
     </div>
   </div>
 </div>
@@ -3095,9 +3185,9 @@ function setStageEmpty(empty){
 }
 setStageEmpty(true);
 /* ================== 可视化电路搭建器 ==================
-   为什么要有它：手写 "R+(Q|(R+(Q|R)))" 少一个括号就换个拓扑，而且看不出来。
-   这里改成点选——串联链上逐个加元件，需要并联就插一个并联组，组里每条支路
-   又是一条串联链。生成的串与手写完全同源（走同一个 parse），只是不用记语法；
+   把 EIS 等效电路「画」出来：点按钮往链尾加元件、插并联组，树形结构
+   （串联链 = 一行；并联组 = 一列支路）实时同步成右侧电路串与 SVG 预览。
+   生成的串与手写完全同源（走同一个 parse），只是不用记语法；
    反过来也能把已有串读回树里再改。
 
    文法提醒（ls_topo.parse）：| 比 + 结合得紧，所以
@@ -3117,12 +3207,20 @@ const CB_PRESET=[
   ['弧 + 半无限扩散 W','R+(Q|(R+W))'],
   ['弧 + 有限长扩散 Ws','R+(Q|(R+Ws))'],
   ['弧 + 漏电电感 RL','R+(Q|(R+RL))'],
+  ['并联 RC + 并联 RQ（嵌套对照）','R+(R|C)+(R|Q)'],
 ];
-let cbTree=null, cbCheckTimer=null;
+let cbTree=null, cbCheckTimer=null, cbUndo=[], cbRedo=[], cbLastCheck=null;
+const CB_UNDO_MAX=60;
 
 function cbEl(k){return{k:k};}
 function cbS(ch){return{t:'s',ch:ch||[]};}
 function cbP(ch){return{t:'p',ch:ch||[]};}
+function cbClone(n){
+  if(!n)return n;
+  return n.k?{k:n.k}:{t:n.t,ch:(n.ch||[]).map(cbClone)};
+}
+function cbSnap(){return cbClone(cbTree);}
+function cbPushUndo(){cbUndo.push(cbSnap());if(cbUndo.length>CB_UNDO_MAX)cbUndo.shift();cbRedo=[];}
 
 /* 同类型嵌套压平：并联里套并联、串联里套串联都合并成一层，
    否则界面上会出现「并联1」套「并联1」这种没意义的结构 */
@@ -3199,48 +3297,65 @@ function cbSpecOf(n){
 function cbH(s){return String(s).replace(/[&<>"]/g,
   c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
+
 /* ---- 编辑器（DOM） ---- */
-function cbX(p,act,t,txt){
-  return '<button class="cbx" data-act="'+act+'" data-p="'+p+'" title="'+t+'">'+txt+'</button>';
+function cbX(p,act,t,txt,cls){
+  return '<button type="button" class="cbx'+(cls?' '+cls:'')+'" data-act="'+act+'" data-p="'+p
+    +'" title="'+cbH(t)+'" aria-label="'+cbH(t)+'">'+txt+'</button>';
 }
 function cbItemHTML(c,p,depth){
   if(c.k){
-    return '<span class="cbchip"><b>'+cbH(c.k)+'</b>'
-      +cbX(p,'up','上移','↑')+cbX(p,'dn','下移','↓')+cbX(p,'del','删除','×')
+    return '<span class="cbchip" data-p="'+p+'"><b title="'+cbH(CB_ELS.find(e=>e[0]===c.k)[1])+'">'+c.k+'</b>'
+      +cbX(p,'up','上移','↑')+cbX(p,'dn','下移','↓')+cbX(p,'del','删除','×','cbxdel')
       +'</span>';
   }
   const brs=c.ch.map((b,bi)=>{
     const bp=p+'.'+bi;
-    return '<div class="cbbr"><span class="cbbrn">'+(bi+1)+'</span>'
-      +cbChainHTML(b,bp,depth+1)
-      +(c.ch.length>2?cbX(bp,'delbr','删除这条支路','×'):'')
+    return '<div class="cbbr"><span class="cbbrn" title="支路 '+(bi+1)+'">'+(bi+1)+'</span>'
+      +cbChainHTML(b,bp,depth+1,true)
+      +(c.ch.length>2?cbX(bp,'delbr','删除这条支路','×','cbxdel'):'')
       +'</div>';
   }).join('');
-  return '<span class="cbchip cbp"><b>并联 '+c.ch.length+'</b>'
-    +cbX(p,'up','上移','↑')+cbX(p,'dn','下移','↓')+cbX(p,'del','删除整组','×')
+  return '<span class="cbchip cbp ispar" data-p="'+p+'">'
+    +'<span class="cbh"><span class="cbname" title="并联组：各支路两端连在一起">并联 '+c.ch.length+'</span>'
+    +cbX(p,'up','上移','↑')+cbX(p,'dn','下移','↓')+cbX(p,'del','删除整组','×','cbxdel')
     +'</span><div class="cbpbox">'+brs
-    +(c.ch.length<CB_MAXBR?'<button class="mini" data-act="addbr" data-p="'+p+'">+ 支路</button>':'')
-    +'</div>';
+    +(c.ch.length<CB_MAXBR?'<div class="cbbr cbaddrow"><button type="button" class="mini" data-act="addbr" data-p="'+p+'" title="再加一条支路">+ 支路</button></div>':'')
+    +'</div></span>';
 }
+/* 每条链的「加元件」区：默认只放常用 4 个（R Q C W）；其余（L Ws Wo RL Qw）
+   收进「…」里，点一下就地展开，避免满屏都是同款小按钮。展开状态按链路径记。 */
+const CB_COMMON=['R','Q','C','W'];
+let cbExpanded={};
 function cbChainHTML(node,path,depth){
   const items=(node.ch||[]).map((c,i)=>
     cbItemHTML(c,path?path+'.'+i:''+i,depth)).join('');
-  const adds=CB_ELS.map(([k,t])=>
-    '<button class="mini cbel" data-act="el" data-p="'+path+'" data-k="'+k
-    +'" title="加一个 '+t+'">+'+k+'</button>').join('');
-  return '<div class="cbchain">'+items+'<span class="cbadd">'+adds
-    +(depth<CB_MAXD?'<button class="mini cbel" data-act="par" data-p="'+path
-       +'" title="加一个并联组（默认 2 条支路）">+并联</button>':'')
+  const key=path||'~';
+  const open=!!cbExpanded[key];
+  const all=CB_ELS.map(([k,t])=>
+    '<button type="button" class="mini cbel" data-act="el" data-p="'+path+'" data-k="'+k
+    +'" title="加一个 '+t+'（'+k+'）">+'+k+'</button>').join('');
+  const common=CB_COMMON.map(k=>{
+    const t=(CB_ELS.find(e=>e[0]===k)||[k,k])[1];
+    return '<button type="button" class="mini cbel" data-act="el" data-p="'+path+'" data-k="'+k
+      +'" title="加一个 '+t+'（'+k+'）">+'+k+'</button>';
+  }).join('');
+  const adds=open?all:common;
+  const more='<button type="button" class="mini cbel cbcoll" data-act="cbmore" data-p="'+path
+    +'" title="'+(open?'收起不常用元件':'展开全部 9 种元件')+'">'+(open?'收起':'…')+'</button>';
+  return '<div class="cbchain">'+items+'<span class="cbadd">'+adds+more
+    +(depth<CB_MAXD?'<button type="button" class="mini cbel cbelpar" data-act="par" data-p="'+path
+       +'" title="加一个并联组（默认 R‖CPE 两条支路）">+并联</button>':'')
     +'</span></div>';
 }
 function cbChainAt(path){
-  if(!path)return cbTree;
+  if(path===''||path==null)return cbTree;
   let n=cbTree;
-  for(const i of path.split('.'))n=(n&&n.ch)?n.ch[+i]:null;
+  for(const i of String(path).split('.'))n=(n&&n.ch)?n.ch[+i]:null;
   return n;
 }
 function cbItemAt(path){
-  const idx=path.split('.').map(Number);
+  const idx=String(path).split('.').map(Number);
   let n=cbTree;
   for(let i=0;i<idx.length-1;i++)n=n.ch[idx[i]];
   return {par:n,i:idx[idx.length-1]};
@@ -3348,52 +3463,143 @@ function cbR(n,x,cy){
   out+=cbL(x+m.w-CB_BUS,cy,x+m.w,cy);
   return out;
 }
-function cbSVG(){
-  if(!cbTree)return '';
-  const m=cbM(cbTree), lead=18, pad=10, top=22;
+function cbSVG(tree){
+  if(tree===undefined)tree=cbTree;
+  if(!tree||(!tree.k&&!(tree.ch||[]).length))return '';
+  const m=cbM(tree), lead=18, pad=10, top=22;
   const W=m.w+2*lead+2*pad, H=m.h+top+pad;
   const x=pad+lead, cy=top+m.h/2;
-  let body=cbR(cbTree,x,cy);
+  let body=cbR(tree,x,cy);
   body+=cbL(pad,cy,x,cy)+cbL(x+m.w,cy,x+m.w+lead,cy);
   body+='<circle cx="'+pad+'" cy="'+cy+'" r="2.2" fill="currentColor"/>'
       + '<circle cx="'+(x+m.w+lead)+'" cy="'+cy+'" r="2.2" fill="currentColor"/>';
+  let lbl='';
+  // 端口标注：左端带一个「高频」小字，方向感更明确
+  lbl+='<text x="'+pad+'" y="'+(H-2)+'" text-anchor="middle" font-size="8" fill="currentColor" opacity=".55">高频</text>';
+  lbl+='<text x="'+(x+m.w+lead)+'" y="'+(H-2)+'" text-anchor="middle" font-size="8" fill="currentColor" opacity=".55">低频</text>';
+  // 小电路放大到约面板宽度（不超 1.6 倍），大电路按 100% 宽适配并限高 30vh
+  const idealW=Math.min(560, Math.max(140, 140*Math.ceil(W/140)));
+  const w=Math.min(560, Math.max(160, W*1.25));
   return '<svg viewBox="0 0 '+W.toFixed(0)+' '+H.toFixed(0)
-    +'" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" '
-    +'class="cbsvg" role="img" aria-label="电路预览">'+body+'</svg>';
+    +'" width="'+w.toFixed(0)+'" height="'+(H*w/W).toFixed(0)+'" preserveAspectRatio="xMidYMid meet" '
+    +'xmlns="http://www.w3.org/2000/svg" class="cbsvg" role="img" aria-label="电路预览">'+body+lbl+'</svg>';
+}
+
+/* 元件计数（用于顶部摘要与按钮徽标） */
+function cbCount(n){
+  const c={el:0,par:0,depth:0,nest:0};
+  (function w(x,d){
+    if(!x)return;
+    if(x.k){c.el++;return;}
+    if(x.t==='p'){c.par++;c.depth=Math.max(c.depth,d);}
+    (x.ch||[]).forEach(y=>w(y,x.t==='p'?d+1:d));
+  })(n,0);
+  c.nest=c.depth;
+  return c;
 }
 
 /* ---- 校验：参数名与个数走服务端 assign_params，前端不重复实现命名规则 ---- */
 function cbCheck(spec){
   clearTimeout(cbCheckTimer);
-  const el=$('cbstat');
+  const el=$('cbstat'), inp=$('cbspec');
   if(!el)return;
-  if(!spec){el.className='msg note';el.textContent='空电路';return;}
+  if(!spec){
+    el.className='msg note cbstatline';el.textContent='空电路：至少加一个元件才能应用';inp&&inp.classList.remove('bad');
+    $('cbapply').disabled=true;return;
+  }
   cbCheckTimer=setTimeout(()=>{
     const adv=$('customadv')&&$('customadv').checked;
     fetch('/api/custom/check',{method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({spec:spec,n_max:adv?1.5:1.0,neg_r:!!adv})})
       .then(r=>r.json()).then(d=>{
+        if(!$('cbmask')||$('cbmask').classList.contains('hide'))return;
+        if($('cbspec').value.trim()!==spec)return;   // 过期的回应直接丢
         if(d.ok){
-          el.className='msg note';
-          el.innerHTML='✓ '+d.nparam+' 个参数：<code>'+cbH((d.names||[]).join(' '))+'</code>';
+          const names=(d.names||[]).map(n=>'<span class="cbpname">'+cbH(n)+'</span>').join(' ');
+          el.className='msg note cbstatline ok';
+          el.innerHTML='✓ <b>可解析</b> · '+d.nparam+' 个参数：'+names;
+          inp&&inp.classList.remove('bad');
+          $('cbapply').disabled=false;
         }else{
-          el.className='msg err';
-          el.textContent='✗ '+(d.error||'无法解析');
+          el.className='msg note cbstatline bad';
+          el.innerHTML='✗ <b>解析失败</b>：'+cbH(d.error||'无法解析');
+          inp&&inp.classList.add('bad');
+          $('cbapply').disabled=true;
         }
-      }).catch(err=>{el.className='msg err';el.textContent='校验失败：'+err;});
-  },200);
+      }).catch(err=>{
+        el.className='msg note cbstatline bad';el.textContent='校验失败：'+err;
+      });
+  },180);
 }
 
-function cbDraw(){
+function cbSummary(){
+  const c=cbCount(cbTree);
+  const el=$('cbsum');
+  if(!el)return;
+  if(!c.el){el.innerHTML='<span class="cbwarn">空电路</span>';return;}
+  el.innerHTML='<span><b>'+c.el+'</b> 个元件</span>'
+    +(c.par?'<span>· <b>'+c.par+'</b> 个并联组</span>':'')
+    +(c.depth?'<span>· 最深 <b>'+c.depth+'</b> 层</span>':'')
+    +'<span>· 上限 '+CB_MAXD+' 层 / '+CB_MAXBR+' 支路</span>';
+}
+
+function cbDraw(opts){
+  opts=opts||{};
   cbTree=cbNorm(cbTree)||cbS([]);
-  $('cbedit').innerHTML=cbChainHTML(cbTree,'',0);
+  const ed=$('cbedit');
+  if(cbTree.ch.length===0){
+    ed.innerHTML='<div class="cbempty"><b>空电路。</b>点上方工具盘里的 <b>+R</b> / <b>+Q</b> 等按钮，或从「常用拓扑」里选一个起点；也可以直接在右侧输入电路串后点「用这串重建」。</div>';
+  }else{
+    ed.innerHTML=cbChainHTML(cbTree,'',0);
+  }
   const spec=cbSpecOf(cbTree);
   $('cbspec').value=spec;
-  $('cbview').innerHTML=cbSVG();
+  $('cbview').innerHTML=cbTree.ch.length?cbSVG():'<div class="cbempty">还没有电路</div>';
+  const c=cbCount(cbTree);
+  const dep=$('cbdepths');
+  if(dep)dep.textContent=c.par?'并联组 '+c.par+' 个，最大嵌套 '+c.depth+' / '+CB_MAXD:'';
+  const hint=$('cbcfghint');
+  if(hint)hint.textContent='最多 '+CB_MAXD+' 层嵌套 · 每组最多 '+CB_MAXBR+' 条支路';
+  $('cbundo').disabled=!cbUndo.length;
+  $('cbredo').disabled=!cbRedo.length;
+  // 先按本地语法判断启用/禁用，等服务端回包再按校验结果收紧
+  const localOK=!!spec&&!!cbParseSpec(spec);
+  $('cbapply').disabled=!localOK;
+  $('cbmcopy').disabled=!spec;
+  $('cbsvgdl').disabled=!spec;
+  cbSummary();
   cbCheck(spec);
-  $('cbapply').disabled=!spec;
-  $('cbmsg').textContent='';
+  if(!opts.keepMsg){
+    const m=$('cbmsg');m.className='msg';m.textContent='';
+  }
+}
+
+/* 在顶部链尾加一个元件（工具盘用） */
+function cbAddTopEl(k){
+  if(!cbTree)cbTree=cbS([]);
+  cbPushUndo();
+  cbTree.ch.push(cbEl(k));
+  cbDraw();
+}
+function cbAddTopPar(){
+  if(!cbTree)cbTree=cbS([]);
+  cbPushUndo();
+  cbTree.ch.push(cbP([cbS([cbEl('R')]),cbS([cbEl('Q')])]));
+  cbDraw();
+}
+
+let cbMsgTimer=null;
+function cbSay(text,cls){
+  const m=$('cbmsg');
+  if(!m)return;
+  clearTimeout(cbMsgTimer);
+  m.className='msg'+(cls?' '+cls:'');
+  m.textContent=text||'';
+}
+function cbSayTimed(text,cls,ms){
+  cbSay(text,cls);
+  cbMsgTimer=setTimeout(()=>{const m=$('cbmsg');if(m&&m.textContent===text){m.className='msg';m.textContent='';}},ms||4000);
 }
 
 function cbOpen(){
@@ -3403,82 +3609,308 @@ function cbOpen(){
   // 之前是静默落回默认拓扑：输入框写着 `R+(Q|(R)+W`（缺一个右括号），弹窗里
   // 却显示 `R+(Q|R)`，看着像「两者不一致」，用户会以为是自己搭的电路被吞了。
   cbTree=t||cbS([cbEl('R'),cbP([cbS([cbEl('Q')]),cbS([cbEl('R')])])]);
+  cbUndo=[];cbRedo=[];cbExpanded={};
   $('cbmask').classList.remove('hide');
-  cbDraw();
+  cbDraw({keepMsg:true});
   if(cur&&!t){
-    $('cbmsg').className='msg err';
-    $('cbmsg').textContent='输入框里的串读不了：'+cur
-      +'（括号没配对或元件名不在 R C Q Qw W Wo Ws L RL 之内）。'
-      +'这里给的是「一个弧 R‖CPE」的起点，不是你那串——改好后点「应用到自定义电路」再覆盖。';
+    cbSay('输入框里的串读不了：'+cur
+      +'（括号没配对或元件名不在 R C Q Qw W Wo Ws L RL 之内）。这里给的是「一个弧 R‖CPE」的起点——改好后点「应用到自定义电路」再覆盖。','err');
+  }else{
+    cbSay('');
   }
   setTimeout(()=>{try{$('cbclose').focus();}catch(e){}},30);
 }
-function cbClose(){$('cbmask').classList.add('hide');}
+function cbClose(){
+  $('cbmask').classList.add('hide');
+  const pop=$('cbpop');if(pop)pop.classList.add('hide');
+  const mb=$('cbmenu');if(mb)mb.setAttribute('aria-expanded','false');
+  const hp=$('cbhelp');if(hp)hp.classList.add('hide');
+}
+
+/* 从主界面自定义输入框/下拉/工具盘里来的操作统一走这里，保证撤销栈只记真实改动 */
+function cbMut(fn){
+  cbPushUndo();
+  fn();
+  cbDraw();
+}
 
 (function(){
   if(!$('cbmask'))return;
+  /* 常用拓扑芯片 + 下拉 */
+  const chips=$('cbchips');
+  if(chips){
+    chips.innerHTML=CB_PRESET.map((p,i)=>'<button type="button" class="cbchipbtn" data-preset="'+i
+      +'" title="'+cbH(p[1])+'">'+cbH(p[0])+'</button>').join('');
+  }
   const sel=$('cbpreset');
-  sel.innerHTML='<option value="">— 选一个作为起点 —</option>'
+  sel.innerHTML='<option value="">自定义…</option>'
     +CB_PRESET.map((p,i)=>'<option value="'+i+'">'+cbH(p[0])+'</option>').join('');
-  sel.onchange=()=>{
-    if(sel.value==='')return;
-    const t=cbParseSpec(CB_PRESET[+sel.value][1]);
-    if(t){cbTree=t;cbDraw();}
-  };
+  sel.title='选择常用拓扑作为起点，之后仍可继续改';
+  function applyPreset(i){
+    const t=cbParseSpec(CB_PRESET[i][1]);
+    if(!t)return;
+    cbExpanded={};
+    cbMut(()=>{cbTree=t;});
+    sel.value=String(i);
+  }
+  sel.onchange=()=>{if(sel.value!=='')applyPreset(+sel.value);};
+  function onMaskClick(e){
+    const pb=e.target.closest('button[data-preset]');
+    if(pb){applyPreset(+pb.dataset.preset);return;}
+    const tb=e.target.closest('#cbpal button[data-act]');
+    if(!tb)return;
+    if(tb.dataset.act==='topel')cbAddTopEl(tb.dataset.k);
+    else if(tb.dataset.act==='toppar')cbAddTopPar();
+  }
+  $('cbmask').addEventListener('click',onMaskClick);
+
+  /* 顶部工具盘：追加到顶层串联链尾 */
+  const pal=$('cbpal');
+  if(pal){
+    pal.innerHTML='<span class="cblab">追加元件 →</span>'
+      +CB_ELS.map(([k,t])=>'<button type="button" class="mini cbel" data-act="topel" data-k="'+k
+         +'" title="在顶部串联链末尾加一个 '+t+'（'+k+'）">+'+k+'</button>').join('')
+      +'<button type="button" class="mini cbel cbelpar" data-act="toppar" title="在顶部串联链末尾插一个并联组（默认 R‖CPE 两条支路）">+并联</button>';
+  }
+
   $('cbbuild').onclick=cbOpen;
   $('cbclose').onclick=cbClose;
   $('cbcancel').onclick=cbClose;
   $('cbmask').addEventListener('click',e=>{if(e.target===$('cbmask'))cbClose();});
+
   $('cbapply').onclick=()=>{
     const v=$('cbspec').value.trim();
-    if(!v)return;
+    if(!v){cbSay('空电路：至少加一个元件才能应用','warn');return;}
+    const st=$('cbstat');
+    if(st&&st.classList.contains('bad')){
+      cbSay('电路串校验未通过：按提示改对后再应用','err');return;
+    }
+    if(!cbParseSpec(v)){cbSay('电路串解析不了：按提示改对后再应用','err');return;}
     $('customspec').value=v;
     $('customspec').dispatchEvent(new Event('input',{bubbles:true}));
     cbClose();
   };
-  $('cbfrom').onclick=()=>{
-    const t=cbParseSpec($('cbspec').value);
-    if(!t){$('cbmsg').textContent='这串解析不了：检查括号是否配对、元件名是否在 R C Q Qw W Wo Ws L RL 之内';return;}
-    cbTree=t;cbDraw();
-  };
+  function rebuildFromSpec(silent){
+    const raw=$('cbspec').value;
+    const t=cbParseSpec(raw);
+    if(!t){
+      cbSay('这串解析不了：检查括号是否配对、元件名是否在 R Q C L W Wo Ws RL Qw 之内','err');
+      $('cbspec').classList.add('bad');
+      $('cbapply').disabled=true;
+      return false;
+    }
+    cbExpanded={};
+    cbMut(()=>{cbTree=t;});
+    $('cbspec').classList.remove('bad');
+    const st=$('cbstat');if(st){st.className='msg note cbstatline';st.textContent='校验中…';}
+    if(!silent)cbSayTimed('已按电路串重建','ok',2500);
+    return true;
+  }
+  $('cbfrom').onclick=()=>rebuildFromSpec(false);
+  $('cbspec').addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();rebuildFromSpec(false);}
+  });
+  $('cbspec').addEventListener('input',()=>{
+    const v=$('cbspec').value.trim();
+    $('cbspec').classList.remove('bad');
+    if(!v){$('cbapply').disabled=true;cbCheck('');return;}
+    // 手动编辑串时先做轻量语法检查，点「用这串重建」或回车才真正改树
+    const ok=!!cbParseSpec(v);
+    $('cbspec').classList.toggle('bad',!ok&&v.length>0);
+    cbCheck(v);
+    $('cbapply').disabled=!ok;
+    if(!ok){const el=$('cbstat');el.className='msg note cbstatline bad';el.innerHTML='✗ <b>语法错误</b>：'+cbH(v)+' 解析不了';}
+  });
+
   $('cbclearall').onclick=()=>{
-    cbTree=cbS([]);$('cbpreset').value='';cbDraw();
-    $('cbmsg').textContent='已清空：至少加一个元件才能应用';
+    if(!cbCount(cbTree).el)return;
+    cbPushUndo();
+    cbExpanded={};
+    cbTree=cbS([]);sel.value='';
+    cbDraw({keepMsg:true});
+    cbSay('已清空：至少加一个元件才能应用','warn');
   };
+
+  /* 复制串 / 导出 SVG / 更多菜单 */
+  const pop=document.createElement('div');
+  pop.className='cbpop hide';pop.id='cbpop';pop.setAttribute('role','menu');
+  pop.innerHTML='<button type="button" role="menuitem" data-cbm="copy"><span>复制当前电路串</span><i>Ctrl+C</i></button>'
+    +'<button type="button" role="menuitem" data-cbm="paste"><span>从剪贴板粘贴电路串</span><i></i></button>'
+    +'<button type="button" role="menuitem" data-cbm="svg"><span>导出预览 SVG</span><i></i></button>'
+    +'<hr><button type="button" role="menuitem" data-cbm="help"><span>用法说明与快捷键</span><i>?</i></button>';
+  const foot=document.querySelector('#cbmask .cbfoot');
+  if(foot)foot.appendChild(pop);
+
+  function copySpec(){
+    const v=$('cbspec').value.trim();
+    if(!v){cbSay('当前没有电路串可复制','warn');return;}
+    const done=()=>cbSayTimed('已复制：'+v,'ok',3000);
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(v).then(done).catch(()=>fallback());
+      }else fallback();
+    }catch(e){fallback();}
+    function fallback(){
+      const ta=document.createElement('textarea');ta.value=v;
+      ta.style.cssText='position:fixed;left:-9999px;top:0';
+      document.body.appendChild(ta);ta.select();
+      try{document.execCommand('copy');done();}catch(err){cbSay('复制失败，请手动选中复制','err');}
+      ta.remove();
+    }
+  }
+  async function pasteSpec(){
+    try{
+      const t=await navigator.clipboard.readText();
+      if(!t||!t.trim()){cbSay('剪贴板里没有文本','warn');return;}
+      const s=t.trim();
+      if(!cbParseSpec(s)){cbSay('剪贴板内容不是合法的电路串：'+s.slice(0,60),'err');return;}
+      $('cbspec').value=s;
+      $('cbspec').classList.remove('bad');
+      rebuildFromSpec(false);
+    }catch(e){cbSay('读取剪贴板被拒绝（或浏览器不支持），请直接粘贴到电路串输入框','warn');}
+  }
+  function svgDownload(){
+    const svg=cbSVG();
+    if(!svg){cbSay('当前没有电路可导出','warn');return;}
+    const blob=new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n'+svg],{type:'image/svg+xml'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    const spec=$('cbspec').value.trim().replace(/[^A-Za-z0-9_+()|.-]+/g,'_').slice(0,40)||'circuit';
+    a.download='EIS_circuit_'+spec+'.svg';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+    cbSayTimed('已导出 '+a.download,'ok',3000);
+  }
+  $('cbmcopy').onclick=copySpec;
+  $('cbsvgdl').onclick=svgDownload;
+  function closePop(){pop.classList.add('hide');$('cbmenu').setAttribute('aria-expanded','false');}
+  $('cbmenu').onclick=e=>{
+    e.stopPropagation();
+    const open=!pop.classList.contains('hide');
+    if(open){closePop();return;}
+    const r=$('cbmenu').getBoundingClientRect();
+    pop.style.left='auto';pop.style.right='0';
+    pop.classList.remove('hide');
+    $('cbmenu').setAttribute('aria-expanded','true');
+    const pr=pop.getBoundingClientRect();
+    if(pr.bottom>window.innerHeight-8||pr.top<8){pop.style.top='auto';pop.style.bottom='100%';pop.style.marginBottom='4px';}
+    else{pop.style.top='100%';pop.style.bottom='auto';pop.style.marginBottom='';}
+  };
+  pop.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-cbm]');
+    if(!b)return;
+    closePop();
+    const k=b.dataset.cbm;
+    if(k==='copy')copySpec();
+    else if(k==='paste')pasteSpec();
+    else if(k==='svg')svgDownload();
+    else if(k==='help')toggleHelp();
+  });
+  document.addEventListener('click',e=>{
+    if(!$('cbpop').classList.contains('hide')){
+      if(!pop.contains(e.target)&&e.target!==$('cbmenu')&&!$('cbmenu').contains(e.target))closePop();
+    }
+  });
+  const help=$('cbhelp');
+  function toggleHelp(){
+    if(!help)return;
+    help.classList.toggle('hide');
+    $('cbhelpbtn').textContent=help.classList.contains('hide')?'? 帮助':'? 收起帮助';
+  }
+  if($('cbhelpbtn'))$('cbhelpbtn').onclick=toggleHelp;
+
+  /* cbDraw 每次重绘；展开状态按路径存，树被重建/清空时路径会失效，统一清空 */
+  function resetView(){
+    cbUndo=[];cbRedo=[];cbExpanded={};
+  }
+
+  /* 撤销 / 重做 */
+  function undo(){
+    if(!cbUndo.length)return;
+    cbRedo.push(cbSnap());
+    cbTree=cbUndo.pop();
+    cbDraw();
+  }
+  function redo(){
+    if(!cbRedo.length)return;
+    cbUndo.push(cbSnap());
+    cbTree=cbRedo.pop();
+    cbDraw();
+  }
+  $('cbundo').onclick=undo;
+  $('cbredo').onclick=redo;
+
   $('cbbody').addEventListener('click',e=>{
     const b=e.target.closest('button[data-act]');
     if(!b)return;
     const act=b.dataset.act, p=b.dataset.p||'';
     if(act==='el'){
-      const ch=cbChainAt(p);if(!ch)return;ch.ch.push(cbEl(b.dataset.k));
+      const ch=cbChainAt(p);if(!ch)return;
+      cbPushUndo();ch.ch.push(cbEl(b.dataset.k));
     }else if(act==='par'){
       const ch=cbChainAt(p);if(!ch)return;
+      cbPushUndo();
       // 默认给 R‖CPE：最常用的一个弧，插进去就能用，不用再点两下
       ch.ch.push(cbP([cbS([cbEl('R')]),cbS([cbEl('Q')])]));
     }else if(act==='addbr'){
       const n=cbChainAt(p);if(!n||!n.ch||n.ch.length>=CB_MAXBR)return;
-      n.ch.push(cbS([cbEl('R')]));
+      cbPushUndo();n.ch.push(cbS([cbEl('R')]));
     }else if(act==='delbr'){
       const it=cbItemAt(p);
       if(!it.par||it.par.ch.length<=2)return;
-      it.par.ch.splice(it.i,1);
+      cbPushUndo();it.par.ch.splice(it.i,1);
     }else if(act==='del'){
-      const it=cbItemAt(p);if(!it.par)return;it.par.ch.splice(it.i,1);
+      const it=cbItemAt(p);if(!it.par)return;
+      cbPushUndo();it.par.ch.splice(it.i,1);
     }else if(act==='up'||act==='dn'){
       const it=cbItemAt(p);if(!it.par)return;
       const j=act==='up'?it.i-1:it.i+1;
       if(j<0||j>=it.par.ch.length)return;
+      cbPushUndo();
       const t=it.par.ch[it.i];it.par.ch[it.i]=it.par.ch[j];it.par.ch[j]=t;
+    }else if(act==='cbmore'){
+      const key=p||'~';
+      if(cbExpanded[key])delete cbExpanded[key];else cbExpanded[key]=1;
+      cbDraw({keepMsg:true});return;
     }else return;
     cbDraw();
   });
+
+  /* 键盘：Esc 关、Ctrl+Z 撤销、Ctrl+Y / Ctrl+Shift+Z 重做、Ctrl+Enter 应用、? 帮助 */
   document.addEventListener('keydown',e=>{
-    if(e.key!=='Escape')return;
-    if($('cbmask').classList.contains('hide'))return;
-    e.stopPropagation();cbClose();
+    if(!$('cbmask')||$('cbmask').classList.contains('hide'))return;
+    const tg=e.target;
+    const isSpec=tg&&tg.id==='cbspec';
+    const isField=tg&&/^(input|textarea|select)$/i.test(tg.tagName||'');
+    const mod=e.ctrlKey||e.metaKey;
+    if(e.key==='Escape'){
+      if($('cbpop')&&!$('cbpop').classList.contains('hide')){closePop();return;}
+      // 输入框里按 Esc：先退出/清空焦点，不直接关整个弹窗，免得手滑丢修改
+      if(isSpec&&document.activeElement===tg){tg.blur();return;}
+      if(isField){tg.blur();return;}
+      e.stopPropagation();cbClose();return;
+    }
+    if(isField){                       // 输入框/下拉内：除 Esc 与 Ctrl+Enter 交给控件自己
+      if(mod&&e.key==='Enter'&&isSpec){
+        e.preventDefault();rebuildFromSpec(false);return;
+      }
+      return;
+    }
+    if(e.key==='?'){e.preventDefault();toggleHelp();return;}
+    if(mod&&(e.key==='z'||e.key==='Z')){
+      e.preventDefault();
+      if(e.shiftKey)redo();else undo();
+      return;
+    }
+    if(mod&&(e.key==='y'||e.key==='Y')){e.preventDefault();redo();return;}
+    if(mod&&e.key==='Enter'){
+      e.preventDefault();
+      const btn=$('cbapply');
+      if(btn&&!btn.disabled)btn.click();
+      return;
+    }
   },true);
 })();
-
 let ptId=null;
 const PT_NUM=v=>{const x=Number(v);return Number.isFinite(x)?String(Number(x.toPrecision(12))):String(v)};
 function ptFill(f,zre,zim){
