@@ -1548,19 +1548,15 @@ def _effective_model(opts, st):
 
 
 def _picked_model(rec, picked):
-    """采纳/电路图用的模型：指定 → 采纳 → winner → 第一个候选。
+    """电路图用的模型：与拟合线同一个口径（指定 → 可采纳 chosen → winner → 首候选）。
 
-    注意这里**不看**采纳门槛：即使 adopted=0，电路图也仍画那个被采纳
-    （或回退）的电路，便于检查它为什么不合格。拟合线另走 `_fit_model`。
+    采纳门槛不过（adopt.ok=False）时，拟合线和图标题已改用 winner；电路图
+    若仍画被拦下的 chosen，同一个「自动」下会出现 Nyquist 曲线/标题是
+    winner、电路图却是另一个电路（实例：MoO3-OER-1.0V，曲线
+    X-QSER-K3-ZARC-Ws，电路 X-QSER-K1-ZARC-W）。直接复用 `_fit_model`
+    保证曲线、标题、电路图三处永远同一模型。
     """
-    if picked and picked != 'auto' and rec.get('zfits') and picked in rec['zfits']:
-        return picked
-    if rec.get('chosen') and rec['chosen'] != 'NONE':
-        return rec['chosen']
-    if rec.get('winner'):
-        return rec['winner']
-    fits = rec.get('fits') or []
-    return fits[0]['model'] if fits else None
+    return _fit_model(rec, picked)
 
 
 def _fit_model(rec, picked=None):
