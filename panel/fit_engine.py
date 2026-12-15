@@ -3330,8 +3330,12 @@ def fit_spectrum(f, zre, zim, models=None, n_starts=None, auto=True,
                 keep=_nm in set(dec.get('keep') or []),
                 gates=(dec.get('gates') or {}).get(_nm))
     _chosen_md = MODELS.get(chosen) or {}
+    # ns_use 可能是 'drt' 哨兵（自动起点 + DRT 好初值时按候选解析起点数），
+    # 不是整数；不能原样塞进 fitting_config.n_starts（int('drt') 会炸）。
+    # 真实起点数记在各候选 result_meta.fitting_config.n_starts，这里记 0。
+    _top_ns = int(ns_use) if isinstance(ns_use, (int, float)) else 0
     top_meta = _result_meta(str(chosen or ''), _chosen_md,
-                            n_starts=ns_use, decision=dec)
+                            n_starts=_top_ns, decision=dec)
     # 顶层 convergence 继承 chosen 候选的 convergence：顶层与候选级必须
     # 一致，下游（导出/面板）读顶层元数据时不再另算收敛状态。
     _ch_fit = fits.get(chosen) or {}

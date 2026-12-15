@@ -116,10 +116,28 @@ table.tbl.ptbl{min-width:0;width:100%}
 .fit-left>.card{flex:1;display:flex;flex-direction:column}
 .fit-left .progline,.fit-left .bar{margin-top:auto}
 .fit-left{display:flex;flex-direction:column;gap:12px;min-width:0}
-.fit-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;align-items:start}
+.fit-cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:10px 22px;align-items:start}
 /* 全自动档左列（族/候选）整体收起，右列独占整行，别留半张空白 */
 .fit-cols.one{grid-template-columns:1fr}
-@media(max-width:1240px){.fit-cols{grid-template-columns:1fr}}
+/* 两列各是一张浅底描边的小面板：族勾选/候选列表在左、引擎/噪声/起点在右，不再散成两列无分隔的控件。
+   内容区够宽（≥1400px，即浏览器宽 ≥1572：172 侧栏 + 340 左卡 + 留白）才分两列；否则上下排、单列更整齐，避免半栏下换行横出挤在一起。 */
+.fit-cols>div{min-width:0;border:1px solid var(--bd);border-radius:10px;padding:10px 12px 12px;background:var(--surface-3)}
+@media(max-width:1400px){
+  .fit-cols{grid-template-columns:1fr}
+  .fit-cols>div{padding:8px 10px 10px}
+  .fit-cols select[multiple]{min-height:132px}
+}
+/* 功能区小标题：把「电路族 / 候选电路 / 引擎」分段，勾选与下拉不再交叉成两行 */
+.fit-sec{font-size:11px;font-weight:600;color:var(--pri);letter-spacing:.04em;margin:2px 0 4px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.fit-sec::after{content:"";flex:1;height:1px;background:var(--bd)}
+.fit-sec:not(:first-child){margin-top:10px}
+.fit-cols .fld{margin:4px 0}
+.fit-cols .row{margin:5px 0}
+.fit-cols .fambox{gap:6px 14px;padding:0 0 2px}
+/* 族勾选项做成等高小 chip：图标/文字对齐，换行也不打架 */
+.fit-cols .fambox label{border:1px solid var(--bd);border-radius:6px;padding:3px 8px;background:var(--card);line-height:1.4}
+.fit-cols .fambox label:has(input:checked){border-color:var(--pri);background:var(--pri-soft2);color:var(--pri)}
+.fit-cols select[multiple]{min-height:168px}
 @media(max-width:980px){.fit-grid{grid-template-columns:1fr}}
 .runbox{border:1px solid var(--bd);background:var(--surface-2);border-radius:8px;padding:10px 12px;font-size:12px;display:flex;gap:18px;flex-wrap:wrap;color:var(--mut)}
 .runbox b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
@@ -558,24 +576,26 @@ table.candtbl td:nth-child(14).num{font-size:12px}
           <div class="fit-cols">
             <div id="colpick">
               <div id="pickbox">
+              <div class="fit-sec">电路族</div>
               <div class="fld hide" style="margin-top:0" id="familyfld">
                 <label for="family">电路族（bmdrt 引擎）</label>
                 <select id="family"></select>
               </div>
-              <div class="fld" id="famfld" style="margin-top:0">
-                <label>电路族（可多选，勾几个就同时跑几个）</label>
+              <div id="famfld">
                 <div class="fambox" id="fambox"></div>
               </div>
-              <div class="msg note" id="familynote" style="margin:2px 0 8px"></div>
-              <div class="row"><label>候选电路（可多选；最小二乘 = 勾选各族的并集）</label></div>
+              <div class="msg note" id="familynote" style="margin:2px 0 6px"></div>
+              <div class="fit-sec">候选电路</div>
+              <div class="row" style="margin:0 0 4px"><label title="最小二乘 = 勾选各族的并集；Ctrl/Shift 可多选">可多选；最小二乘 = 勾选各族的并集</label></div>
               <select id="models" multiple></select>
-              <div class="msg note" id="modelnote" style="margin:2px 0 8px"></div>
+              <div class="msg note" id="modelnote" style="margin:2px 0 6px"></div>
               </div>
               <div id="custombox">
-              <div class="fld" style="margin-top:6px">
+              <div class="fit-sec">自定义</div>
+              <div class="fld" style="margin-top:4px">
                 <label for="customspec" title="留空 = 不用自定义。填了就会作为额外候选 CUSTOM 参与同一轮拟合，可与上面勾选的模板同池比较 BIC">自定义电路</label>
                 <input id="customspec" placeholder="R + (R|Q) + W" style="min-width:0;font-family:Consolas,monospace">
-                <div class="msg note" id="customhint" style="margin:2px 0 0"></div>
+                <div class="msg note" id="customhint" style="margin:2px 0 0;grid-column:1/-1"></div>
               </div>
               <div class="row" style="margin:4px 0">
                 <button type="button" class="mini" id="cbbuild" title="可视化搭建：点选串联/并联，自动生成电路串，不用记括号">可视化搭建</button>
@@ -584,8 +604,9 @@ table.candtbl td:nth-child(14).num{font-size:12px}
               <div class="msg note" id="customnote" style="margin:0 0 8px">语法：<b>+</b> 串联、<b>|</b> 并联、括号分组；元件 <b>R C Q Qw W Wo Ws L RL</b>，缩写 ARC=(R|Q)。例：<code>R + (Q|(R + (Q|R))) + R + L</code></div>
               </div>
             </div>
-            <div>
-              <div class="fld" style="margin-top:0">
+            <div id="colengine">
+              <div class="fit-sec">引擎与策略</div>
+              <div class="fld" style="margin-top:4px">
                 <label for="engine">拟合引擎</label>
                 <select id="engine">
                   <option value="ls">最小二乘（快，BIC/门判据）</option>
@@ -598,10 +619,11 @@ table.candtbl td:nth-child(14).num{font-size:12px}
                 <label><input type="checkbox" id="auto" checked> 自动决策</label>
                 <label title="弧尾超窗时仍按 BIC 采纳候选模型，τ/Rct 为外推值"><input type="checkbox" id="allowextra"> 超窗也采纳</label>
               </div>
-              <div class="row" style="margin:6px 0">
+              <div class="fit-sec">噪声口径</div>
+              <div class="row" style="margin:5px 0">
                 <label for="bayessig">噪声</label><select id="bayessig" title="逐点 |Z|（默认）：LS 用 1/|Z| 权重；NUTS 采相对噪声 k（σ=k·|Z|）；bmdrt 全自动用固定 2%·|Z|（σ 不采样）。自由 σ：NUTS/全自动采或沿用 bmdrt 原版 s_re/s_im；LS 无采样噪声概念，仍为 1/|Z| 权重。不同口径的 elpd/rms/acf 不可直接比"><option value="modulus" selected>逐点 |Z| 加权（σ=k·|Z|）</option><option value="free">自由（采样 s_re/s_im）</option></select>
-                <span class="msg note" id="sighelp" style="margin-left:6px">逐点：LS=1/|Z| 权重 · NUTS=采 k · 全自动=固定 2%·|Z|；换口径后 elpd/rms 不可跨口径比</span>
               </div>
+              <div class="msg note" id="sighelp" style="margin:2px 0 6px">逐点：LS=1/|Z| 权重 · NUTS=采 k · 全自动=固定 2%·|Z|；换口径后 elpd/rms 不可跨口径比</div>
               <div id="bayesbox" class="hide">
                 <div class="row">
                   <label>V 族 K</label><select id="bayesk" title="手动选 K=1/2/3/4；自动 = 依次跑 K=1/2/3，按后验中位曲线 RMSE 取优。K=4 只在这里手动可选，不进自动扫描和 bmdrt 全自动档——上游 K≥4 历史 0/69 被选中、61% 分级 0，且单条慢得多"><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="4">4（探索）</option><option value="auto">自动</option></select>
