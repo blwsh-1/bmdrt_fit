@@ -146,8 +146,8 @@
 
 | 仓库 | Commit SHA | 分支 | 远程 |
 |---|---|---|---|
-| **主库** (bmdrt_fit) | `8fdd5a5`（P3/P4）→ `aea7b66`（最终总结）→ `75a707b`（P6 修订）→ `3f4f85e`（审核收尾）→ `6a90a0a`（记录 SHA）→ `4c84ade`（复审整改）→ `4ac2b36`（P4 最终独立审查整改）→ `0d76000`（记录 SHA）→ **`__MAIN_P4B_SHA__`（P4 极小收尾）** | main | https://github.com/blwsh-1/bmdrt_fit.git |
-| **绿色版** (LS-EIS) | `9a2127b`（P3–P8）→ `fb56280`（P8 复跑）→ `c476ead`（审核收尾同步）→ `d7e5bfa`（记录 SHA）→ `5772223`（复审整改同步）→ `44233c3`（P4 最终独立审查整改同步）→ `7794500`（记录 SHA）→ **`__GREEN_P4B_SHA__`（P4 极小收尾同步）** | main | https://github.com/blwsh-1/LS-EIS.git |
+| **主库** (bmdrt_fit) | `8fdd5a5`（P3/P4）→ `aea7b66`（最终总结）→ `75a707b`（P6 修订）→ `3f4f85e`（审核收尾）→ `6a90a0a`（记录 SHA）→ `4c84ade`（复审整改）→ `4ac2b36`（P4 最终独立审查整改）→ `0d76000`（记录 SHA）→ **`c96f947`（P4 极小收尾）** | main | https://github.com/blwsh-1/bmdrt_fit.git |
+| **绿色版** (LS-EIS) | `9a2127b`（P3–P8）→ `fb56280`（P8 复跑）→ `c476ead`（审核收尾同步）→ `d7e5bfa`（记录 SHA）→ `5772223`（复审整改同步）→ `44233c3`（P4 最终独立审查整改同步）→ `7794500`（记录 SHA）→ **`8332787`（P4 极小收尾同步）** | main | https://github.com/blwsh-1/LS-EIS.git |
 
 ---
 

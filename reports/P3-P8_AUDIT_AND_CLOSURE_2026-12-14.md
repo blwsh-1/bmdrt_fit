@@ -240,8 +240,8 @@ TOTAL 19/19 PASS
 
 | 仓库 | 提交 | 说明 |
 |---|---|---|
-| 主库 `bmdrt_fit` | **`__MAIN_P4B_SHA__`** | P4 极小收尾：`tools/verify_p4_e2e.py`（winner 特异谓词 + 负对照 8/8b/9 + `param_recovery_pass_of` + 溯源字段）、`tools/p4_e2e_results.json`（溯源字段补丁，`verification_script_dirty=true`）、报告 3 份 |
-| 绿色版 `LS拟合绿色版` | **`__GREEN_P4B_SHA__`** | 同步：`tools/verify_p4_e2e.py`（LF，与主库同哈希）、`tools/p4_e2e_results.json`（同补丁）、报告 3 份 |
+| 主库 `bmdrt_fit` | **`c96f947`** | P4 极小收尾：`tools/verify_p4_e2e.py`（winner 特异谓词 + 负对照 8/8b/9 + `param_recovery_pass_of` + 溯源字段）、`tools/p4_e2e_results.json`（溯源字段补丁，`verification_script_dirty=true`）、报告 3 份 |
+| 绿色版 `LS拟合绿色版` | **`8332787`** | 同步：`tools/verify_p4_e2e.py`（LF，与主库同哈希）、`tools/p4_e2e_results.json`（同补丁）、报告 3 份 |
 
 ### 4.4.2 收尾后遗留（沿用 §4.3.3，无新增）
 
