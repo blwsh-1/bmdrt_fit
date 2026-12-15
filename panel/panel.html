@@ -353,70 +353,88 @@ ul.notes{padding-left:18px;color:var(--mut);font-size:11px;margin:6px 0}
    预览用内联 SVG 现画，改一下立刻能看到，不用等服务端出图。
    v2：顶栏常用拓扑芯片 + 追加元件工具盘 + 树形编辑（支路序号 / 折叠更多）+
        右侧预览（含高/低频端口标注）+ 底部电路串即时校验。 */
-#cbmask .dlg{width:min(1060px,100%)}
-.cbtop{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 16px;border-bottom:1px solid var(--bd);background:var(--surface)}
+/* 搭建器比通用对话框更宽：左树 + 右预览并列要空间 */
+#cbmask{padding:12px}
+#cbmask .dlg{width:min(1300px,96vw);max-height:94vh}
+#cbmask .dlg-b{padding:14px 18px}
+.cbtop{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:10px 18px;border-bottom:1px solid var(--bd);background:var(--surface)}
 .cbtop>.cbtoplab{margin:0;color:var(--ink-3);font-weight:600}
 .cbchips{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
-.cbchipbtn{font-size:11.5px;padding:2px 9px;border-radius:12px;line-height:1.5;white-space:nowrap}
+.cbchipbtn{font-size:12px;padding:3px 10px;border-radius:13px;line-height:1.5;white-space:nowrap;color:var(--ink-2)}
 .cbchipbtn:hover{background:var(--pri-soft2);border-color:var(--pri);color:var(--pri)}
-.cbchipbtn.on{background:var(--pri-soft);border-color:var(--pri);color:var(--pri);font-weight:600}
+.cbchipbtn.on{background:var(--pri-soft);border-color:var(--pri);color:var(--pri-dark);font-weight:700}
 .cbtopact{display:flex;align-items:center;gap:4px;flex:none}
 .cbtopact .cbplain{border-color:transparent;background:transparent;color:var(--ink-3);padding:3px 7px}
 .cbtopact .cbplain:hover{background:var(--pri-soft2);color:var(--pri)}
-.cbbody{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap}
-.cbleft{flex:1 1 52%;min-width:300px;display:flex;flex-direction:column;gap:8px}
-.cbright{flex:1 1 42%;min-width:280px;display:flex;flex-direction:column;gap:6px}
-.cbsum{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-3);padding:0 2px}
-.cbsum b{color:var(--ink);font-weight:600}
-.cbpal{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--surface)}
-.cbpal .cblab{font-size:11px;color:var(--mut-3);flex:none;margin-right:2px}
-.cbel{font-family:Consolas,monospace;padding:2px 7px;font-size:11.5px;line-height:1.45;border-radius:5px}
-.cbel:hover{background:var(--pri-soft2)}
+.cbbody{display:flex;gap:18px;align-items:stretch;flex-wrap:wrap}
+.cbleft{flex:1 1 54%;min-width:380px;display:flex;flex-direction:column;gap:10px}
+.cbright{flex:1 1 44%;min-width:340px;display:flex;flex-direction:column;gap:8px}
+.cbsum{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-3);padding:0 2px}
+.cbsum b{color:var(--ink);font-weight:700}
+.cbpal{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:8px 10px;border:1px solid #c5ccd7;border-radius:8px;background:var(--surface)}
+.cbpal .cblab{font-size:12px;color:var(--ink-3);flex:none;margin-right:2px}
+.cbel{font-family:Consolas,monospace;padding:2px 7px;font-size:12px;line-height:1.45;border-radius:5px;border-color:#c5ccd7;color:var(--ink-2);font-weight:600}
+.cbel[data-k="R"]{color:#3a526b}
+.cbel[data-k="Q"]{color:#5b4a6b}
+.cbel[data-k="C"]{color:#3f5f58}
+.cbel[data-k="L"]{color:#6e553c}
+.cbel[data-k="W"],.cbel[data-k="Ws"],.cbel[data-k="Wo"]{color:#3e5a66}
+.cbel[data-k="RL"],.cbel[data-k="Qw"]{color:#634f5c}
+.cbel:hover{background:var(--pri-soft2);border-color:var(--pri);color:var(--pri)}
 .cbel.cbelpar{border-color:var(--pri);color:var(--pri);font-family:inherit;font-weight:600}
 .cbel.cbelpar:hover{background:var(--pri-soft)}
 .cbchain>.cbadd{border-left:2px dashed var(--bd)}
-.cbedit{border:1px solid var(--bd);border-radius:8px;background:var(--surface);padding:10px;min-height:130px;max-height:38vh;overflow:auto}
+.cbedit{border:1px solid var(--bd);border-radius:8px;background:var(--surface);padding:12px;min-height:180px;max-height:46vh;overflow:auto}
 #cbedit:focus{outline:none}
-.cbchain{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cbchain{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}
 .cbchain.cbchainroot{align-items:flex-start;gap:8px}
 .cbempty{color:var(--mut);font-size:12px;padding:8px 4px;line-height:1.6}
 .cbempty b{color:var(--ink-2)}
-.cbchip{display:inline-flex;align-items:center;gap:0;border:1px solid var(--bd);border-radius:6px;background:var(--card);padding:1px 2px 1px 6px;max-width:100%;box-sizing:border-box}
+.cbchip{display:inline-flex;align-items:center;gap:0;border:1px solid #bcc5d2;border-radius:6px;background:#fff;padding:2px 3px 2px 7px;max-width:100%;box-sizing:border-box}
 .cbchip:hover{border-color:var(--pri)}
-.cbchip>b{font-size:12px;font-weight:600;margin-right:2px}
-.cbchip.ispar{display:inline-block;padding:2px 4px 3px 6px;vertical-align:top;background:var(--card)}
+.cbchip>b{font-size:14px;font-weight:700;margin-right:3px;letter-spacing:.01em;color:var(--ink)}
+/* 元件按类上色：低饱和深色（白底可读、又不刺眼），R/Q/C/L 能分清即可 */
+.cbchip[data-k="R"]>b{color:#3a526b}
+.cbchip[data-k="Q"]>b{color:#5b4a6b}
+.cbchip[data-k="C"]>b{color:#3f5f58}
+.cbchip[data-k="L"]>b{color:#6e553c}
+.cbchip[data-k="W"]>b,.cbchip[data-k="Ws"]>b,.cbchip[data-k="Wo"]>b{color:#3e5a66}
+.cbchip[data-k="RL"]>b,.cbchip[data-k="Qw"]>b{color:#634f5c}
+.cbchip.ispar{display:inline-block;padding:3px 5px 4px 7px;vertical-align:top;background:#fff}
 /* 并联组只给标题行、不给整个大块上底色：整块浅蓝时嵌套层级全糊在一起 */
-.cbchip.ispar>.cbh{display:flex;align-items:center;gap:1px;margin:0 0 3px;padding:1px 2px 1px 6px;border-radius:5px;background:var(--pri-soft);color:var(--pri)}
-.cbchip.ispar>.cbh>.cbname{flex:1;margin-right:4px;color:var(--pri)}
+.cbchip.ispar>.cbh{display:flex;align-items:center;gap:1px;margin:0 0 4px;padding:2px 3px 2px 7px;border-radius:5px;background:var(--pri-soft);color:var(--pri)}
+.cbchip.ispar>.cbh>.cbname{flex:1;margin-right:4px;color:var(--pri-dark)}
 .cbh{display:inline-flex;align-items:center;gap:1px}
-.cbname{font-weight:600;font-size:12px;margin-right:2px}
-.cbchip.cbp{border-color:var(--bd);background:var(--card)}
+.cbname{font-weight:700;font-size:12.5px;margin-right:2px}
+.cbchip.cbp{border-color:#bcc5d2;background:#fff}
 .cbchip .cbchip{border-style:solid;background:var(--card)}
-.cbx{border:0;background:transparent;padding:0 2px;font-size:12px;line-height:1.15;color:var(--mut);border-radius:4px}
+.cbx{border:0;background:transparent;padding:1px 3px;font-size:13px;line-height:1.15;color:var(--ink-3);border-radius:4px}
 .cbx:hover{color:var(--ink);border:0;background:var(--pri-soft2)}
 .cbx.cbxdel:hover{color:var(--err);background:var(--err-soft)}
-.cbpbox{margin:0 0 3px 7px;padding:3px 0 3px 8px;border-left:2px solid var(--pri);display:flex;flex-direction:column;gap:4px}
+.cbpbox{margin:0 0 3px 7px;padding:3px 0 3px 9px;border-left:2px solid var(--pri);display:flex;flex-direction:column;gap:5px}
 .cbpbox+.cbpbox{margin-top:0}
-.cbbr{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:26px}
-.cbbr>.cbchain{flex:1;min-width:0;gap:4px}
-.cbbr .cbel{padding:1px 5px;font-size:11px}
-.cbbr .cbadd{border-left-color:var(--bd)}
+.cbbr{display:flex;align-items:flex-start;gap:5px;flex-wrap:wrap;min-height:28px}
+.cbbr>.cbchain{flex:1;min-width:0;gap:5px}
+.cbbr>.cbx{margin-top:4px}
+.cbbr .cbel{padding:1px 6px;font-size:11.5px}
+.cbbr .cbadd{border-left-color:#bcc5d2}
 .cbadd{display:inline-flex;flex-wrap:wrap;gap:3px;padding-left:5px;border-left:2px dashed var(--bd);align-items:center}
 .cbadd:not(.open){padding-left:0;border-left-color:transparent}
-.cbadd:not(.open) .cbcoll{padding:2px 7px}
-.cbadd .cbcoll{font-size:11px;padding:1px 5px;line-height:1.4;color:var(--pri);border-color:var(--pri);border-style:dashed;background:transparent}
+.cbchain>.cbadd{padding-top:1px}
+.cbadd:not(.open) .cbcoll{padding:3px 8px}
+.cbadd .cbcoll{font-size:11.5px;padding:2px 7px;line-height:1.45;color:var(--pri);border-color:var(--pri);border-style:dashed;background:transparent}
 .cbadd .cbcoll:hover{background:var(--pri-soft2)}
-.cbbrn{font-size:11px;color:var(--mut);min-width:12px;font-variant-numeric:tabular-nums}
+.cbbrn{font-size:12px;color:var(--ink-3);min-width:14px;padding-top:6px;font-variant-numeric:tabular-nums}
 .cbtoolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 2px 0}
-.cbtoolbar .mini{padding:3px 9px;font-size:11.5px;line-height:1.4}
-.cbtoolbar .cfghint{font-size:11px;color:var(--mut-3);margin-left:auto;white-space:nowrap}
+.cbtoolbar .mini{padding:4px 10px;font-size:12px;line-height:1.4}
+.cbtoolbar .cfghint{font-size:11.5px;color:var(--mut-2);margin-left:auto;white-space:nowrap}
 .cbpreview{border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:6px;color:var(--ink);display:flex;align-items:center;justify-content:center;min-height:150px;max-height:36vh;overflow:auto;position:relative}
-.cbright .cbpreview{flex:1 1 auto;max-height:none;min-height:180px}
-.cbsvg{height:auto;max-height:30vh;color:var(--ink);max-width:100%;display:block;margin:0 auto}
+.cbright .cbpreview{flex:1 1 auto;max-height:none;min-height:220px}
+.cbsvg{height:auto;max-height:34vh;color:var(--ink);max-width:100%;display:block;margin:0 auto}
 .cbpreview .cbempty{padding:24px 8px}
 .cbspecrow{display:flex;gap:4px}
 .cbspecrow .cbspec{flex:1;min-width:0}
-.cbspec{width:100%;font-family:Consolas,monospace;font-size:12.5px;padding:6px 8px;min-width:0;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--ink)}
+.cbspec{width:100%;font-family:Consolas,monospace;font-size:13px;padding:7px 9px;min-width:0;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--ink)}
 .cbspec.bad{border-color:var(--err);background:#fff8f7}
 .cbspec:focus{outline:2px solid var(--pri);outline-offset:1px}
 .cbstatline{min-height:22px;margin:0;line-height:1.5}
@@ -1035,6 +1053,7 @@ table.candtbl td:nth-child(14).num{font-size:12px}
             <p style="margin:0 0 3px"><b>搭电路：</b>顶部「顶层链追加」栏的 <b>+R</b> 等按钮把元件加到最外层的串联链尾；每条链（含并联组的各支路）末端的 <b>＋ 添加</b> 点开后可选元件或插入 <b>+并联</b>（默认 R‖CPE 两条支路），并联组的支路同样还能加元件或再嵌套并联。</p>
             <p style="margin:0 0 3px"><b>整理：</b>每个元件的 <kbd>↑</kbd><kbd>↓</kbd> 调顺序，<kbd>×</kbd> 删除；并联组的标题行有整组的 ↑↓×，组内每条支路左侧有行号与删除。最多 <b>3 层嵌套、4 条支路</b>。并联组必须保留至少 2 条支路。</p>
             <p style="margin:0 0 3px"><b>快捷键：</b><kbd>Ctrl+Z</kbd> 撤销，<kbd>Ctrl+Y</kbd> 重做，<kbd>Ctrl+Enter</kbd> 应用，<kbd>Esc</kbd> 关闭。</p>
+            <p style="margin:0 0 3px"><b>带 L 的简单电路：</b>感抗弧（L 与 CPE 同在一个并联支路内，即 R+(Q|(R+L))）直接用预设「一个弧 + 感抗支路 L」；串联 L 用预设「一个弧 + 串联 L」（L 在弧左侧，与放弧右侧电学等价）。手工加 L 时，顶部「顶层链追加」栏总是加到最外层链尾（弧右边）；要放进弧内/某条支路，点该支路末尾的「＋ 添加」→ +L。</p>
             <p style="margin:0"><b>电路串：</b>直接改右侧输入框后按回车或「用这串重建」，校验结果会显示参数名与个数；「应用到自定义电路」会把当前串写回主界面的自定义电路输入框并关闭。</p>
           </div>
         </div>
@@ -3209,6 +3228,8 @@ const CB_ELEMS=new Set(CB_ELS.map(e=>e[0]));
 const CB_MAXD=3, CB_MAXBR=4;
 const CB_PRESET=[
   ['一个弧 R‖CPE','R+(Q|R)'],
+  ['一个弧 + 感抗支路 L','R+(Q|(R+L))'],
+  ['一个弧 + 串联 L','R+L+(Q|R)'],
   ['两级 ZARC','R+(Q|(R+(Q|R)))'],
   ['两级 ZARC + L 支路','R+(Q|(R+(Q|R))|(R+L))'],
   ['弧 + 半无限 W','R+(Q|(R+W))'],
@@ -3312,7 +3333,7 @@ function cbX(p,act,t,txt,cls){
 }
 function cbItemHTML(c,p,depth){
   if(c.k){
-    return '<span class="cbchip" data-p="'+p+'"><b title="'+cbH(CB_ELS.find(e=>e[0]===c.k)[1])+'">'+c.k+'</b>'
+    return '<span class="cbchip" data-p="'+p+'" data-k="'+c.k+'"><b title="'+cbH(CB_ELS.find(e=>e[0]===c.k)[1])+'">'+c.k+'</b>'
       +cbX(p,'up','上移','↑')+cbX(p,'dn','下移','↓')+cbX(p,'del','删除','×','cbxdel')
       +'</span>';
   }
@@ -3485,7 +3506,7 @@ function cbSVG(tree){
   lbl+='<text x="'+(x+m.w+lead)+'" y="'+(H-2)+'" text-anchor="middle" font-size="8" fill="currentColor" opacity=".55">低频</text>';
   // 小电路放大到约面板宽度（不超 1.6 倍），大电路按 100% 宽适配并限高 30vh
   const idealW=Math.min(560, Math.max(140, 140*Math.ceil(W/140)));
-  const w=Math.min(560, Math.max(160, W*1.25));
+  const w=Math.min(600, Math.max(180, W*1.25));
   return '<svg viewBox="0 0 '+W.toFixed(0)+' '+H.toFixed(0)
     +'" width="'+w.toFixed(0)+'" height="'+(H*w/W).toFixed(0)+'" preserveAspectRatio="xMidYMid meet" '
     +'xmlns="http://www.w3.org/2000/svg" class="cbsvg" role="img" aria-label="电路预览">'+body+lbl+'</svg>';
